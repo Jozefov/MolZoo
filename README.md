@@ -1,0 +1,46 @@
+# MolArt (Small Molecules & Natural Products)
+
+Artist-inspired 3D renderings of small molecules and natural products in the browser, adapted from [martin-steinegger/molart](https://github.com/martin-steinegger/molart) (MIT).
+
+MolArt loads small-molecule structures from **PubChem**, **Natural Products** databases (curated natural-product gallery, ChEMBL Natural Products, NPAtlas, plus NCI Cactus 3D conformer generation), or local files (`.sdf`, `.mol`, `.mol2`, `.xyz`, `.pdb`), and renders them across **21 artist-inspired styles** — keeping atomic coordinates strictly immutable.
+
+## 21 Artistic & Material Styles
+
+- **Artists:** Egon Schiele, Pablo Picasso, Gustav Klimt, Vincent van Gogh, Salvador Dalí, Claude Monet, Katsushika Hokusai, Georgia O'Keeffe, Andy Warhol, Jackson Pollock, Wassily Kandinsky, Henri Matisse, Piet Mondrian, Leonardo da Vinci, and Sumi-e ink.
+- **Scientific & Material:** Scientific (CPK pastel-on-paper), Glass (dichroic blown glass), Frosted (atom-level translucent frosted glass), Surface (Gaussian molecular surface), Cartoon (1930s rubber-hose), and ASCII.
+
+## Small-Molecule Features
+
+- **PubChem Lookup:** Fetch 3D conformers directly by compound name (`caffeine`, `curcumin`, `paclitaxel`), PubChem CID (`2519`), InChIKey, or SMILES — with automatic NCI Cactus 3D conformer fallback and 2D fallback when no precomputed 3D conformer exists.
+- **Natural Products Gallery & Search:** 15 bundled real 3D natural-product SDFs (*Paclitaxel / Taxol*, *Artemisinin*, *Strychnine*, *Morphine*, *Quinine*, *Penicillin G*, *Erythromycin*, *Heme b*, *Colchicine*, *EGCG*, *Curcumin*, *Capsaicin*, *Psilocybin*, *Resveratrol*, *Caffeine*) plus live natural-product search (ChEMBL Natural Products, NPAtlas, PubChem) with biosynthetic class & organism metadata.
+- **Representations:** Switch freely between **Ball & Stick**, **Sticks (Licorice)**, **Spacefill (van der Waals)**, **Gaussian Molecular Surface**, and toggle hydrogens (`H`).
+- **Science | Art Mode:** Science mode keeps faithful molecular geometry; Art mode (opt-in, clearly labelled) reshapes rings into sculpted medallions, discs, or cubist planes without ever mutating coordinates.
+- **Multi-Component Support:** Per-component styling for salts, co-crystals, and host-guest complexes.
+- **Lighting & Export:** 4-light draggable sun pad with cast shadows, same-view 21-style comparison gallery, and PNG export up to 4K (opaque white or transparent background).
+
+## Run
+
+Requires Node 20 or newer.
+
+```sh
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # type-check + static build in dist/
+npm test           # unit tests (parsers, ring perception, geometry, immutability)
+```
+
+## Command Line
+
+Renders with headless Chromium (`npx playwright-core install chromium`) using the same WebGL2 renderer as the interactive app:
+
+```sh
+node cli/molart.mjs render public/samples/paclitaxel.sdf --style klimt --width 2400 --output taxol-klimt.png
+node cli/molart.mjs render --pubchem caffeine --style glass --rep sticks --output caffeine-glass.png
+node cli/molart.mjs render --np artemisinin --style vangogh --art --output artemisinin-vangogh.png
+node cli/molart.mjs gallery public/samples/strychnine.sdf --size 1024 --output-dir outputs/
+node cli/molart.mjs styles
+```
+
+## Credits & License
+
+Adapted from [martin-steinegger/molart](https://github.com/martin-steinegger/molart) by Martin Steinegger (MIT License). See [LICENSE](LICENSE).
