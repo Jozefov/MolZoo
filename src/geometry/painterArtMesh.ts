@@ -40,7 +40,8 @@ export type PainterArtKind =
   | 'davinci'
   | 'warhol'
   | 'mondrian'
-  | 'matisse';
+  | 'matisse'
+  | 'basquiat';
 
 export interface PainterArtOptions {
   seed?: number;
@@ -1334,6 +1335,141 @@ export function appendPainterArt(
       const dist = radius * (0.68 + 0.46 * hash(s * 83 + seed));
       const sCtr = add(add(molCtr, mul(viewZ, s % 2 === 0 ? 0.42 : -0.18)), add(mul(viewX, Math.cos(ang) * dist), mul(viewY, Math.sin(ang) * dist)));
       addMatisseStar(sCtr, (0.58 + 0.42 * hash(s * 59 + seed)) * artBoost, hash(s * 31 + seed) * Math.PI, starTones[s % 4]);
+    }
+  }
+
+  // =========================================================================
+  // 15. JEAN-MICHEL BASQUIAT — RAW NEO-EXPRESSIONIST STREET ART!
+  //     No canvas backdrop: the molecule ITSELF becomes a ferocious street-art
+  //     sculpture with jagged haloed grinning-skull / shark-teeth / ribcage
+  //     medallions on every ring, the iconic 3-point graffiti crown, raw
+  //     oil-stick street artifacts & vertical gravity paint drips!
+  // =========================================================================
+  else if (kind === 'basquiat') {
+    // 15a) Iconic Basquiat Medallions on every chemical ring (`ss = 4` face disc + jagged painted halo spikes `ss = 6`)!
+    const medHubs: { c: V; r: number }[] = [];
+    for (const r of mol.rings) {
+      const c: V = [r.center[0], r.center[1], r.center[2]];
+      if (medHubs.some((m) => len(sub(m.c, c)) < 2.2)) continue;
+      medHubs.push({ c, r: Math.max(1.15, r.radius * 1.15) * artBoost });
+      if (medHubs.length >= 6) break;
+    }
+    if (medHubs.length < 3) {
+      for (let k = 0; k < atoms.length && medHubs.length < 4; k += Math.max(1, Math.floor(atoms.length / 4))) {
+        const p = posOf(atoms[k].index);
+        if (!medHubs.some((m) => len(sub(m.c, p)) < 2.1)) medHubs.push({ c: p, r: 1.25 * artBoost });
+      }
+    }
+
+    // Compute molecule front Z-envelope so every grinning Basquiat skull & shark-teeth face sits 100% unobstructed!
+    let maxZ = -Infinity;
+    for (const a of atoms) maxZ = Math.max(maxZ, dot(posOf(a.index), viewZ));
+    medHubs.forEach((mh, mi) => {
+      const targetZ = maxZ + 0.32 + mi * 0.08;
+      const dz = targetZ - dot(mh.c, viewZ);
+      const ctr = add(mh.c, mul(viewZ, dz));
+      const rDisk = mh.r * 0.90;
+      // Jagged, rough spiky yellow/vermilion sunflower-halo strokes radiating around every Basquiat medallion (`ss = 6`)!
+      const nSpikes = 18;
+      const spikeTone = mi === 0 ? 0.15 : (mi % 3 === 1 ? 0.45 : 0.15);
+      for (let sp = 0; sp < nSpikes; sp++) {
+        const ang = (sp / nSpikes) * Math.PI * 2 + (hash(mi * 37 + sp * 19 + seed) - 0.5) * 0.18;
+        const dir = norm(add(mul(viewX, Math.cos(ang)), mul(viewY, Math.sin(ang))));
+        const sLen = rDisk * (0.72 + 0.40 * hash(mi * 53 + sp * 29 + seed));
+        const sCtr = add(add(ctr, mul(viewZ, -0.14)), mul(dir, rDisk * 0.74 + sLen * 0.36));
+        addPaintDab(sCtr, dir, viewZ, sLen, rDisk * 0.34, 0.03, 6, spikeTone, pieceCursor++, 0.03);
+      }
+
+      // Medallion face disc (`ss = 4`, tone encodes motif: 0 = Grinning Skull, 1 = Shark-Teeth Maw, 2 = Ribcage, 3 = Street Rune!)
+      const motifTone = [0.12, 0.38, 0.64, 0.88][mi % 4];
+      const pid = pieceCursor++;
+      const segs = 22;
+      for (const faceS of [1, -1]) {
+        const zOff = mul(viewZ, faceS * 0.048);
+        const cIdx = pushV(add(ctr, zOff), mul(viewZ, faceS), viewX, 4, 0.5, motifTone, pid, 0.5, 0.5, faceS);
+        const ringIds: number[] = [];
+        for (let k = 0; k < segs; k++) {
+          const ang = (k / segs) * Math.PI * 2;
+          // Slightly rough hand-drawn wobbly circle edge!
+          const wob = 0.92 + 0.14 * Math.sin(ang * 3 + mi * 2.1) + 0.06 * Math.cos(ang * 5 - mi);
+          const ux = Math.cos(ang) * wob;
+          const uy = Math.sin(ang) * wob;
+          const pt = add(ctr, add(add(mul(viewX, ux * rDisk), mul(viewY, uy * rDisk)), zOff));
+          ringIds.push(pushV(pt, mul(viewZ, faceS), viewX, 4, k / segs, motifTone, pid, 0.5 + ux * 0.5, 0.5 + uy * 0.5, faceS));
+        }
+        for (let k = 0; k < segs; k++) {
+          const a = ringIds[k], b = ringIds[(k + 1) % segs];
+          if (faceS > 0) IDX.push(cIdx, a, b);
+          else IDX.push(cIdx, b, a);
+        }
+      }
+    });
+
+    // 15c) THE ICONIC BASQUIAT 3-POINT GRAFFITI CROWN perched boldly above the hero skull (`ss = 6` + `ss = 3`)!
+    const topMed = [...medHubs].sort((a, b) => dot(b.c, viewY) - dot(a.c, viewY))[0];
+    if (topMed) {
+      const cw = topMed.r * 1.72;
+      const ch = topMed.r * 0.98;
+      const crownBase = add(topMed.c, add(mul(viewY, topMed.r * 1.48), mul(viewZ, (maxZ + 0.50) - dot(topMed.c, viewZ))));
+      // Slight street-graffiti tilt
+      const cX = norm(add(viewX, mul(viewY, 0.14)));
+      const cY = norm(cross(viewZ, cX));
+      const pt = (x: number, y: number): V => add(crownBase, add(mul(cX, x * cw), mul(cY, y * ch)));
+      const baseL = pt(-0.52, 0), baseR = pt(0.52, 0);
+      const peakL = pt(-0.62, 0.95), valL = pt(-0.22, 0.34);
+      const peakM = pt(0.0, 1.12),   valR = pt(0.22, 0.34);
+      const peakR = pt(0.62, 0.95);
+      // Bold rough Cadmium-Yellow 3-point crown strokes (`ss = 6`)
+      addTube([baseL, baseR], 0.14 * artBoost, 0.14 * artBoost, 6, 6, pieceCursor++, false, false);
+      addTube([baseL, peakL, valL, peakM, valR, peakR, baseR], 0.13 * artBoost, 0.13 * artBoost, 6, 6, pieceCursor++, false, false);
+      // Raw jet-black oil-stick contour shadow slightly offset behind the crown (`ss = 3`)
+      const bSh = add(mul(viewX, 0.08), mul(viewZ, -0.10));
+      addTube([add(baseL, bSh), add(baseR, bSh)], 0.10 * artBoost, 0.10 * artBoost, 5, 3, pieceCursor++, false, false);
+      addTube([add(baseL, bSh), add(peakL, bSh), add(valL, bSh), add(peakM, bSh), add(valR, bSh), add(peakR, bSh), add(baseR, bSh)], 0.09 * artBoost, 0.09 * artBoost, 5, 3, pieceCursor++, false, false);
+      // 3 fiery crimson oil-stick dots hovering right above the 3 crown tips (`ss = 6`, tone = 0.85 -> crimson!)
+      for (const pk of [peakL, peakM, peakR]) {
+        addSphere(add(pk, mul(cY, 0.24 * artBoost)), 0.14 * artBoost, 6, 0.85, pieceCursor++, 6, 8);
+      }
+    }
+
+    // 15d) Frantic Neo-Expressionist street-graffiti oil-stick arrows, X-slashes, crossed-out scribbles & vertical paint drips (`ss = 3` & `ss = 6`)!
+    const outerAtoms = [...atoms].sort((a, b) => len(sub(posOf(b.index), molCtr)) - len(sub(posOf(a.index), molCtr)));
+    for (let i = 0; i < Math.min(12, outerAtoms.length); i++) {
+      const p = posOf(outerAtoms[i].index);
+      const out = norm(sub(p, molCtr));
+      const perp = norm(cross(viewZ, out));
+      const gPos = add(p, add(mul(out, (0.9 + 1.1 * hash(i * 41 + seed)) * artBoost), mul(viewZ, -0.15)));
+      const sSc = (0.55 + 0.45 * hash(i * 61 + seed)) * artBoost;
+      const strokeSS = i % 3 === 0 ? 6 : 3; // mix of raw tar-black & fiery crimson-red street scrawls!
+      if (i % 3 === 0) {
+        // Jagged street graffiti X-slash / crossed-out tag
+        addTube([sub(gPos, add(mul(viewX, sSc), mul(viewY, sSc))), add(gPos, add(mul(viewX, sSc), mul(viewY, sSc)))], 0.07, 0.03, 5, strokeSS, pieceCursor++, true, false);
+        addTube([add(gPos, sub(mul(viewY, sSc), mul(viewX, sSc))), add(gPos, sub(mul(viewX, sSc), mul(viewY, sSc)))], 0.07, 0.03, 5, strokeSS, pieceCursor++, true, false);
+      } else if (i % 3 === 1) {
+        // Raw street-art jagged zig-zag / lightning scribble + rough cyan/crimson oil-stick smear artifact!
+        const p0 = gPos;
+        const p1 = add(p0, add(mul(out, sSc * 0.7), mul(perp, sSc * 0.55)));
+        const p2 = add(p1, add(mul(out, sSc * 0.5), mul(perp, -sSc * 0.85)));
+        const p3 = add(p2, add(mul(out, sSc * 0.8), mul(perp, sSc * 0.45)));
+        addTube([p0, p1, p2, p3], 0.065, 0.025, 5, strokeSS, pieceCursor++, true, false);
+        addPaintDab(add(gPos, mul(viewZ, -0.25)), perp, viewZ, sSc * 1.9, sSc * 0.55, 0.025, 6, i % 2 === 0 ? 0.60 : 0.85, pieceCursor++, 0.04);
+      } else {
+        // Raw vertical gravity paint drip running straight downward (`-viewY`)!
+        const dripLen = (1.2 + 1.6 * hash(i * 73 + seed)) * artBoost;
+        addTube(
+          [p, add(p, mul(viewY, -dripLen * 0.45)), add(p, mul(viewY, -dripLen))],
+          0.065, 0.028, 5, 3, pieceCursor++, false, true,
+        );
+      }
+    }
+    // Extra vertical drips oozing down from the bottoms of the Basquiat medallions!
+    for (const mh of medHubs) {
+      const bot = add(mh.c, mul(viewY, -mh.r * 0.82));
+      for (let d = -1; d <= 1; d += 2) {
+        const dOrig = add(bot, mul(viewX, d * mh.r * 0.35));
+        const dLen = (0.95 + 1.15 * hash(Math.round(mh.c[0] * 17) + d * 31 + seed)) * artBoost;
+        addTube([dOrig, add(dOrig, mul(viewY, -dLen * 0.5)), add(dOrig, mul(viewY, -dLen))], 0.058, 0.022, 5, d < 0 ? 3 : 6, pieceCursor++, false, true);
+      }
     }
   }
 

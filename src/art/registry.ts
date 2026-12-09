@@ -35,6 +35,7 @@ import { kandinskyStyle } from './kandinsky';
 import { okeeffeStyle } from './okeeffe';
 import { monetStyle } from './monet';
 import { warholStyle } from './warhol';
+import { basquiatStyle } from './basquiat';
 import { pollockStyle } from './pollock';
 import { schieleStyle } from './schiele';
 import { davinciStyle } from './davinci';
@@ -100,6 +101,7 @@ const GROUPED_STYLES: GroupedStyles[] = [
       mondrianStyle,
       pollockStyle,
       warholStyle,
+      basquiatStyle,
     ],
   },
 ];
@@ -109,7 +111,7 @@ for (const g of GROUPED_STYLES) {
   for (const st of g.items) GROUP_BY_ID.set(st.id, g.group);
 }
 
-/** Style registry (40 styles organized into 6 consistent groups: Classic, Nature, Food & Folk, Materials, Playful, Artists). */
+/** Style registry (42 styles organized into 6 consistent groups: Classic, Nature, Food & Folk, Materials, Playful, Artists). */
 const styles: ArtStyle[] = GROUPED_STYLES.flatMap((g) => g.items);
 
 export function styleGroupOf(id: string): StyleGroup {

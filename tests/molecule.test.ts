@@ -237,7 +237,7 @@ describe('Geometry builders & coordinate immutability', () => {
     const borneo = buildBorneoMesh(mol, { furStrands: 600, seed: 7, frameAxes: frame.axes });
     const dimsum = buildDimSumMesh(mol, { seed: 7, frameAxes: frame.axes });
     const spaghetti = buildSpaghettiMesh(mol, { strands: 3, seed: 7, frameAxes: frame.axes });
-    const painterMeshes = (['dali', 'vangogh', 'hokusai', 'klimt', 'monet', 'picasso', 'sumie', 'kandinsky', 'okeeffe', 'schiele', 'davinci', 'warhol', 'mondrian', 'matisse'] as PainterArtKind[]).map(
+    const painterMeshes = (['dali', 'vangogh', 'hokusai', 'klimt', 'monet', 'picasso', 'sumie', 'kandinsky', 'okeeffe', 'schiele', 'davinci', 'warhol', 'mondrian', 'matisse', 'basquiat'] as PainterArtKind[]).map(
       (kind) => appendPainterArt(flow, mol, kind, { seed: 7, radius: frame.radius, frameAxes: frame.axes }),
     );
     const facePlan = planFaces(mol, frame.axes[2], 7);
@@ -253,10 +253,10 @@ describe('Geometry builders & coordinate immutability', () => {
     expect(coordinateFingerprint(mol)).toBe(before);
   });
 
-  it('registers all 41 styles with unique ids', () => {
+  it('registers all 42 styles with unique ids', () => {
     const styles = allStyles();
-    expect(styles.length).toBe(41);
+    expect(styles.length).toBe(42);
     const ids = new Set(styles.map((s) => s.id));
-    expect(ids.size).toBe(41);
+    expect(ids.size).toBe(42);
   });
 });
