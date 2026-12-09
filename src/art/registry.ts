@@ -12,6 +12,8 @@ import { ceramicStyle } from './ceramic';
 import { clayStyle } from './clay';
 import { woodcutStyle } from './woodcut';
 import { velvetStyle } from './velvet';
+import { terrariumStyle } from './terrarium';
+import { botanicalStyle } from './botanical';
 import { glassStyle } from './glass';
 import { frostedStyle } from './frosted';
 import { surfaceStyle } from './surface';
@@ -33,21 +35,23 @@ import { davinciStyle } from './davinci';
 import { toonStyle } from './toon';
 import { asciiFoldStyle } from './asciifold';
 
-/** Style registry (33 styles: Scientific + 12 tactile/sculptural + 20 classic artist & material styles). */
+/** Style registry (35 styles: Scientific + 14 tactile/sculptural 3D worlds + 20 classic artist & material styles). */
 const styles: ArtStyle[] = [
   normalStyle,
+  velvetStyle,
+  terrariumStyle,
+  botanicalStyle,
+  coralStyle,
+  origamiStyle,
+  woodcutStyle,
+  balloonStyle,
   gummyStyle,
   siliconeStyle,
   chromeStyle,
-  balloonStyle,
   crystalStyle,
   iridescentStyle,
-  coralStyle,
-  origamiStyle,
   ceramicStyle,
   clayStyle,
-  woodcutStyle,
-  velvetStyle,
   glassStyle,
   frostedStyle,
   surfaceStyle,

@@ -1,58 +1,88 @@
 import { ArtStyle, baseInk } from '../types';
 
 /**
- * Carved Wood / Driftwood Totem — interlocking chiseled wooden slabs & twisted struts
- * with 3D procedural annual wood grain rings, warm walnut/birch/ebony contrast, and gouge marks.
+ * Hand-Carved Wood — physical 3D chisel-gouged timber sculpture with true 3D volumetric log grain:
+ * Hundreds of elongated concave chisel scoops physically carved into the mesh with crisp
+ * hand-hewn ridges between cuts, slicing through true 3D volumetric annual growth rings
+ * (automatically producing sweeping cathedral arches on carved sides & concentric end-grain!).
  */
 export const woodcutStyle: ArtStyle = {
   id: 'woodcut',
   label: 'Carved Wood',
   category: 'sculptural',
-  technique: 'Hand-carved sculptural wood totem: irregular chiseled slabs and twisted struts in walnut, pale birch and charred ebony with 3D annual growth rings.',
-  mesh: 'abstract',
-  abstract: { kind: 'totem', intensity: 1.02 },
+  technique: 'Hand-carved 3D timber sculpture: real concave chisel-gouge scoops & crisp carved ridges slicing through true 3D volumetric annual growth rings and beeswax-rubbed satin sheen.',
+  mesh: 'wood',
+  wood: { gougeSpacing: 0.84, gougeDepth: 0.23, elongation: 2.2 },
+  palette: {
+    colors: [[0.64, 0.43, 0.25], [0.34, 0.20, 0.10]],
+    presets: [
+      ['American Walnut', '#a36e40', '#57331a'],
+      ['Japanese Hinoki', '#e0be8d', '#b38852'],
+      ['Rosewood & Ebony', '#85382c', '#331512'],
+      ['Shou-Sugi-Ban', '#473d36', '#1a1614'],
+      ['Driftwood Ash', '#bfb3a1', '#73685c'],
+      ['Cherry & Mahogany', '#b55636', '#5e2416'],
+    ],
+  },
   art: {
-    note: 'bold brutalist driftwood totem: oversized hand-hewn slabs and dramatic twisted carved beams.',
-    stretch: 1.22,
-    abstract: { kind: 'totem', intensity: 1.32 },
+    note: 'bold brutalist adze-carved sculpture: deep wide gouges and dramatic sharp hand-hewn ridges.',
+    wood: { gougeSpacing: 0.96, gougeDepth: 0.23, elongation: 2.4 },
   },
   surfaceGLSL: /* glsl */ `
 vec3 shadeSurface(Surface s){
-  // Three sculptural wood species by chemical role: warm walnut rings, pale birch chains, charred shou-sugi-ban heteroatoms
-  vec3 birchLight = vec3(0.90, 0.78, 0.60), birchDark = vec3(0.68, 0.52, 0.34);
-  vec3 walnutLight = vec3(0.60, 0.38, 0.22), walnutDark = vec3(0.28, 0.15, 0.08);
-  vec3 charLight = vec3(0.24, 0.21, 0.19), charDark = vec3(0.08, 0.07, 0.07);
+  vec3 earlyWood = lin(uColA);
+  vec3 lateWood  = lin(uColB);
 
-  vec3 lightW = s.ss > 1.5 ? charLight : (s.ss > 0.5 ? walnutLight : birchLight);
-  vec3 darkW  = s.ss > 1.5 ? charDark  : (s.ss > 0.5 ? walnutDark  : birchDark);
+  // True 3D volumetric timber coordinates projected into the molecule's principal log axis!
+  vec3 rel = vObjPos - uFrameC;
+  vec3 logX = normalize(uFrameX);
+  vec3 logY = normalize(uFrameY);
+  vec3 logZ = normalize(cross(logX, logY));
+  float ax = dot(rel, logX);
+  float ay = dot(rel, logY);
+  float az = dot(rel, logZ);
 
-  // 3D concentric annual wood grain rings warped along the sculpture
-  vec2 wp = vec2(s.phys.x * 0.32, s.phys.y * 1.45 + s.phys.z * 0.4) + s.seed;
-  float warp = fbm2(wp * 0.9) * 2.2;
-  float rings = fract((length(vec2(wp.x * 0.5, wp.y * 2.4)) + warp) * 1.8);
-  float grain = sstep(0.15, 0.55, rings) * (1.0 - sstep(0.75, 0.95, rings));
-  // Fine longitudinal wood pores & hand-chisel gouge streaks
-  float pores = vnoise2(vec2(s.phys.x * 1.8, s.phys.y * 18.0) + s.seed);
-  float gouge = vnoise2(vec2(s.phys.x * 1.1, s.phys.y * 2.2) + s.seed * 3.1);
+  // Subtle organic timber growth warp + occasional natural wood knot swirl
+  vec2 warp = vec2(
+    fbm2(vec2(ax * 0.24, az * 0.32) + s.seed),
+    fbm2(vec2(ax * 0.24, ay * 0.32) + s.seed + 5.3)
+  ) - 0.5;
+  float rLog = length(vec2(ay, az) + warp * 1.35 + vec2(0.8, -0.5));
+  float ringPhase = fract(rLog * 1.75);
+  // Silky natural walnut earlywood/latewood transition (subtle luxury timber, not harsh zebra stripes!)
+  float ring = smoothstep(0.10, 0.42, ringPhase) * (1.0 - smoothstep(0.68, 0.96, ringPhase));
 
-  vec3 wood = mix(darkW, lightW, grain * 0.78 + 0.22 * pores);
-  wood *= 0.88 + 0.22 * gouge;
+  // Fine silky longitudinal wood fibers & pores along logX
+  float fiber = fbm2(vec2(ax * 0.9, (ay * 0.7 + az * 0.7) * 9.5) + s.seed * 1.7);
+  float pore = vnoise2(vec2(ax * 1.6, (ay + az) * 20.0) + s.seed * 2.1);
+  // Subtle end-grain darkening where chisel cuts face straight along the log axis
+  float endGrain = pow(abs(dot(normalize(s.on), logX)), 2.5);
 
-  float L = halfLambert(s.n);
-  vec3 c = lin(wood) * (0.45 + 0.68 * L);
-  // Subtle beeswax-rubbed satin sheen along the grain
-  c += lin(lightW) * blinn(s.n, s.v, 28.0) * 0.18;
+  vec3 wood = mix(lateWood, earlyWood, 0.32 + 0.46 * ring + 0.14 * fiber + 0.08 * pore);
+  // Slight rich darkening on exposed end-grain cuts & inside deep carved hollows
+  wood *= 1.0 - 0.26 * endGrain;
+  float ao = clamp(s.phys.x, 0.0, 1.0);
+  wood = mix(wood, lateWood * 0.55, smoothstep(0.15, 0.80, ao) * 0.55);
+
+  // Subtle warm beeswax polish catching the raised carved ridge between neighboring chisel scoops!
+  float ridge = clamp(s.phys.z, 0.0, 1.0);
+  wood = mix(wood, earlyWood * 1.24, ridge * 0.22);
+
+  float L = clamp((dot(s.n, normalize(KEY)) + 0.35) / 1.35, 0.0, 1.0);
+  float rimL = clamp((dot(s.n, normalize(vec3(0.62, 0.40, -0.68))) + 0.3) / 1.3, 0.0, 1.0);
+  vec3 c = wood * (0.36 + 0.78 * L + 0.16 * rimL);
+  // Hand-rubbed beeswax satin highlight gleaming across every concave chisel scoop & sharp ridge!
+  c += mix(earlyWood, vec3(1.0, 0.94, 0.84), 0.35) * blinn(s.n, s.v, 44.0) * (0.18 + 0.24 * ridge);
+  gCreaseId = mod(s.facet, 1024.0);
   return c;
 }`,
   ink: {
     ...baseInk,
-    color: [0.14, 0.09, 0.06],
-    color2: [0.22, 0.14, 0.09],
-    width: 1.15,
-    widthVar: 0.35,
-    wobble: 0.35,
-    crease: 0.6,
-    opacity: 0.78,
-    softness: 0.45,
+    color: [0.16, 0.09, 0.05],
+    color2: [0.24, 0.14, 0.08],
+    width: 0.65,
+    crease: 0.35,
+    opacity: 0.28,
+    softness: 0.6,
   },
 };

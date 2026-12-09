@@ -60,7 +60,7 @@ function catmullRom(p0: V, p1: V, p2: V, p3: V, f: number): V {
   return [c(p0[0], p1[0], p2[0], p3[0]), c(p0[1], p1[1], p2[1], p3[1]), c(p0[2], p1[2], p2[2], p3[2])];
 }
 
-interface Trail {
+export interface Trail {
   atoms: number[];
   closed: boolean;
   componentIndex: number;
@@ -71,7 +71,7 @@ interface Trail {
  * continuous trails (preferring straightest continuation angle at every junction so the
  * ribbon flows naturally without kinks).
  */
-function extractFlowTrails(mol: Molecule, visible: Uint8Array): Trail[] {
+export function extractFlowTrails(mol: Molecule, visible: Uint8Array): Trail[] {
   const posOf = (i: number): V => [mol.coords[3 * i], mol.coords[3 * i + 1], mol.coords[3 * i + 2]];
 
   const adj: { to: number; bondIdx: number }[][] = Array.from({ length: mol.atoms.length }, () => []);

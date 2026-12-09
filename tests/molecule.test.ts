@@ -6,6 +6,13 @@ import { coordinateFingerprint } from '../src/model/molecule';
 import { buildMoleculeMesh, flatten } from '../src/geometry/moleculeMesh';
 import { AbstractKind, buildAbstractMesh } from '../src/geometry/abstractMesh';
 import { buildFlowRibbon } from '../src/geometry/flowRibbon';
+import { buildFurMesh } from '../src/geometry/furMesh';
+import { buildCoralMesh } from '../src/geometry/coralMesh';
+import { buildOrigamiMesh } from '../src/geometry/origamiMesh';
+import { buildWoodMesh } from '../src/geometry/woodMesh';
+import { buildBalloonMesh } from '../src/geometry/balloonMesh';
+import { buildTerrariumMesh } from '../src/geometry/terrariumMesh';
+import { buildBotanicalMesh } from '../src/geometry/botanicalMesh';
 import { buildSurface } from '../src/geometry/surface';
 import { meltMesh } from '../src/geometry/dali';
 import { cubistMesh } from '../src/geometry/cubist';
@@ -82,8 +89,15 @@ describe('Geometry builders & coordinate immutability', () => {
     const abstractMeshes = (['crystal', 'origami', 'balloon', 'totem', 'bubbles', 'ribbon'] as AbstractKind[]).map((kind) =>
       buildAbstractMesh(mol, { kind, seed: 7, frameAxes: frame.axes }),
     );
+    const fur = buildFurMesh(mol, { strands: 800, seed: 7, frameAxes: frame.axes });
+    const coral = buildCoralMesh(mol, { antlers: 8, corallites: 6, plates: 4, anemones: 4, seed: 7 });
+    const origami = buildOrigamiMesh(mol, { seed: 7, frameAxes: frame.axes });
+    const wood = buildWoodMesh(mol, { seed: 7, frameAxes: frame.axes });
+    const balloon = buildBalloonMesh(mol, { seed: 7, frameAxes: frame.axes });
+    const terrarium = buildTerrariumMesh(mol, { grassCount: 1000, stumps: 2, mushrooms: 3, flowers: 5, seed: 7, frameAxes: frame.axes });
+    const botanical = buildBotanicalMesh(mol, { roses: 4, seed: 7, frameAxes: frame.axes });
 
-    for (const mesh of [bs, st, sf, art, surf, flat, melted, splat, flow, flowArt, ...abstractMeshes]) {
+    for (const mesh of [bs, st, sf, art, surf, flat, melted, splat, flow, flowArt, ...abstractMeshes, fur, coral, origami, wood, balloon, terrarium, botanical]) {
       expect(mesh.vertexCount).toBeGreaterThan(100);
       expect(mesh.indices.length).toBeGreaterThan(100);
       expect(mesh.elem.length).toBe(mesh.vertexCount * 4);
@@ -91,10 +105,10 @@ describe('Geometry builders & coordinate immutability', () => {
     expect(coordinateFingerprint(mol)).toBe(before);
   });
 
-  it('registers all 33 styles with unique ids', () => {
+  it('registers all 35 styles with unique ids', () => {
     const styles = allStyles();
-    expect(styles.length).toBe(33);
+    expect(styles.length).toBe(35);
     const ids = new Set(styles.map((s) => s.id));
-    expect(ids.size).toBe(33);
+    expect(ids.size).toBe(35);
   });
 });

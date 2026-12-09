@@ -1,6 +1,13 @@
 import type { MoleculeMeshOptions } from '../geometry/moleculeMesh';
 import type { AbstractOptions } from '../geometry/abstractMesh';
 import type { FlowRibbonOptions } from '../geometry/flowRibbon';
+import type { FurOptions } from '../geometry/furMesh';
+import type { CoralOptions } from '../geometry/coralMesh';
+import type { OrigamiOptions } from '../geometry/origamiMesh';
+import type { WoodOptions } from '../geometry/woodMesh';
+import type { BalloonOptions } from '../geometry/balloonMesh';
+import type { TerrariumOptions } from '../geometry/terrariumMesh';
+import type { BotanicalOptions } from '../geometry/botanicalMesh';
 
 /** Ink (contour) parameters consumed by the shared screen-space composite pass. Widths are in
  *  reference pixels: 1 unit = 1/1000 of the output image height, so exports match the preview. */
@@ -23,7 +30,7 @@ export interface InkParams {
   dissolveWidth: number;
 }
 
-export type MeshKind = 'smooth' | 'faceted' | 'melted' | 'splatter' | 'surface' | 'abstract';
+export type MeshKind = 'smooth' | 'faceted' | 'melted' | 'splatter' | 'surface' | 'abstract' | 'fur' | 'coral' | 'origami' | 'wood' | 'balloon' | 'terrarium' | 'botanical';
 
 export interface PaletteConfig {
   /** Default two sRGB colours (0..1) passed to `uColA` and `uColB`. */
@@ -46,6 +53,20 @@ export interface ArtStyle {
   flow?: FlowRibbonOptions;
   /** Abstract sculptural mesh options (for `mesh: 'abstract'`). */
   abstract?: AbstractOptions;
+  /** Real 3D groomed fur options (for `mesh: 'fur'`). */
+  fur?: FurOptions;
+  /** Real 3D living coral reef ecosystem options (for `mesh: 'coral'`). */
+  coral?: CoralOptions;
+  /** Real 3D folded Japanese kami origami options (for `mesh: 'origami'`). */
+  origami?: OrigamiOptions;
+  /** Real 3D chisel-carved timber options (for `mesh: 'wood'`). */
+  wood?: WoodOptions;
+  /** Real 3D twisted Jeff Koons balloon options (for `mesh: 'balloon'`). */
+  balloon?: BalloonOptions;
+  /** Real 3D overgrown forest moss, stumps, mushrooms, flowers & butterfly options (for `mesh: 'terrarium'`). */
+  terrarium?: TerrariumOptions;
+  /** Real 3D botanical vine, leaves & multi-petal blooming roses options (for `mesh: 'botanical'`). */
+  botanical?: BotanicalOptions;
   /** Force crisp flat per-triangle normals + facet IDs (e.g. Crystal, Origami). */
   faceted?: boolean;
   /** Options for the 'surface' mesh kind (a Gaussian molecular surface / metaball body). */
@@ -82,6 +103,13 @@ export interface ArtStyle {
     mesh?: MoleculeMeshOptions;
     flow?: FlowRibbonOptions;
     abstract?: AbstractOptions;
+    fur?: FurOptions;
+    coral?: CoralOptions;
+    origami?: OrigamiOptions;
+    wood?: WoodOptions;
+    balloon?: BalloonOptions;
+    terrarium?: TerrariumOptions;
+    botanical?: BotanicalOptions;
     surface?: import('../geometry/surface').SurfaceOptions;
     faceted?: boolean;
     stretch?: number;

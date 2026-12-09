@@ -4,6 +4,13 @@ import type { Molecule } from '../model/molecule';
 import { buildMoleculeMesh, flatten, MeshData, MoleculeMeshOptions, Representation } from '../geometry/moleculeMesh';
 import { buildAbstractMesh } from '../geometry/abstractMesh';
 import { buildFlowRibbon } from '../geometry/flowRibbon';
+import { buildFurMesh } from '../geometry/furMesh';
+import { buildCoralMesh } from '../geometry/coralMesh';
+import { buildOrigamiMesh } from '../geometry/origamiMesh';
+import { buildWoodMesh } from '../geometry/woodMesh';
+import { buildBalloonMesh } from '../geometry/balloonMesh';
+import { buildTerrariumMesh } from '../geometry/terrariumMesh';
+import { buildBotanicalMesh } from '../geometry/botanicalMesh';
 import { cubistMesh } from '../geometry/cubist';
 import { meltMesh } from '../geometry/dali';
 import { splatterMesh } from '../geometry/splatter';
@@ -327,9 +334,23 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     // - When `rep === 'auto'`, each style uses its signature form (Surface, Abstract, Flow Ribbon, or Ball & Stick)
     // - When the user explicitly picks `flow`, `blob`, `ball-stick`, `sticks`, or `spacefill`, EVERY style obeys it!
     const useSurface = rep === 'blob' || (rep === 'auto' && ((artOn && !!style.art?.surface) || style.mesh === 'surface'));
-    const useFlow = !useSurface && (rep === 'flow' || (rep === 'auto' && ((artOn && !!style.art?.flow) || !!style.flow)));
-    const useAbstract = !useSurface && !useFlow && rep === 'auto' && ((artOn && !!style.art?.abstract) || style.mesh === 'abstract');
+    const useFur = !useSurface && rep === 'auto' && (style.mesh === 'fur' || (artOn && !!style.art?.fur));
+    const useCoral = !useSurface && !useFur && rep === 'auto' && (style.mesh === 'coral' || (artOn && !!style.art?.coral));
+    const useOrigami = !useSurface && !useFur && !useCoral && rep === 'auto' && (style.mesh === 'origami' || (artOn && !!style.art?.origami));
+    const useWood = !useSurface && !useFur && !useCoral && !useOrigami && rep === 'auto' && (style.mesh === 'wood' || (artOn && !!style.art?.wood));
+    const useBalloon = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && rep === 'auto' && (style.mesh === 'balloon' || (artOn && !!style.art?.balloon));
+    const useTerrarium = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && rep === 'auto' && (style.mesh === 'terrarium' || (artOn && !!style.art?.terrarium));
+    const useBotanical = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && rep === 'auto' && (style.mesh === 'botanical' || (artOn && !!style.art?.botanical));
+    const useFlow = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && (rep === 'flow' || (rep === 'auto' && ((artOn && !!style.art?.flow) || !!style.flow)));
+    const useAbstract = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useFlow && rep === 'auto' && ((artOn && !!style.art?.abstract) || style.mesh === 'abstract');
     const abstractOpts = artOn && style.art?.abstract ? style.art.abstract : style.abstract;
+    const furOpts = artOn && style.art?.fur ? { ...(style.fur ?? {}), ...style.art.fur } : style.fur;
+    const coralOpts = artOn && style.art?.coral ? { ...(style.coral ?? {}), ...style.art.coral } : style.coral;
+    const origamiOpts = artOn && style.art?.origami ? { ...(style.origami ?? {}), ...style.art.origami } : style.origami;
+    const woodOpts = artOn && style.art?.wood ? { ...(style.wood ?? {}), ...style.art.wood } : style.wood;
+    const balloonOpts = artOn && style.art?.balloon ? { ...(style.balloon ?? {}), ...style.art.balloon } : style.balloon;
+    const terrariumOpts = artOn && style.art?.terrarium ? { ...(style.terrarium ?? {}), ...style.art.terrarium } : style.terrarium;
+    const botanicalOpts = artOn && style.art?.botanical ? { ...(style.botanical ?? {}), ...style.art.botanical } : style.botanical;
     const flowOpts = artOn && style.art?.flow ? { ...(style.flow ?? {}), ...style.art.flow } : style.flow;
     const defaultBlobOpts: SurfaceOptions = { sigma: 0.80, iso: 0.26, spacing: 0.21, bondBridges: true, swellHetero: 1.16, softProbe: true };
     const surfaceOpts =
@@ -348,15 +369,22 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       ...(artOn && style.art?.mesh ? style.art.mesh : {}),
     };
 
-    const usesSeed = style.deformable || style.mesh === 'splatter' || useAbstract || useFlow || (useSurface && ((surfaceOpts?.irregular ?? 0) > 0 || (surfaceOpts?.budding ?? 0) > 0));
+    const usesSeed = style.deformable || style.mesh === 'splatter' || useAbstract || useFur || useCoral || useOrigami || useWood || useBalloon || useTerrarium || useBotanical || useFlow || (useSurface && ((surfaceOpts?.irregular ?? 0) > 0 || (surfaceOpts?.budding ?? 0) > 0));
     const key = [
       style.mesh,
-      useSurface ? (isSurfaceAOStyle ? 'surf' : 'surfPaint') : useFlow ? 'flow' : useAbstract ? 'abs' : meshRep,
+      useSurface ? (isSurfaceAOStyle ? 'surf' : 'surfPaint') : useFur ? 'fur' : useCoral ? 'coral' : useOrigami ? 'origami' : useWood ? 'wood' : useBalloon ? 'balloon' : useTerrarium ? 'terrarium' : useBotanical ? 'botanical' : useFlow ? 'flow' : useAbstract ? 'abs' : meshRep,
       showH ? 'H' : 'noH',
       withFaces ? 'f' : '',
       isFaceted ? 'flat' : '',
       artOn ? 'art' + (style.art!.stretch ?? 1) : '',
       JSON.stringify({ ...meshOpts, frameAxes: undefined }),
+      JSON.stringify(furOpts ?? {}),
+      JSON.stringify(coralOpts ?? {}),
+      JSON.stringify(origamiOpts ?? {}),
+      JSON.stringify(woodOpts ?? {}),
+      JSON.stringify(balloonOpts ?? {}),
+      JSON.stringify(terrariumOpts ?? {}),
+      JSON.stringify(botanicalOpts ?? {}),
       JSON.stringify(flowOpts ?? {}),
       JSON.stringify(abstractOpts ?? {}),
       JSON.stringify(surfaceOpts ?? {}),
@@ -381,6 +409,20 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
         frameAxes: this.frame!.axes,
         frameCentre: this.frame!.centre,
       });
+    } else if (useFur) {
+      m = buildFurMesh(mol, { ...(furOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
+    } else if (useCoral) {
+      m = buildCoralMesh(mol, { ...(coralOpts ?? {}), showHydrogens: showH, seed: this.params.seed });
+    } else if (useOrigami) {
+      m = buildOrigamiMesh(mol, { ...(origamiOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
+    } else if (useWood) {
+      m = buildWoodMesh(mol, { ...(woodOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
+    } else if (useBalloon) {
+      m = buildBalloonMesh(mol, { ...(balloonOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
+    } else if (useTerrarium) {
+      m = buildTerrariumMesh(mol, { ...(terrariumOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
+    } else if (useBotanical) {
+      m = buildBotanicalMesh(mol, { ...(botanicalOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
     } else if (useFlow) {
       m = buildFlowRibbon(mol, { ...(flowOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
       if (style.faces) {
@@ -445,7 +487,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     }
 
     if (style.mesh === 'faceted' && style.deformable && deform > 0) m = cubistMesh(m, { amount: deform, seed: this.params.seed });
-    if (isFaceted) m = flatten(m);
+    if (isFaceted && !useOrigami) m = flatten(m);
     if (style.mesh === 'splatter') m = splatterMesh(m, mol, { ...(style.splatter ?? {}), seed: this.params.seed }, this.frame!.radius);
     if (style.mesh === 'melted' && deform > 0) {
       const up = this.frame!.axes[1];
