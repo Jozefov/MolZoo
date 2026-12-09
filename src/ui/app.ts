@@ -1,6 +1,6 @@
 import { loadMolecule, LoadMetadata } from '../io/load';
 import { fetchFromPubChem, fetchNaturalProduct, suggestCompounds } from '../io/databases';
-import { CURATED_SAMPLES, EXTRA_NATURAL_PRODUCTS } from '../io/naturalProducts';
+import { CURATED_SAMPLES, DEFAULT_EXEMPLAR_IDS, EXTRA_NATURAL_PRODUCTS } from '../io/naturalProducts';
 import { coordinateFingerprint, Molecule } from '../model/molecule';
 import type { Representation } from '../geometry/moleculeMesh';
 import { allStyles, getStyle } from '../art/registry';
@@ -94,6 +94,7 @@ export class App {
   molecule: Molecule | null = null;
   fileName = '';
   isSample = false;
+  activeSampleId = '';
   settings: Settings;
   private els: Record<string, HTMLElement> = {};
   private camSaveTimer = 0;
@@ -452,7 +453,34 @@ export class App {
     scrim.addEventListener('click', () => setDrawer(false));
     window.addEventListener('keydown', (e) => e.key === 'Escape' && setDrawer(false));
 
-    const top = h('div', { class: 'top' }, h('div', { class: 'brand' }, h('h1', {}, 'MolArt'), els.name, els.hint), h('div', { class: 'row' }, searchBtn, moreBtn, exportBtn));
+    // Five always-available large (>460–1355 Da) exemplar molecules right in the top bar!
+    const exemplarBtns = h('div', { class: 'exemplars', role: 'group', 'aria-label': 'Exemplar molecules' });
+    for (const exId of DEFAULT_EXEMPLAR_IDS) {
+      const entry = CURATED_SAMPLES.find((s) => s.id === exId);
+      if (!entry) continue;
+      const b = h(
+        'button',
+        {
+          type: 'button',
+          class: 'ex-pill',
+          'data-sample': entry.id,
+          'aria-pressed': 'false',
+          title: `${entry.name} (${entry.mw} Da · ${entry.npClass} · ${entry.organism})`,
+        },
+        entry.shortName ?? entry.name,
+      );
+      b.addEventListener('click', () => void this.loadSample(entry.id));
+      exemplarBtns.append(b);
+    }
+    els.exemplarBtns = exemplarBtns;
+
+    const top = h(
+      'div',
+      { class: 'top' },
+      h('div', { class: 'brand' }, h('h1', {}, 'MolArt'), els.name, els.hint),
+      exemplarBtns,
+      h('div', { class: 'row' }, searchBtn, moreBtn, exportBtn),
+    );
     const dock = h(
       'footer',
       { class: 'dock' },
@@ -536,6 +564,13 @@ export class App {
         }),
       );
     }
+    this.refreshExemplarUI();
+  }
+
+  private refreshExemplarUI() {
+    this.els.exemplarBtns?.querySelectorAll('button').forEach((b) => {
+      b.setAttribute('aria-pressed', String(this.isSample && b.dataset.sample === this.activeSampleId));
+    });
   }
 
   chainAssign(): Record<string, string> {
@@ -730,6 +765,8 @@ export class App {
         npClass: entry.npClass,
       } : {});
       this.isSample = true;
+      this.activeSampleId = entry?.id ?? id;
+      this.refreshExemplarUI();
       this.els.hint.classList.remove('hidden');
     } catch (e) {
       this.showError((e as Error).message);
@@ -770,6 +807,8 @@ export class App {
       this.molecule = m;
       this.fileName = name;
       this.isSample = false;
+      this.activeSampleId = '';
+      this.refreshExemplarUI();
       this.els.hint.classList.add('hidden');
       this.guard();
       this.showError('');

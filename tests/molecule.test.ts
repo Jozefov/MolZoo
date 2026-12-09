@@ -26,8 +26,8 @@ import { CURATED_SAMPLES } from '../src/io/naturalProducts';
 const samplePath = (file: string) => join(process.cwd(), 'public', 'samples', file);
 
 describe('Small-molecule parsers & model', () => {
-  it('parses all 15 bundled natural-product 3D SDF samples cleanly', () => {
-    expect(CURATED_SAMPLES.length).toBe(15);
+  it('parses all 20 bundled natural-product 3D SDF samples cleanly', () => {
+    expect(CURATED_SAMPLES.length).toBe(20);
     for (const s of CURATED_SAMPLES) {
       const text = readFileSync(samplePath(s.file!), 'utf8');
       const mol = loadMolecule(text, s.file!);

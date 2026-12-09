@@ -5,6 +5,8 @@
 export interface NaturalProductEntry {
   id: string;
   name: string;
+  shortName?: string;
+  mw?: number;
   label: string;
   cid: number;
   npClass: string;
@@ -18,13 +20,79 @@ export const CURATED_SAMPLES: readonly NaturalProductEntry[] = [
   {
     id: 'paclitaxel',
     name: 'Paclitaxel (Taxol)',
-    label: 'Paclitaxel (Taxol) — diterpenoid · Pacific yew',
+    shortName: 'Taxol',
+    mw: 854,
+    label: 'Paclitaxel (Taxol) — 854 Da · taxane diterpenoid',
     cid: 36314,
     ccd: 'TA1',
     npClass: 'Taxane diterpenoid',
     organism: 'Taxus brevifolia (Pacific yew)',
     file: 'paclitaxel.sdf',
     aliases: ['taxol', 'ta1', 'cnp0122325'],
+  },
+  {
+    id: 'vitamin-b12',
+    name: 'Vitamin B₁₂ (Cobalamin)',
+    shortName: 'Vitamin B₁₂',
+    mw: 1355,
+    label: 'Vitamin B₁₂ (Cobalamin) — 1355 Da · cobalt corrinoid',
+    cid: 5311498,
+    ccd: 'B12',
+    npClass: 'Organometallic corrinoid cofactor',
+    organism: 'Bacterial biosynthesis',
+    file: 'vitamin-b12.sdf',
+    aliases: ['cobalamin', 'cyanocobalamin', 'b12'],
+  },
+  {
+    id: 'rapamycin',
+    name: 'Rapamycin (Sirolimus)',
+    shortName: 'Rapamycin',
+    mw: 914,
+    label: 'Rapamycin (Sirolimus) — 914 Da · polyketide macrocycle',
+    cid: 5284616,
+    ccd: 'RAP',
+    npClass: 'Polyketide-NRPS macrocycle',
+    organism: 'Streptomyces hygroscopicus (Easter Island)',
+    file: 'rapamycin.sdf',
+    aliases: ['sirolimus', 'rap'],
+  },
+  {
+    id: 'okadaic-acid',
+    name: 'Okadaic Acid',
+    shortName: 'Okadaic Acid',
+    mw: 805,
+    label: 'Okadaic Acid — 805 Da · marine polyether toxin',
+    cid: 446512,
+    ccd: 'OKA',
+    npClass: 'Marine spiroketal polyether toxin',
+    organism: 'Prorocentrum & Dinophysis dinoflagellates',
+    file: 'okadaic-acid.sdf',
+    aliases: ['oka', 'polyether toxin', 'marine toxin'],
+  },
+  {
+    id: 't2-mycotoxin',
+    name: 'T-2 Mycotoxin',
+    shortName: 'T-2 Mycotoxin',
+    mw: 467,
+    label: 'T-2 Mycotoxin — 467 Da · trichothecene mycotoxin',
+    cid: 5284461,
+    npClass: 'Trichothecene sesquiterpene mycotoxin',
+    organism: 'Fusarium sporotrichioides',
+    file: 't2-mycotoxin.sdf',
+    aliases: ['t-2 toxin', 't2 toxin', 'mycotoxin', 'trichothecene'],
+  },
+  {
+    id: 'chlorophyll-a',
+    name: 'Chlorophyll a',
+    shortName: 'Chlorophyll a',
+    mw: 893,
+    label: 'Chlorophyll a — 893 Da · magnesium chlorin pigment',
+    cid: 5748352,
+    ccd: 'CLA',
+    npClass: 'Tetrapyrrole chlorin / photosynthetic pigment',
+    organism: 'Plants, algae & cyanobacteria',
+    file: 'chlorophyll-a.sdf',
+    aliases: ['cla', 'chlorophyll'],
   },
   {
     id: 'artemisinin',
@@ -159,6 +227,15 @@ export const CURATED_SAMPLES: readonly NaturalProductEntry[] = [
     file: 'caffeine.sdf',
   },
 ];
+
+/** Five chemically diverse, large (>460–1,355 Da) default exemplars pinned in the top bar for one-click access. */
+export const DEFAULT_EXEMPLAR_IDS = [
+  'paclitaxel',
+  'vitamin-b12',
+  'rapamycin',
+  'okadaic-acid',
+  't2-mycotoxin',
+] as const;
 
 /** Additional famous natural products fetched on demand via PubChem / Cactus 3D. */
 export const EXTRA_NATURAL_PRODUCTS: readonly NaturalProductEntry[] = [
