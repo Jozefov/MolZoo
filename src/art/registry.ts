@@ -43,7 +43,7 @@ import { toonStyle } from './toon';
 import { childrenStyle } from './children';
 import { asciiFoldStyle } from './asciifold';
 
-export type StyleGroup = 'Classic' | 'Nature' | 'Food & Folk' | 'Materials' | 'Playful' | 'Artists';
+export type StyleGroup = 'Classic' | 'Nature' | 'Food' | 'Folk' | 'Materials' | 'Playful' | 'Artists';
 
 interface GroupedStyles {
   group: StyleGroup;
@@ -60,8 +60,12 @@ const GROUPED_STYLES: GroupedStyles[] = [
     items: [terrariumStyle, borneoStyle, botanicalStyle, coralStyle, woodcutStyle],
   },
   {
-    group: 'Food & Folk',
-    items: [dimsumStyle, spaghettiStyle, kompotStyle, slovakFolkStyle, cicmanyStyle],
+    group: 'Food',
+    items: [dimsumStyle, spaghettiStyle, kompotStyle],
+  },
+  {
+    group: 'Folk',
+    items: [slovakFolkStyle, cicmanyStyle],
   },
   {
     group: 'Materials',
@@ -112,7 +116,7 @@ for (const g of GROUPED_STYLES) {
   for (const st of g.items) GROUP_BY_ID.set(st.id, g.group);
 }
 
-/** Style registry (43 styles organized into 6 consistent groups: Classic, Nature, Food & Folk, Materials, Playful, Artists). */
+/** Style registry (43 styles organized into 7 consistent groups: Classic, Nature, Food, Folk, Materials, Playful, Artists). */
 const styles: ArtStyle[] = GROUPED_STYLES.flatMap((g) => g.items);
 
 export function styleGroupOf(id: string): StyleGroup {
