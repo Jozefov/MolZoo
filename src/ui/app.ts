@@ -3,7 +3,7 @@ import { fetchFromPubChem, fetchNaturalProduct, suggestCompounds } from '../io/d
 import { CURATED_SAMPLES, DEFAULT_EXEMPLAR_IDS, EXTRA_NATURAL_PRODUCTS } from '../io/naturalProducts';
 import { coordinateFingerprint, Molecule } from '../model/molecule';
 import type { Representation } from '../geometry/moleculeMesh';
-import { allStyles, getStyle } from '../art/registry';
+import { allStyles, getStyle, styleGroupOf } from '../art/registry';
 import { CameraState, MAX_LIGHTS, MolartRenderer, RENDERER_VERSION } from '../renderer/renderer';
 
 interface Settings {
@@ -248,9 +248,15 @@ export class App {
     );
 
     const styleBtns = h('div', { class: 'styles', role: 'group', 'aria-label': 'Artistic style' });
+    let lastGroup: string | null = null;
     allStyles().forEach((s, i) => {
-      if (s.id === 'gummy' || s.id === 'glass') styleBtns.append(h('span', { class: 'sep', 'aria-hidden': 'true' }));
-      const b = h('button', { 'data-style': s.id, 'aria-pressed': 'false', title: i < 10 ? `${s.label} (key ${i === 9 ? 0 : i + 1})` : s.label }, s.label);
+      const grp = styleGroupOf(s.id);
+      if (grp !== lastGroup) {
+        if (lastGroup !== null) styleBtns.append(h('span', { class: 'sep', 'aria-hidden': 'true' }));
+        styleBtns.append(h('span', { class: 'group-label', 'aria-hidden': 'true' }, grp));
+        lastGroup = grp;
+      }
+      const b = h('button', { 'data-style': s.id, 'aria-pressed': 'false', title: i < 10 ? `${s.label} (${grp}, key ${i === 9 ? 0 : i + 1})` : `${s.label} (${grp})` }, s.label);
       b.addEventListener('click', () => this.chooseStyle(s.id));
       styleBtns.append(b);
     });

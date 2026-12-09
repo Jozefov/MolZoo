@@ -40,49 +40,80 @@ import { davinciStyle } from './davinci';
 import { toonStyle } from './toon';
 import { asciiFoldStyle } from './asciifold';
 
-/** Style registry (40 styles: Scientific + 19 tactile/sculptural 3D worlds incl. Dim Sum, Borneo Burn, Slovak Folk, Čičmany & Kompót + 20 classic artist & material styles). */
-const styles: ArtStyle[] = [
-  normalStyle,
-  velvetStyle,
-  terrariumStyle,
-  dimsumStyle,
-  borneoStyle,
-  botanicalStyle,
-  slovakFolkStyle,
-  cicmanyStyle,
-  kompotStyle,
-  coralStyle,
-  origamiStyle,
-  woodcutStyle,
-  balloonStyle,
-  gummyStyle,
-  siliconeStyle,
-  chromeStyle,
-  crystalStyle,
-  iridescentStyle,
-  ceramicStyle,
-  clayStyle,
-  glassStyle,
-  frostedStyle,
-  surfaceStyle,
-  klimtStyle,
-  picassoStyle,
-  vanGoghStyle,
-  daliStyle,
-  hokusaiStyle,
-  sumieStyle,
-  matisseStyle,
-  mondrianStyle,
-  kandinskyStyle,
-  okeeffeStyle,
-  monetStyle,
-  warholStyle,
-  pollockStyle,
-  schieleStyle,
-  davinciStyle,
-  toonStyle,
-  asciiFoldStyle,
+export type StyleGroup = 'Classic' | 'Nature' | 'Food & Folk' | 'Materials' | 'Playful' | 'Artists';
+
+interface GroupedStyles {
+  group: StyleGroup;
+  items: ArtStyle[];
+}
+
+const GROUPED_STYLES: GroupedStyles[] = [
+  {
+    group: 'Classic',
+    items: [normalStyle, surfaceStyle],
+  },
+  {
+    group: 'Nature',
+    items: [terrariumStyle, borneoStyle, botanicalStyle, coralStyle, woodcutStyle],
+  },
+  {
+    group: 'Food & Folk',
+    items: [dimsumStyle, kompotStyle, slovakFolkStyle, cicmanyStyle],
+  },
+  {
+    group: 'Materials',
+    items: [
+      velvetStyle,
+      origamiStyle,
+      balloonStyle,
+      gummyStyle,
+      siliconeStyle,
+      chromeStyle,
+      glassStyle,
+      frostedStyle,
+      crystalStyle,
+      iridescentStyle,
+      ceramicStyle,
+      clayStyle,
+    ],
+  },
+  {
+    group: 'Playful',
+    items: [toonStyle, asciiFoldStyle],
+  },
+  {
+    group: 'Artists',
+    items: [
+      klimtStyle,
+      vanGoghStyle,
+      monetStyle,
+      daliStyle,
+      picassoStyle,
+      hokusaiStyle,
+      sumieStyle,
+      davinciStyle,
+      schieleStyle,
+      okeeffeStyle,
+      matisseStyle,
+      kandinskyStyle,
+      mondrianStyle,
+      pollockStyle,
+      warholStyle,
+    ],
+  },
 ];
+
+const GROUP_BY_ID = new Map<string, StyleGroup>();
+for (const g of GROUPED_STYLES) {
+  for (const st of g.items) GROUP_BY_ID.set(st.id, g.group);
+}
+
+/** Style registry (40 styles organized into 6 consistent groups: Classic, Nature, Food & Folk, Materials, Playful, Artists). */
+const styles: ArtStyle[] = GROUPED_STYLES.flatMap((g) => g.items);
+
+export function styleGroupOf(id: string): StyleGroup {
+  return GROUP_BY_ID.get(id) ?? 'Classic';
+}
 
 export function registerStyle(s: ArtStyle) {
   const i = styles.findIndex((x) => x.id === s.id);
