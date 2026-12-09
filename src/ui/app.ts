@@ -102,6 +102,7 @@ export class App {
   private target = '';
   private pendingTimer = 0;
   private suggestTimer = 0;
+  private closeDrawer: () => void = () => {};
 
   private guard() {
     store.set(PENDING_KEY, { style: this.settings.style, art: !!this.settings.artMode });
@@ -151,7 +152,8 @@ export class App {
     const canvas = h('canvas', { id: 'view', tabindex: '0', 'aria-label': 'Molecule view. Drag to rotate, scroll to zoom, right-drag to pan.' }) as HTMLCanvasElement;
     const main = h('main', {}, canvas, h('div', { class: 'drop hidden', id: 'drop' }, 'Drop .sdf / .mol / .mol2 / .cif / .xyz / .pdb / .smi'));
     const ui = this.buildPanel();
-    main.append(ui.top, this.els.status, this.els.error);
+    this.els.canvasLabel = h('div', { class: 'canvas-label hidden', 'aria-live': 'polite' });
+    main.append(ui.top, this.els.canvasLabel, this.els.status, this.els.error);
     root.append(main, ui.dock, ui.scrim, ui.drawer);
 
     this.r = new MolartRenderer(canvas);
@@ -455,14 +457,20 @@ export class App {
       drawer.parentElement?.classList.toggle('sheet-open', open);
       moreBtn.setAttribute('aria-expanded', String(open));
     };
+    this.closeDrawer = () => setDrawer(false);
     moreBtn.addEventListener('click', () => setDrawer(!drawer.classList.contains('open')));
     searchBtn.addEventListener('click', () => { setDrawer(true); setTimeout(() => pubchemInput.focus(), 120); });
     closeBtn.addEventListener('click', () => setDrawer(false));
     scrim.addEventListener('click', () => setDrawer(false));
     window.addEventListener('keydown', (e) => e.key === 'Escape' && setDrawer(false));
 
-    // Five always-available large (>460–1355 Da) exemplar molecules right in the top bar!
-    const exemplarBtns = h('div', { class: 'exemplars', role: 'group', 'aria-label': 'Exemplar molecules' });
+    // Five always-available large (>460–1355 Da) exemplar molecules right in the top bar,
+    // preceded by a dynamic active pill whenever the user searches or uploads another molecule!
+    const exemplarBtns = h('div', { class: 'exemplars', role: 'group', 'aria-label': 'Molecules' });
+    const customPill = h('button', { type: 'button', class: 'ex-pill custom-pill hidden', 'aria-pressed': 'true' });
+    customPill.addEventListener('click', () => this.r.resetCamera());
+    exemplarBtns.append(customPill);
+    els.customPill = customPill;
     for (const exId of DEFAULT_EXEMPLAR_IDS) {
       const entry = CURATED_SAMPLES.find((s) => s.id === exId);
       if (!entry) continue;
@@ -590,8 +598,21 @@ export class App {
   }
 
   private refreshExemplarUI() {
-    this.els.exemplarBtns?.querySelectorAll('button').forEach((b) => {
-      b.setAttribute('aria-pressed', String(this.isSample && b.dataset.sample === this.activeSampleId));
+    const isDefaultEx = this.isSample && (DEFAULT_EXEMPLAR_IDS as readonly string[]).includes(this.activeSampleId);
+    const cp = this.els.customPill;
+    if (cp) {
+      if (this.molecule && !isDefaultEx) {
+        const rawName = this.molecule.id;
+        cp.textContent = rawName.length > 26 ? rawName.slice(0, 25) + '…' : rawName;
+        cp.title = `${rawName} · ${formatSubscripts(this.molecule.formula)} · ${Math.round(this.molecule.molecularWeight)} Da`;
+        cp.setAttribute('aria-pressed', 'true');
+        cp.classList.remove('hidden');
+      } else {
+        cp.classList.add('hidden');
+      }
+    }
+    this.els.exemplarBtns?.querySelectorAll<HTMLButtonElement>('button[data-sample]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(isDefaultEx && b.dataset.sample === this.activeSampleId));
     });
   }
 
@@ -751,6 +772,19 @@ export class App {
     this.els.info.innerHTML = '';
     const formulaPretty = formatSubscripts(m.formula);
     this.els.name.textContent = `${m.id} · ${formulaPretty} · ${Math.round(m.molecularWeight)} Da`;
+    if (this.els.canvasLabel) {
+      const detail = m.npClass
+        ? m.npClass
+        : m.pubchemCid
+          ? `PubChem CID ${m.pubchemCid}`
+          : '';
+      const metaLine = `${formulaPretty} · ${Math.round(m.molecularWeight)} Da${detail ? ` · ${detail}` : ''}`;
+      this.els.canvasLabel.replaceChildren(
+        h('div', { class: 'cl-title' }, m.id),
+        h('div', { class: 'cl-meta' }, metaLine),
+      );
+      this.els.canvasLabel.classList.remove('hidden');
+    }
     const line = (k: string, v: string | Node) => this.els.info.append(h('div', {}, h('b', {}, k + ': '), v));
     line('Name', `${m.id}${this.fileName ? ` (${this.fileName})` : ''}`);
     if (m.title && m.title !== m.id) line('IUPAC / Title', m.title);
@@ -852,6 +886,7 @@ export class App {
       this.refreshChainUI();
       this.refreshStyleUI();
       this.refreshInfo();
+      this.closeDrawer();
       document.title = `MolArt · ${m.id}`;
     } catch (e) {
       this.showError((e as Error).message);
