@@ -15,7 +15,7 @@ export const borneoStyle: ArtStyle = {
   technique: 'Conservation statement on global rainforest loss: the molecule as an actively burning Bornean rainforest tree with 3D flames, rising smoke plumes, incandescent ember cracks, an abandoned stick nest, and a solitary sad orangutan clinging to the last scorched canopy.',
   statement: {
     title: 'Global Rainforest Loss',
-    body: 'Over 10 million hectares of forest vanish every year to fire and clearing — pushing Bornean orangutans and irreplaceable biodiversity onto the last standing trees.',
+    body: 'Over 10 million hectares of forest vanish every year to fire and clearing, pushing Bornean orangutans and irreplaceable biodiversity onto the last standing trees.',
   },
   mesh: 'borneo',
   borneo: { canopyDensity: 1.0, furStrands: 7200 },

@@ -8,7 +8,7 @@ import { execSync } from 'node:child_process';
 import { launch, openApp, serveStatic } from './browser.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const USAGE = `MolArt — artist-inspired 3D renderings of small molecules & natural products
+const USAGE = `MolArt: artist-inspired 3D renderings of small molecules & natural products
 
 usage:
   molart render  <file.sdf|.mol|.mol2|.xyz|.pdb | --pubchem <query> | --np <query>>

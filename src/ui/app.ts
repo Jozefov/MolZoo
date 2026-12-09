@@ -530,7 +530,7 @@ export class App {
       if (cap.statement) {
         this.els.statement.replaceChildren(
           h('strong', {}, cap.statement.title),
-          document.createTextNode(' — ' + cap.statement.body),
+          document.createTextNode(': ' + cap.statement.body),
         );
         this.els.statement.classList.remove('hidden');
       } else {
@@ -846,7 +846,7 @@ export class App {
       this.refreshChainUI();
       this.refreshStyleUI();
       this.refreshInfo();
-      document.title = `MolArt — ${m.id}`;
+      document.title = `MolArt · ${m.id}`;
     } catch (e) {
       this.showError((e as Error).message);
       throw e;
