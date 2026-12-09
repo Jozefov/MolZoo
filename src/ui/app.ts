@@ -5,6 +5,7 @@ import { coordinateFingerprint, Molecule } from '../model/molecule';
 import type { Representation } from '../geometry/moleculeMesh';
 import { allStyles, getStyle, styleGroupOf } from '../art/registry';
 import { CameraState, MAX_LIGHTS, MolartRenderer, RENDERER_VERSION } from '../renderer/renderer';
+import { ZooItem, ZooView } from './zoo';
 
 interface Settings {
   style: string;
@@ -103,6 +104,7 @@ export class App {
   private pendingTimer = 0;
   private suggestTimer = 0;
   private closeDrawer: () => void = () => {};
+  zoo!: ZooView;
 
   private guard() {
     store.set(PENDING_KEY, { style: this.settings.style, art: !!this.settings.artMode });
@@ -154,7 +156,14 @@ export class App {
     const ui = this.buildPanel();
     this.els.canvasLabel = h('div', { class: 'canvas-label hidden', 'aria-live': 'polite' });
     main.append(ui.top, this.els.canvasLabel, this.els.status, this.els.error);
-    root.append(main, ui.dock, ui.scrim, ui.drawer);
+    this.zoo = new ZooView({
+      onOpenInStudio: (item) => this.openZooItemInStudio(item),
+      onCountChange: (count) => {
+        const badge = this.els.zooBadge;
+        if (badge) badge.textContent = count > 0 ? String(count) : '';
+      },
+    });
+    root.append(main, ui.dock, ui.scrim, ui.drawer, this.zoo.el);
 
     this.r = new MolartRenderer(canvas);
     this.r.style = getStyle(this.settings.style);
@@ -178,6 +187,8 @@ export class App {
     else if (npParam) void this.fetchNP(npParam);
     else if (sample) void this.loadSample(sample).then(() => this.safeStartNote && this.showError(this.safeStartNote));
     else if (this.safeStartNote) this.showError(this.safeStartNote);
+
+    if (params.has('zoo')) void this.zoo.open();
   }
 
   private buildPanel(): { top: HTMLElement; dock: HTMLElement; drawer: HTMLElement; scrim: HTMLElement } {
@@ -421,6 +432,12 @@ export class App {
     downloadSdfBtn.addEventListener('click', () => this.downloadSDF());
     openBtn.addEventListener('click', () => file.click());
     const searchBtn = h('button', {}, 'Search');
+    const addZooBtn = h('button', { type: 'button', class: 'zoo-add-btn', title: 'Save the current molecule and style into your 3D Molecular Zoo' }, '+ Zoo') as HTMLButtonElement;
+    addZooBtn.addEventListener('click', () => void this.addCurrentToZoo(addZooBtn));
+    const zooBadge = h('span', { class: 'zoo-badge' }, '');
+    els.zooBadge = zooBadge;
+    const zooBtn = h('button', { type: 'button', class: 'zoo-open-btn', title: 'Open your 3D spherical Molecular Zoo atlas' }, 'Zoo', zooBadge);
+    zooBtn.addEventListener('click', () => void this.zoo.open());
     const moreBtn = h('button', { id: 'moreBtn', class: 'round', 'aria-label': 'More', 'aria-expanded': 'false', title: 'More' }, '···');
     const closeBtn = h('button', { class: 'round', 'aria-label': 'Close' }, '×');
     const scrim = h('div', { class: 'scrim hidden' });
@@ -462,7 +479,12 @@ export class App {
     searchBtn.addEventListener('click', () => { setDrawer(true); setTimeout(() => pubchemInput.focus(), 120); });
     closeBtn.addEventListener('click', () => setDrawer(false));
     scrim.addEventListener('click', () => setDrawer(false));
-    window.addEventListener('keydown', (e) => e.key === 'Escape' && setDrawer(false));
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        setDrawer(false);
+        if (this.zoo?.isOpen()) this.zoo.close();
+      }
+    });
 
     // Five always-available large (>460–1355 Da) exemplar molecules right in the top bar,
     // preceded by a dynamic active pill whenever the user searches or uploads another molecule!
@@ -495,7 +517,7 @@ export class App {
       { class: 'top' },
       h('div', { class: 'brand' }, h('h1', {}, 'MolArt'), els.name, els.hint),
       exemplarBtns,
-      h('div', { class: 'row' }, searchBtn, moreBtn, exportBtn),
+      h('div', { class: 'row' }, addZooBtn, zooBtn, searchBtn, moreBtn, exportBtn),
     );
     const statement = h('div', { class: 'statement hidden', role: 'note', 'aria-live': 'polite' });
     els.statement = statement;
@@ -892,6 +914,77 @@ export class App {
       this.showError((e as Error).message);
       throw e;
     }
+  }
+
+  private async addCurrentToZoo(btn: HTMLButtonElement) {
+    const m = this.molecule;
+    if (!m) return;
+    const prev = btn.textContent || '+ Zoo';
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+    try {
+      const blob = await this.r.exportPNG(512, 512, true);
+      const thumb = await new Promise<string>((resolve) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result));
+        fr.readAsDataURL(blob);
+      });
+      const st = getStyle(this.settings.style);
+      const colors = this.colorsFor(st.id);
+      const sampleId = this.isSample && this.activeSampleId ? this.activeSampleId : undefined;
+      const item: ZooItem = {
+        id: `${m.id.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${st.id}-${Date.now().toString(36)}`,
+        name: m.id,
+        formula: m.formula,
+        mw: Math.round(m.molecularWeight),
+        sampleId,
+        pubchemCid: m.pubchemCid,
+        sdf: !sampleId && !m.pubchemCid ? serializeSdf(m) : undefined,
+        style: st.id,
+        styleLabel: st.label,
+        representation: this.settings.representation,
+        artMode: !!this.settings.artMode,
+        showHydrogens: !!this.settings.showHydrogens,
+        seed: this.settings.seed,
+        colors,
+        thumb,
+      };
+      this.zoo.addItem(item);
+      btn.textContent = 'Saved!';
+      this.els.zooBadge?.classList.remove('pop');
+      void this.els.zooBadge?.offsetWidth;
+      this.els.zooBadge?.classList.add('pop');
+      setTimeout(() => {
+        btn.textContent = prev;
+        btn.disabled = false;
+      }, 900);
+    } catch (e) {
+      this.showError((e as Error).message);
+      btn.textContent = prev;
+      btn.disabled = false;
+    }
+  }
+
+  private async openZooItemInStudio(item: ZooItem) {
+    this.settings.style = item.style;
+    this.settings.representation = item.representation;
+    this.settings.artMode = item.artMode;
+    this.settings.showHydrogens = item.showHydrogens;
+    this.settings.seed = item.seed;
+    if (item.colors) {
+      this.settings.colors = { ...(this.settings.colors ?? {}), [item.style]: item.colors };
+    }
+    this.saveSettings();
+    if (item.sdf) {
+      await this.loadText(item.sdf, `${item.name}.sdf`, { id: item.name, pubchemCid: item.pubchemCid });
+    } else if (item.sampleId) {
+      await this.loadSample(item.sampleId);
+    } else if (item.pubchemCid) {
+      await this.fetchPubChem(String(item.pubchemCid));
+    } else {
+      await this.fetchPubChem(item.name);
+    }
+    this.r.resetCamera();
   }
 
   private deformFor(id: string): number {
