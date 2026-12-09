@@ -19,6 +19,7 @@ import { cicmanyStyle } from './cicmany';
 import { kompotStyle } from './kompot';
 import { borneoStyle } from './borneo';
 import { dimsumStyle } from './dimsum';
+import { spaghettiStyle } from './spaghetti';
 import { glassStyle } from './glass';
 import { frostedStyle } from './frosted';
 import { surfaceStyle } from './surface';
@@ -58,7 +59,7 @@ const GROUPED_STYLES: GroupedStyles[] = [
   },
   {
     group: 'Food & Folk',
-    items: [dimsumStyle, kompotStyle, slovakFolkStyle, cicmanyStyle],
+    items: [dimsumStyle, spaghettiStyle, kompotStyle, slovakFolkStyle, cicmanyStyle],
   },
   {
     group: 'Materials',

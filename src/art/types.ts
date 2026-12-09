@@ -14,6 +14,7 @@ import type { CicmanyOptions } from '../geometry/cicmanyMesh';
 import type { KompotOptions } from '../geometry/kompotMesh';
 import type { BorneoOptions } from '../geometry/borneoMesh';
 import type { DimSumOptions } from '../geometry/dimsumMesh';
+import type { SpaghettiOptions } from '../geometry/spaghettiMesh';
 import type { PainterArtKind } from '../geometry/painterArtMesh';
 
 /** Ink (contour) parameters consumed by the shared screen-space composite pass. Widths are in
@@ -37,7 +38,7 @@ export interface InkParams {
   dissolveWidth: number;
 }
 
-export type MeshKind = 'smooth' | 'faceted' | 'melted' | 'splatter' | 'surface' | 'abstract' | 'fur' | 'coral' | 'origami' | 'wood' | 'balloon' | 'terrarium' | 'botanical' | 'ice' | 'slovakfolk' | 'cicmany' | 'kompot' | 'borneo' | 'dimsum';
+export type MeshKind = 'smooth' | 'faceted' | 'melted' | 'splatter' | 'surface' | 'abstract' | 'fur' | 'coral' | 'origami' | 'wood' | 'balloon' | 'terrarium' | 'botanical' | 'ice' | 'slovakfolk' | 'cicmany' | 'kompot' | 'borneo' | 'dimsum' | 'spaghetti';
 
 export interface PaletteConfig {
   /** Default two sRGB colours (0..1) passed to `uColA` and `uColB`. */
@@ -88,6 +89,8 @@ export interface ArtStyle {
   borneo?: BorneoOptions;
   /** Cantonese dim sum bamboo steamers per chemical ring (for `mesh: 'dimsum'`). */
   dimsum?: DimSumOptions;
+  /** Italian spaghetti, meatballs, dripping marinara sauce & basil (for `mesh: 'spaghetti'`). */
+  spaghetti?: SpaghettiOptions;
   /** Fine-art 3D appended sculpture elements activated in `Auto` mode (Dalí watches, Van Gogh starry swirls, Hokusai waves, etc.). */
   painterArt?: PainterArtKind;
   /** Force crisp flat per-triangle normals + facet IDs (e.g. Crystal, Origami). */
@@ -139,6 +142,7 @@ export interface ArtStyle {
     kompot?: KompotOptions;
     borneo?: BorneoOptions;
     dimsum?: DimSumOptions;
+    spaghetti?: SpaghettiOptions;
     surface?: import('../geometry/surface').SurfaceOptions;
     faceted?: boolean;
     stretch?: number;
