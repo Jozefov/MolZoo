@@ -709,19 +709,119 @@ export function buildBorneoMesh(mol: Molecule, options: BorneoOptions = {}): Mes
   }
 
   // =========================================================================
-  // 3. FLOATING GLOWING PEAT-FIRE EMBERS & DRIFTING GREY ASH FLAKES (`ss = 5`)
+  // 3. ACTIVE 3D WILDFIRE FLAMES (`ss = 6`) & RISING SMOKE PLUMES (`ss = 7`)
+  //    Engulfing the lower & peripheral charred limbs, creeping upward toward the orangutan!
   // =========================================================================
-  const nEmbers = Math.min(72, Math.max(32, Math.round(mol.heavyAtomCount * 1.1)));
+  /** Emit a sculpted, undulating, wind-swept 3D licking flame tongue (`ss = 6`). */
+  const addFlameTongue = (
+    root: V, upDir: V, swayDir: V, height: number, width: number,
+    heatLayer: number, pid: number, comp: number, atomIdx: number,
+  ) => {
+    const up = norm(upDir);
+    const sway = norm(sub(swayDir, mul(up, dot(swayDir, up))));
+    const face = norm(cross(sway, up));
+    const NU = 8, NW = 4;
+    const stride = NW + 1;
+    const ph = hash(pid * 29 + seed) * Math.PI * 2;
+
+    for (const sgn of [1, -1]) {
+      const vStart = P.length / 3;
+      const triStart = IDX.length;
+      for (let i = 0; i <= NU; i++) {
+        const u = i / NU; // 0 = white-hot burning bark base -> 1 = curling crimson flame tip
+        // Organic flickering wildfire flame silhouette: plump rounded base -> slender twisting tongue tip!
+        const wEnv = Math.pow(Math.sin(Math.pow(u, 0.56) * Math.PI), 0.72) * (1.0 - 0.18 * u);
+        const halfW = width * 0.5 * Math.max(0.012, wEnv);
+        const waveSway = (Math.sin(u * Math.PI * 2.2 + ph) * 0.24 * u + u * u * 0.28) * height;
+        const waveDepth = Math.cos(u * Math.PI * 1.9 - ph) * 0.14 * u * height;
+        const spine = add(
+          add(add(root, mul(up, u * height)), mul(sway, waveSway)),
+          mul(face, waveDepth),
+        );
+        for (let j = 0; j <= NW; j++) {
+          const v = j / NW; // 0..1 across flame width
+          const x = (v - 0.5) * 2; // -1..+1
+          const cup = (1 - x * x) * 0.14 * width * Math.sin(u * Math.PI) * sgn;
+          const pos = add(add(spine, mul(sway, x * halfW)), mul(face, cup));
+          pushV(pos, mul(face, sgn), up, 6, u, v, pid, Math.abs(x), heatLayer, comp, atomIdx);
+        }
+      }
+      for (let i = 0; i < NU; i++) for (let j = 0; j < NW; j++) {
+        const a0 = vStart + i * stride + j;
+        if (sgn > 0) IDX.push(a0, a0 + 1, a0 + stride, a0 + 1, a0 + stride + 1, a0 + stride);
+        else IDX.push(a0, a0 + stride, a0 + 1, a0 + 1, a0 + stride, a0 + stride + 1);
+      }
+      recomputeNormals(vStart, (NU + 1) * stride, triStart);
+    }
+  };
+
+  // Ignite the lower & outer charred branches with active multi-layered 3D flames + rising spark streams!
+  const orgGuardCenter = perchNode ? add(perchNode.n.p, mul(viewY, 0.35)) : null;
+  const fireCands = limbNodes
+    .map((n) => {
+      const hNorm = (dot(n.p, viewY) - minY) / ySpan;
+      const distOut = len(sub(n.p, molCenter));
+      // Strongly prefer the lower 58% of the tree & outer lower branches (fire climbing up from below!)
+      const score = (1.0 - hNorm) * 2.2 + distOut * 0.14 + hash(n.atomIdx * 47 + seed) * 0.55;
+      return { n, hNorm, score };
+    })
+    .filter((c) => c.hNorm < 0.62 && (!orgGuardCenter || len(sub(c.n.p, orgGuardCenter)) > 1.75))
+    .sort((a, b) => b.score - a.score);
+
+  const nFires = Math.min(24, Math.max(10, Math.round(mol.heavyAtomCount * 0.38)));
+  const firePts: V[] = [];
+  for (const cand of fireCands) {
+    if (firePts.length >= nFires) break;
+    if (firePts.some((q) => len(sub(q, cand.n.p)) < 0.95)) continue;
+    firePts.push(cand.n.p);
+    const fPid = pieceCursor++;
+    const intensity = Math.max(0.55, 1.35 - cand.hNorm * 1.15);
+    // 3 nested licking 3D flame tongues per fire cluster (roaring outer orange -> bright golden mid -> incandescent core!)
+    for (let fl = 0; fl < 3; fl++) {
+      const ang = fl * 2.1 + hash(fPid * 19 + fl) * 0.9;
+      const sway = norm(add(mul(viewX, Math.cos(ang)), mul(viewZ, Math.sin(ang))));
+      const upTilt = norm(add(viewY, mul(sway, 0.24)));
+      const hFl = (0.78 + 0.65 * hash(fPid * 31 + fl + seed)) * intensity * (fl === 2 ? 0.58 : fl === 1 ? 0.80 : 1.08);
+      const wFl = (0.34 + 0.18 * hash(fPid * 43 + fl + seed)) * intensity * (fl === 2 ? 0.55 : fl === 1 ? 0.78 : 1.0);
+      const off = add(mul(sway, (fl - 1) * 0.10), mul(viewY, -0.06));
+      addFlameTongue(add(cand.n.p, off), upTilt, sway, hFl, wFl, fl / 2, pieceCursor++, cand.n.comp, cand.n.atomIdx);
+    }
+    // Dense curling stream of rising glowing sparks & tiny dark soot wisps lifting directly off every active flame!
+    const sparkN = 10;
+    for (let sp = 0; sp < sparkN; sp++) {
+      const sf = (sp + hash(fPid * 53 + sp)) / sparkN;
+      const drift = sf * sf * 0.75 + Math.sin(sf * 5.0 + fPid) * 0.25;
+      const sx = (hash(fPid * 67 + sp * 13) - 0.5) * 0.65 + drift * 0.45;
+      const sy = 0.55 + sf * (1.85 + 0.95 * intensity);
+      const sz = (hash(fPid * 79 + sp * 19) - 0.5) * 0.55;
+      const pSp = add(cand.n.p, add(add(mul(viewX, sx), mul(viewY, sy)), mul(viewZ, sz)));
+      const isHot = sf < 0.62 || hash(fPid * 89 + sp) > 0.38;
+      const sSz = (isHot ? 0.036 + 0.032 * (1 - sf * 0.5) : 0.032 + 0.028 * hash(fPid * 97 + sp));
+      const [eu, ev] = basisFrom(norm([hash(sp * 11 + fPid) - 0.5, 0.8, hash(sp * 17 + fPid) - 0.5]));
+      const fn = norm(cross(eu, ev));
+      const b = P.length / 3;
+      pushV(add(pSp, mul(eu, -sSz)), fn, eu, 5, 0, 0, pieceCursor, 0.0, isHot ? 1.0 : 0.0, cand.n.comp, cand.n.atomIdx);
+      pushV(add(pSp, mul(ev, sSz * 0.7)), fn, eu, 5, 1, 0, pieceCursor, 0.0, isHot ? 1.0 : 0.0, cand.n.comp, cand.n.atomIdx);
+      pushV(add(pSp, mul(eu, sSz)), fn, eu, 5, 1, 1, pieceCursor, 0.0, isHot ? 1.0 : 0.0, cand.n.comp, cand.n.atomIdx);
+      pushV(add(pSp, mul(ev, -sSz * 0.7)), fn, eu, 5, 0, 1, pieceCursor, 0.0, isHot ? 1.0 : 0.0, cand.n.comp, cand.n.atomIdx);
+      IDX.push(b, b + 1, b + 2, b, b + 2, b + 3, b, b + 2, b + 1, b, b + 3, b + 2);
+    }
+  }
+
+  // =========================================================================
+  // 4. FLOATING GLOWING PEAT-FIRE EMBERS & DRIFTING GREY ASH FLAKES (`ss = 5`)
+  // =========================================================================
+  const nEmbers = Math.min(110, Math.max(48, Math.round(mol.heavyAtomCount * 1.65)));
   for (let e = 0; e < nEmbers && limbNodes.length > 0; e++) {
     const node = limbNodes[Math.floor(hash(e * 59 + seed * 137) * limbNodes.length)];
-    const isHotEmber = hash(e * 73 + seed) > 0.52;
+    const isHotEmber = hash(e * 73 + seed) > 0.34;
     const off: V = [
-      (hash(e * 17 + seed) - 0.5) * 3.4,
-      (hash(e * 29 + seed) - 0.25) * 3.2,
-      (hash(e * 41 + seed) - 0.5) * 2.4,
+      (hash(e * 17 + seed) - 0.5) * 3.8,
+      (hash(e * 29 + seed) - 0.20) * 3.8,
+      (hash(e * 41 + seed) - 0.5) * 2.6,
     ];
     const p = add(node.p, off);
-    const sz = isHotEmber ? 0.045 + 0.040 * hash(e * 83) : 0.055 + 0.055 * hash(e * 89);
+    const sz = isHotEmber ? 0.052 + 0.048 * hash(e * 83) : 0.055 + 0.055 * hash(e * 89);
     const [eu, ev] = basisFrom(norm([hash(e * 11) - 0.5, hash(e * 13) - 0.5, hash(e * 19) - 0.5]));
     const fn = norm(cross(eu, ev));
     const b = P.length / 3;

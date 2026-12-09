@@ -483,9 +483,12 @@ export class App {
       exemplarBtns,
       h('div', { class: 'row' }, searchBtn, moreBtn, exportBtn),
     );
+    const statement = h('div', { class: 'statement hidden', role: 'note', 'aria-live': 'polite' });
+    els.statement = statement;
     const dock = h(
       'footer',
       { class: 'dock' },
+      statement,
       h('div', { class: 'context' }, deformBox, colorBox, facesBox, asciiBox),
       styleBtns,
       h('div', { class: 'bar' }, artBox, repBtns, hBtn, els.chainBox, artWarn, deformWarn),
@@ -523,6 +526,17 @@ export class App {
     const cap = getStyle(shownStyle || st.id);
     this.els.technique.textContent = shownArt && cap.art ? cap.art.note : cap.technique;
     this.els.technique.title = this.els.technique.textContent;
+    if (this.els.statement) {
+      if (cap.statement) {
+        this.els.statement.replaceChildren(
+          h('strong', {}, cap.statement.title),
+          document.createTextNode(' — ' + cap.statement.body),
+        );
+        this.els.statement.classList.remove('hidden');
+      } else {
+        this.els.statement.classList.add('hidden');
+      }
+    }
     this.els.modeSci.setAttribute('aria-pressed', String(shownArt === false));
     this.els.modeArt.setAttribute('aria-pressed', String(shownArt === true));
     const hasArt = shownStyle ? !!cap.art : used.some((x) => x.art);

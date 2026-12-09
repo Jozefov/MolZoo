@@ -52,6 +52,8 @@ export interface ArtStyle {
   category?: 'sculptural' | 'artist' | 'scientific';
   /** One-line description of the drawing logic (shown in UI and README). */
   technique: string;
+  /** Optional editorial / conservation statement displayed as a quiet gallery caption when this style is active. */
+  statement?: { title: string; body: string };
   mesh: MeshKind;
   /** Small-molecule display geometry tweaks for this style. */
   molecule?: MoleculeMeshOptions;
