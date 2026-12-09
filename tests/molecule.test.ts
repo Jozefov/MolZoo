@@ -18,6 +18,7 @@ import { buildSlovakFolkMesh } from '../src/geometry/slovakFolkMesh';
 import { buildCicmanyMesh } from '../src/geometry/cicmanyMesh';
 import { buildKompotMesh } from '../src/geometry/kompotMesh';
 import { buildBorneoMesh } from '../src/geometry/borneoMesh';
+import { buildDimSumMesh } from '../src/geometry/dimsumMesh';
 import { appendPainterArt, PainterArtKind } from '../src/geometry/painterArtMesh';
 import { appendToonProps, buildFaceAttribute, planFaces } from '../src/geometry/faces';
 import { buildSurface } from '../src/geometry/surface';
@@ -233,6 +234,7 @@ describe('Geometry builders & coordinate immutability', () => {
     const cicmany = buildCicmanyMesh(mol, { seed: 7, frameAxes: frame.axes });
     const kompot = buildKompotMesh(mol, { seed: 7, frameAxes: frame.axes });
     const borneo = buildBorneoMesh(mol, { furStrands: 600, seed: 7, frameAxes: frame.axes });
+    const dimsum = buildDimSumMesh(mol, { seed: 7, frameAxes: frame.axes });
     const painterMeshes = (['dali', 'vangogh', 'hokusai', 'klimt', 'monet', 'picasso', 'sumie', 'kandinsky'] as PainterArtKind[]).map(
       (kind) => appendPainterArt(flow, mol, kind, { seed: 7, radius: frame.radius, frameAxes: frame.axes }),
     );
@@ -241,7 +243,7 @@ describe('Geometry builders & coordinate immutability', () => {
     toonBase.face = buildFaceAttribute(toonBase, mol, facePlan, frame.axes);
     const toonWithProps = appendToonProps(toonBase, mol, facePlan, frame.axes);
 
-    for (const mesh of [bs, st, sf, art, surf, flat, melted, splat, flow, flowArt, ...abstractMeshes, fur, coral, origami, wood, balloon, terrarium, botanical, ice, slovakFolk, cicmany, kompot, borneo, ...painterMeshes, toonWithProps]) {
+    for (const mesh of [bs, st, sf, art, surf, flat, melted, splat, flow, flowArt, ...abstractMeshes, fur, coral, origami, wood, balloon, terrarium, botanical, ice, slovakFolk, cicmany, kompot, borneo, dimsum, ...painterMeshes, toonWithProps]) {
       expect(mesh.vertexCount).toBeGreaterThan(100);
       expect(mesh.indices.length).toBeGreaterThan(100);
       expect(mesh.elem.length).toBe(mesh.vertexCount * 4);
@@ -249,10 +251,10 @@ describe('Geometry builders & coordinate immutability', () => {
     expect(coordinateFingerprint(mol)).toBe(before);
   });
 
-  it('registers all 39 styles with unique ids', () => {
+  it('registers all 40 styles with unique ids', () => {
     const styles = allStyles();
-    expect(styles.length).toBe(39);
+    expect(styles.length).toBe(40);
     const ids = new Set(styles.map((s) => s.id));
-    expect(ids.size).toBe(39);
+    expect(ids.size).toBe(40);
   });
 });

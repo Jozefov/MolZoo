@@ -18,6 +18,7 @@ import { slovakFolkStyle } from './slovakfolk';
 import { cicmanyStyle } from './cicmany';
 import { kompotStyle } from './kompot';
 import { borneoStyle } from './borneo';
+import { dimsumStyle } from './dimsum';
 import { glassStyle } from './glass';
 import { frostedStyle } from './frosted';
 import { surfaceStyle } from './surface';
@@ -39,11 +40,12 @@ import { davinciStyle } from './davinci';
 import { toonStyle } from './toon';
 import { asciiFoldStyle } from './asciifold';
 
-/** Style registry (39 styles: Scientific + 18 tactile/sculptural 3D worlds incl. Slovak Folk, Čičmany, Kompót & Borneo Burn + 20 classic artist & material styles). */
+/** Style registry (40 styles: Scientific + 19 tactile/sculptural 3D worlds incl. Dim Sum, Borneo Burn, Slovak Folk, Čičmany & Kompót + 20 classic artist & material styles). */
 const styles: ArtStyle[] = [
   normalStyle,
   velvetStyle,
   terrariumStyle,
+  dimsumStyle,
   borneoStyle,
   botanicalStyle,
   slovakFolkStyle,

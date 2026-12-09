@@ -13,6 +13,7 @@ import type { SlovakFolkOptions } from '../geometry/slovakFolkMesh';
 import type { CicmanyOptions } from '../geometry/cicmanyMesh';
 import type { KompotOptions } from '../geometry/kompotMesh';
 import type { BorneoOptions } from '../geometry/borneoMesh';
+import type { DimSumOptions } from '../geometry/dimsumMesh';
 import type { PainterArtKind } from '../geometry/painterArtMesh';
 
 /** Ink (contour) parameters consumed by the shared screen-space composite pass. Widths are in
@@ -36,7 +37,7 @@ export interface InkParams {
   dissolveWidth: number;
 }
 
-export type MeshKind = 'smooth' | 'faceted' | 'melted' | 'splatter' | 'surface' | 'abstract' | 'fur' | 'coral' | 'origami' | 'wood' | 'balloon' | 'terrarium' | 'botanical' | 'ice' | 'slovakfolk' | 'cicmany' | 'kompot' | 'borneo';
+export type MeshKind = 'smooth' | 'faceted' | 'melted' | 'splatter' | 'surface' | 'abstract' | 'fur' | 'coral' | 'origami' | 'wood' | 'balloon' | 'terrarium' | 'botanical' | 'ice' | 'slovakfolk' | 'cicmany' | 'kompot' | 'borneo' | 'dimsum';
 
 export interface PaletteConfig {
   /** Default two sRGB colours (0..1) passed to `uColA` and `uColB`. */
@@ -85,6 +86,8 @@ export interface ArtStyle {
   kompot?: KompotOptions;
   /** Conservation statement: burned Malaysian rainforest canopy with clinging sad orangutan (for `mesh: 'borneo'`). */
   borneo?: BorneoOptions;
+  /** Cantonese dim sum bamboo steamers per chemical ring (for `mesh: 'dimsum'`). */
+  dimsum?: DimSumOptions;
   /** Fine-art 3D appended sculpture elements activated in `Auto` mode (Dalí watches, Van Gogh starry swirls, Hokusai waves, etc.). */
   painterArt?: PainterArtKind;
   /** Force crisp flat per-triangle normals + facet IDs (e.g. Crystal, Origami). */
@@ -135,6 +138,7 @@ export interface ArtStyle {
     cicmany?: CicmanyOptions;
     kompot?: KompotOptions;
     borneo?: BorneoOptions;
+    dimsum?: DimSumOptions;
     surface?: import('../geometry/surface').SurfaceOptions;
     faceted?: boolean;
     stretch?: number;
