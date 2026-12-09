@@ -186,6 +186,7 @@ uniform float uWaxBehind;
 uniform float uWaxFrost;
 uniform float uWaxCore;
 uniform float uWaxLayers;
+uniform float uWaxGloss;
 uniform vec2 uWax;
 uniform float uGlass;
 uniform float uGlassDensity;
@@ -278,6 +279,17 @@ void main(){
     float wd = max(max(abs(texture(tPeelSurf, vUv + vec2(we.x, 0.0)).w - wp.w), abs(texture(tPeelSurf, vUv - vec2(we.x, 0.0)).w - wp.w)),
                    max(abs(texture(tPeelSurf, vUv + vec2(0.0, we.y)).w - wp.w), abs(texture(tPeelSurf, vUv - vec2(0.0, we.y)).w - wp.w)));
     col = mix(col, own * 0.9, has1 * sstep(0.25, 0.9, wd) * (1.0 - 0.5 * a1) * uWaxLayers);
+    // Optional wet studio candy/jelly glaze highlight (for Gummy Bear & glossy translucent elastomer)
+    if (uWaxGloss > 0.01) {
+      vec3 gn = normalize(n0.xyz + vec3(0.0, 0.0, 1e-4));
+      float gz = clamp(gn.z, 0.0, 1.0);
+      float fres = pow(1.0 - gz, 3.2);
+      vec3 rr = rig(2.0 * gn.z * gn - vec3(0.0, 0.0, 1.0));
+      float win = sstep(-0.85, -0.45, rr.x) * (1.0 - sstep(-0.15, 0.18, rr.x)) * sstep(0.05, 0.40, rr.y) * (1.0 - sstep(0.75, 0.96, rr.y));
+      float strip = sstep(0.42, 0.48, rr.x) * (1.0 - sstep(0.60, 0.66, rr.x)) * sstep(-0.5, -0.3, rr.y) * (1.0 - sstep(0.6, 0.8, rr.y));
+      float sp = glassSpec(gn) * 0.95 + (win * 0.45 + strip * 0.25) * (0.35 + 0.65 * fres);
+      col += uRigCol * sp * uWaxGloss;
+    }
   }
 
   if (!bg0 && uGlass > 0.5) {

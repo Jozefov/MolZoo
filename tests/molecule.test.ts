@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { loadMolecule } from '../src/io/load';
 import { coordinateFingerprint } from '../src/model/molecule';
 import { buildMoleculeMesh, flatten } from '../src/geometry/moleculeMesh';
+import { AbstractKind, buildAbstractMesh } from '../src/geometry/abstractMesh';
 import { buildSurface } from '../src/geometry/surface';
 import { meltMesh } from '../src/geometry/dali';
 import { cubistMesh } from '../src/geometry/cubist';
@@ -71,12 +72,15 @@ describe('Geometry builders & coordinate immutability', () => {
       frameAxes: frame.axes,
       art: { ringMedallions: true, heteroSwell: 1.3, bondPinch: 0.3 },
     });
-    const surf = buildSurface(mol, { sigma: 0.85, iso: 0.34, spacing: 0.28 });
+    const surf = buildSurface(mol, { sigma: 0.78, iso: 0.25, spacing: 0.26, bondBridges: true, budding: 0.5, irregular: 0.4 });
     const flat = flatten(cubistMesh(bs, { amount: 0.8, seed: 7 }));
     const melted = meltMesh(bs, { amount: 0.7, gravity: [0, -1, 0], seed: 7, scale: frame.radius });
     const splat = splatterMesh(bs, mol, { seed: 7, layers: 5, drops: 4 }, frame.radius);
+    const abstractMeshes = (['crystal', 'origami', 'balloon', 'totem', 'bubbles', 'ribbon'] as AbstractKind[]).map((kind) =>
+      buildAbstractMesh(mol, { kind, seed: 7, frameAxes: frame.axes }),
+    );
 
-    for (const mesh of [bs, st, sf, art, surf, flat, melted, splat]) {
+    for (const mesh of [bs, st, sf, art, surf, flat, melted, splat, ...abstractMeshes]) {
       expect(mesh.vertexCount).toBeGreaterThan(100);
       expect(mesh.indices.length).toBeGreaterThan(100);
       expect(mesh.elem.length).toBe(mesh.vertexCount * 4);
@@ -84,10 +88,10 @@ describe('Geometry builders & coordinate immutability', () => {
     expect(coordinateFingerprint(mol)).toBe(before);
   });
 
-  it('registers all 21 styles with unique ids', () => {
+  it('registers all 33 styles with unique ids', () => {
     const styles = allStyles();
-    expect(styles.length).toBe(21);
+    expect(styles.length).toBe(33);
     const ids = new Set(styles.map((s) => s.id));
-    expect(ids.size).toBe(21);
+    expect(ids.size).toBe(33);
   });
 });

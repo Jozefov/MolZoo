@@ -13,6 +13,10 @@ export const sumieStyle: ArtStyle = {
   technique: 'Sumi-e black ink brush: wet charcoal ink where loaded, dry-brush grey with white bristle streaks and soft broken edges.',
   mesh: 'smooth',
   molecule: { atomScale: 1.05, bondScale: 1.05, aromaticRings: true },
+  art: {
+    note: 'wild calligraphy: slashing sumi-e ink ribbons and dry-brush medallions leaving paper breathing around them.',
+    abstract: { kind: 'ribbon', intensity: 1.12 },
+  },
   surfaceGLSL: /* glsl */ `
 vec3 shadeSurface(Surface s){
   float X = s.phys.x, Y = s.phys.y;

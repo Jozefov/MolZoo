@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TrackballControls } from 'three/examples/jsm/controls/TrackballControls.js';
 import type { Molecule } from '../model/molecule';
 import { buildMoleculeMesh, flatten, MeshData, MoleculeMeshOptions, Representation } from '../geometry/moleculeMesh';
+import { buildAbstractMesh } from '../geometry/abstractMesh';
 import { cubistMesh } from '../geometry/cubist';
 import { meltMesh } from '../geometry/dali';
 import { splatterMesh } from '../geometry/splatter';
@@ -157,7 +158,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
         tPeelNormal: { value: null }, tPeel2Color: { value: null }, tPeel2Surf: { value: null }, tPeel2Normal: { value: null },
         uGlass: { value: 0 }, uRig: { value: new THREE.Vector2(1, 0) }, uRigCol: { value: new THREE.Vector3(1, 1, 1) },
         uWax: { value: new THREE.Vector2() }, uWaxLayers: { value: 0 }, uWaxCore: { value: 0 },
-        uWaxFrost: { value: 0 }, uWaxBehind: { value: 0.82 }, uWaxSoft: { value: 0 },
+        uWaxFrost: { value: 0 }, uWaxBehind: { value: 0.82 }, uWaxSoft: { value: 0 }, uWaxGloss: { value: 0 },
         uGlassDensity: { value: 0 }, uGlassDeep: { value: new THREE.Vector3(1, 1, 1) },
         uGlassRefr: { value: 0 }, uGlassThick: { value: 0.5 },
       },
@@ -321,6 +322,12 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     const rep: Representation = this.params.representation ?? 'ball-stick';
     const showH = this.params.showHydrogens ?? (mol.heavyAtomCount <= 2);
 
+    const useSurface = (artOn && !!style.art?.surface) || style.mesh === 'surface';
+    const useAbstract = !useSurface && ((artOn && !!style.art?.abstract) || style.mesh === 'abstract');
+    const abstractOpts = artOn && style.art?.abstract ? style.art.abstract : style.abstract;
+    const surfaceOpts = artOn && style.art?.surface ? style.art.surface : style.surface;
+    const isFaceted = style.mesh === 'faceted' || !!style.faceted || (artOn && !!style.art?.faceted);
+
     const meshOpts: MoleculeMeshOptions = {
       representation: rep,
       showHydrogens: showH,
@@ -329,16 +336,19 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       ...(artOn && style.art?.mesh ? style.art.mesh : {}),
     };
 
+    const usesSeed = style.deformable || style.mesh === 'splatter' || useAbstract || (useSurface && ((surfaceOpts?.irregular ?? 0) > 0 || (surfaceOpts?.budding ?? 0) > 0));
     const key = [
       style.mesh,
-      rep,
+      useSurface ? 'surf' : useAbstract ? 'abs' : rep,
       showH ? 'H' : 'noH',
       withFaces ? 'f' : '',
+      isFaceted ? 'flat' : '',
       artOn ? 'art' + (style.art!.stretch ?? 1) : '',
       JSON.stringify({ ...meshOpts, frameAxes: undefined }),
-      JSON.stringify(style.surface ?? {}),
+      JSON.stringify(abstractOpts ?? {}),
+      JSON.stringify(surfaceOpts ?? {}),
       deform,
-      style.deformable || style.mesh === 'splatter' ? this.params.seed : 0,
+      usesSeed ? this.params.seed : 0,
     ].join('|');
 
     let g = this.geomCache.get(key);
@@ -349,8 +359,10 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     }
 
     let m: MeshData;
-    if (style.mesh === 'surface') {
-      m = buildSurface(mol, { ...(style.surface ?? {}), showHydrogens: showH });
+    if (useSurface) {
+      m = buildSurface(mol, { ...(surfaceOpts ?? {}), showHydrogens: showH, seed: this.params.seed });
+    } else if (useAbstract && abstractOpts) {
+      m = buildAbstractMesh(mol, { ...abstractOpts, showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
     } else {
       let pickedFaces = new Set<number>();
       if (style.faces) {
@@ -388,7 +400,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     }
 
     if (style.mesh === 'faceted' && style.deformable && deform > 0) m = cubistMesh(m, { amount: deform, seed: this.params.seed });
-    if (style.mesh === 'faceted') m = flatten(m);
+    if (isFaceted) m = flatten(m);
     if (style.mesh === 'splatter') m = splatterMesh(m, mol, { ...(style.splatter ?? {}), seed: this.params.seed }, this.frame!.radius);
     if (style.mesh === 'melted' && deform > 0) {
       const up = this.frame!.axes[1];
@@ -475,7 +487,8 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
   }
 
   styleColors(): [[number, number, number], [number, number, number]] | null {
-    const def = this.groups().find((g) => g.style.glass)?.style.glass?.colors;
+    const grp = this.groups().find((g) => g.style.palette || g.style.glass);
+    const def = grp?.style.palette?.colors ?? grp?.style.glass?.colors;
     if (!def) return null;
     return this.params.colors ?? def;
   }
@@ -538,7 +551,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       const mat = this.materialFor(g.style, groups.some((o) => o !== g && o.style === g.style) && g.art ? '|art' : '');
       mat.uniforms.uGroup.value = multi ? gi : -1;
       mat.uniforms.uSeed.value = seedFor(this.molecule!.id, this.params.seed);
-      if (cols && g.style.glass) {
+      if (cols && (g.style.glass || g.style.palette)) {
         mat.uniforms.uColA.value.set(...cols[0]);
         mat.uniforms.uColB.value.set(...cols[1]);
       }
@@ -752,6 +765,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       u.uWaxFrost.value = wax?.frost ?? 0;
       u.uWaxBehind.value = wax?.behind ?? 0.82;
       u.uWaxSoft.value = wax?.soft ?? 0;
+      u.uWaxGloss.value = wax?.gloss ?? 0;
       u.uGlass.value = glass ? 1 : 0;
       const key = this.lights()[0], keyDir = key ? lightDir(key.x, key.y) : null;
       const rigA = keyDir && Math.hypot(keyDir[0], keyDir[1]) > 0.05 ? Math.atan2(keyDir[1], keyDir[0]) - Math.atan2(0.62, -0.42) : 0;

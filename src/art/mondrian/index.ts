@@ -13,6 +13,11 @@ export const mondrianStyle: ArtStyle = {
   technique: 'Neoplasticist primary blocks (red, yellow, blue, white) partitioned by crisp black orthogonal rules across the molecular scaffold.',
   mesh: 'smooth',
   molecule: { atomScale: 1.05, bondScale: 1.08, sphereLat: 6, sphereLon: 8, bondSegs: 4, aromaticRings: true },
+  art: {
+    note: 'architectural neoplasticism: sharp folded geometric planes partitioned by black rules.',
+    faceted: true,
+    abstract: { kind: 'origami', intensity: 1.08 },
+  },
   surfaceGLSL: /* glsl */ `
 // position of the grid line that opens the field containing x, on an irregular grid (lines only at some units)
 float fieldStart(float x, float unit, float salt){

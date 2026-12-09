@@ -17,12 +17,20 @@ export interface SurfaceOptions {
   spacing?: number;
   /** Upper bound on grid points per component. */
   maxPoints?: number;
-  /** 0..1 irregular atom weights + 3D noise lumps (for Frosted style). */
+  /** 0..1 irregular atom weights + 3D noise lumps (for Frosted / Clay / Coral styles). */
   irregular?: number;
   /** Average enclosure probes over a cone for smoother shading on fine bumpy surfaces. */
   softProbe?: boolean;
   /** Include hydrogens in the surface density field. */
   showHydrogens?: boolean;
+  /** Add extra Gaussian density along covalent bond midpoints for continuous pillowy elastomer/candy forms. */
+  bondBridges?: boolean;
+  /** 0..1 organic coral/mycelium budding nodules sprouted around atoms (weird irregular silhouette). */
+  budding?: number;
+  /** Extra Gaussian scale on heteroatoms (default 1.0). */
+  swellHetero?: number;
+  /** Seed for deterministic organic irregularity & budding. */
+  seed?: number;
 }
 
 export function buildSurface(mol: Molecule, options: SurfaceOptions = {}): MeshData {
@@ -34,11 +42,16 @@ export function buildSurface(mol: Molecule, options: SurfaceOptions = {}): MeshD
     irregular: 0,
     softProbe: false,
     showHydrogens: mol.heavyAtomCount <= 2,
+    bondBridges: false,
+    budding: 0,
+    swellHetero: 1.0,
+    seed: 7,
     ...options,
   };
 
+  const seedOff = (o.seed ?? 7) * 1.37;
   const rnd = (n: number) => {
-    const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    const x = Math.sin(n * 127.1 + 311.7 + seedOff) * 43758.5453;
     return x - Math.floor(x);
   };
   const lat = (i: number, j: number, k: number) => rnd(i * 157.31 + j * 113.97 + k * 71.13);
@@ -59,12 +72,43 @@ export function buildSurface(mol: Molecule, options: SurfaceOptions = {}): MeshD
     const owner: number[] = [];
     const sigmas: number[] = [];
 
+    const activeAtoms = new Set<number>();
     for (const aIdx of comp.atomIndices) {
       const atom = mol.atoms[aIdx];
       if (!atom.isHeavy && !o.showHydrogens) continue;
-      ax.push(mol.coords[3 * aIdx], mol.coords[3 * aIdx + 1], mol.coords[3 * aIdx + 2]);
+      activeAtoms.add(aIdx);
+      const x = mol.coords[3 * aIdx], y = mol.coords[3 * aIdx + 1], z = mol.coords[3 * aIdx + 2];
+      const swell = atom.role === 'hetero' ? o.swellHetero : 1.0;
+      ax.push(x, y, z);
       owner.push(aIdx);
-      sigmas.push(o.sigma * (atom.vdwRadius / 1.7));
+      sigmas.push(o.sigma * (atom.vdwRadius / 1.7) * swell);
+      // Organic budding nodules for Living Coral / Clay / Velvet irregular silhouettes
+      if (o.budding > 0) {
+        const nBuds = atom.role === 'hetero' ? 2 : 1;
+        for (let b = 0; b < nBuds; b++) {
+          const hb = rnd(aIdx * 19.3 + b * 7.1);
+          if (hb > o.budding) continue;
+          const u = rnd(aIdx * 31.7 + b * 11.3) * 2 - 1;
+          const ph = rnd(aIdx * 43.1 + b * 17.9) * Math.PI * 2;
+          const sq = Math.sqrt(Math.max(0, 1 - u * u));
+          const reach = o.sigma * (0.85 + 0.75 * rnd(aIdx * 59.3 + b * 23.1));
+          ax.push(x + sq * Math.cos(ph) * reach, y + u * reach, z + sq * Math.sin(ph) * reach);
+          owner.push(aIdx);
+          sigmas.push(o.sigma * (0.55 + 0.35 * rnd(aIdx * 73.1 + b * 29.7)) * swell);
+        }
+      }
+    }
+    if (o.bondBridges) {
+      for (const bi of comp.bondIndices) {
+        const bond = mol.bonds[bi];
+        if (!activeAtoms.has(bond.a) || !activeAtoms.has(bond.b)) continue;
+        const mx = 0.5 * (mol.coords[3 * bond.a] + mol.coords[3 * bond.b]);
+        const my = 0.5 * (mol.coords[3 * bond.a + 1] + mol.coords[3 * bond.b + 1]);
+        const mz = 0.5 * (mol.coords[3 * bond.a + 2] + mol.coords[3 * bond.b + 2]);
+        ax.push(mx, my, mz);
+        owner.push(mol.atoms[bond.a].role === 'hetero' ? bond.a : bond.b);
+        sigmas.push(o.sigma * 0.86);
+      }
     }
     const nAtoms = owner.length;
     if (nAtoms === 0) continue;
@@ -86,6 +130,8 @@ export function buildSurface(mol: Molecule, options: SurfaceOptions = {}): MeshD
     const org = [lo[0] - cut - 2 * h, lo[1] - cut - 2 * h, lo[2] - cut - 2 * h];
     const V = new Float32Array(nx * ny * nz);
     const W = new Float32Array(nx * ny * nz);
+    const W1 = new Float32Array(nx * ny * nz); // smooth ring-role Gaussian weight
+    const W2 = new Float32Array(nx * ny * nz); // smooth hetero-role Gaussian weight
     const O = new Int32Array(nx * ny * nz).fill(owner[0]);
     const at = (i: number, j: number, k: number) => i + nx * (j + ny * k);
 
@@ -97,6 +143,9 @@ export function buildSurface(mol: Molecule, options: SurfaceOptions = {}): MeshD
       const rc = Math.ceil(acut / h);
       const ci = Math.round((x - org[0]) / h), cj = Math.round((y - org[1]) / h), ck = Math.round((z - org[2]) / h);
       const wa = o.irregular > 0 ? Math.exp(o.irregular * 1.1 * (rnd(x * 3.1 + y * 5.7 + z * 7.3) * 2 - 1)) : 1;
+      const roleCode = ROLE_CODE[(mol.atoms[owner[a]] ?? mol.atoms[0]).role];
+      const isRing = roleCode === 1 ? 1 : 0;
+      const isHet = roleCode === 2 ? 1 : 0;
       for (let k = Math.max(0, ck - rc); k <= Math.min(nz - 1, ck + rc); k++) {
         const dz = org[2] + k * h - z;
         for (let j = Math.max(0, cj - rc); j <= Math.min(ny - 1, cj + rc); j++) {
@@ -108,6 +157,8 @@ export function buildSurface(mol: Molecule, options: SurfaceOptions = {}): MeshD
             const w = wa * Math.exp(-d2 * inv);
             const q = at(i, j, k);
             V[q] += w;
+            if (isRing) W1[q] += w;
+            if (isHet) W2[q] += w;
             if (w > W[q]) { W[q] = w; O[q] = owner[a]; }
           }
         }
@@ -150,16 +201,17 @@ export function buildSurface(mol: Molecule, options: SurfaceOptions = {}): MeshD
       }
     }
 
-    const sample = (x: number, y: number, z: number) => {
+    const sampleGrid = (G: Float32Array, x: number, y: number, z: number) => {
       const fx = Math.min(nx - 1.001, Math.max(0, (x - org[0]) / h));
       const fy = Math.min(ny - 1.001, Math.max(0, (y - org[1]) / h));
       const fz = Math.min(nz - 1.001, Math.max(0, (z - org[2]) / h));
       const i = Math.floor(fx), j = Math.floor(fy), k = Math.floor(fz), u = fx - i, v = fy - j, w = fz - k;
       const q = at(i, j, k);
-      const c00 = V[q] * (1 - u) + V[q + 1] * u, c10 = V[q + nx] * (1 - u) + V[q + nx + 1] * u;
-      const c01 = V[q + nx * ny] * (1 - u) + V[q + nx * ny + 1] * u, c11 = V[q + nx * ny + nx] * (1 - u) + V[q + nx * ny + nx + 1] * u;
+      const c00 = G[q] * (1 - u) + G[q + 1] * u, c10 = G[q + nx] * (1 - u) + G[q + nx + 1] * u;
+      const c01 = G[q + nx * ny] * (1 - u) + G[q + nx * ny + 1] * u, c11 = G[q + nx * ny + nx] * (1 - u) + G[q + nx * ny + nx + 1] * u;
       return (c00 * (1 - v) + c10 * v) * (1 - w) + (c01 * (1 - v) + c11 * v) * w;
     };
+    const sample = (x: number, y: number, z: number) => sampleGrid(V, x, y, z);
 
     const cellVert = new Int32Array((nx - 1) * (ny - 1) * (nz - 1)).fill(-1);
     const cat = (i: number, j: number, k: number) => i + (nx - 1) * (j + (ny - 1) * k);
@@ -219,13 +271,16 @@ export function buildSurface(mol: Molecule, options: SurfaceOptions = {}): MeshD
 
       const atomIdx = O[at(Math.min(nx - 1, Math.max(0, Math.round(i + sx / cnt))), Math.min(ny - 1, Math.max(0, Math.round(j + sy / cnt))), Math.min(nz - 1, Math.max(0, Math.round(k + sz / cnt))))];
       const atom = mol.atoms[atomIdx] ?? mol.atoms[0];
+      const vTot = Math.max(1e-5, sample(x, y, z));
+      const ringSmooth = Math.min(1, Math.max(0, sampleGrid(W1, x, y, z) / vTot));
+      const hetSmooth = Math.min(1, Math.max(0, sampleGrid(W2, x, y, z) / vTot));
       cellVert[cat(i, j, k)] = P.length / 3 - base;
       P.push(x, y, z);
       N.push(gx, gy, gz);
-      SU.push(comp.index * 10, 0, 0, ROLE_CODE[atom.role]);
+      SU.push(comp.index * 10, 0, ringSmooth, ROLE_CODE[atom.role]);
       IN.push(comp.index, atom.index, 1, 0);
       const wide = Math.min(1, coarse(x + gx * 2.5, y + gy * 2.5, z + gz * 2.5) / cFull);
-      PH.push(Math.min(2, near), Math.min(2, far), wide, 0);
+      PH.push(Math.min(2, near), Math.min(2, far), wide, hetSmooth);
       EL.push(atom.cpk[0], atom.cpk[1], atom.cpk[2], atom.atomicNumber / 100);
       RN.push(0, comp.index + 1);
     }

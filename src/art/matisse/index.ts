@@ -13,6 +13,10 @@ export const matisseStyle: ArtStyle = {
   technique: 'Gouache paper cut-outs: flat saturated cobalt, coral, emerald and canary shapes with soft scissors-cut contours.',
   mesh: 'smooth',
   molecule: { atomScale: 1.15, bondScale: 1.12, aromaticRings: true },
+  art: {
+    note: 'papier découpé: bold irregular scissors-cut gouache slabs and organic totems.',
+    abstract: { kind: 'totem', intensity: 1.18 },
+  },
   surfaceGLSL: /* glsl */ `
 vec3 shadeSurface(Surface s){
   float X = s.phys.x, Y = s.phys.y;

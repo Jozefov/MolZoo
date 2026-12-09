@@ -118,6 +118,7 @@ input[type='checkbox'] { accent-color: var(--ink); padding: 0; }
 .styles button { flex: none; background: none; color: var(--muted); padding: 6px 11px; white-space: nowrap; }
 .styles button:hover { color: var(--ink); background: none; }
 .styles button[aria-pressed='true'] { color: var(--ink); font-weight: 600; background: var(--field); }
+.styles .sep { flex: none; width: 1px; height: 14px; background: var(--line); align-self: center; margin-inline: 6px; }
 
 /* drawer */
 .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.12); z-index: 5; }

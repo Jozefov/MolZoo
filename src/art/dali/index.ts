@@ -17,6 +17,12 @@ export const daliStyle: ArtStyle = {
   deformable: true,
   deformHint: 'Off at 0. Move the slider to melt the molecule: sag and drips are where this style comes alive.',
   molecule: { atomScale: 1.08, bondScale: 1.08, aromaticRings: true },
+  art: {
+    note: 'the soft watches: oversized sagging surrealist medallions dripping downward in molten gold (Melt on).',
+    stretch: 1.32,
+    deform: 0.80,
+    abstract: { kind: 'totem', intensity: 1.10 },
+  },
   surfaceGLSL: /* glsl */ `
 vec3 ramp3(float w, vec3 dk, vec3 md, vec3 lt){
   vec3 c = mix(dk, md, sstep(0.05, 0.5, w));

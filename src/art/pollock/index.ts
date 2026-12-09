@@ -14,6 +14,10 @@ export const pollockStyle: ArtStyle = {
   mesh: 'splatter',
   splatter: { seed: 0, layers: 5, drops: 9, dropReach: 10, dropSize: 0.45, flickReach: 34, density: 1.3, flickDots: true },
   molecule: { atomScale: 0.92, bondScale: 0.98, aromaticRings: false },
+  art: {
+    note: 'poured action gesture: sweeping whiplash paint ribbons tangled in flung enamel skeins.',
+    abstract: { kind: 'ribbon', intensity: 1.1 },
+  },
   surfaceGLSL: /* glsl */ `
 vec3 paint(float layer){
   // navy, chrome yellow, red-orange, orange, navy-black

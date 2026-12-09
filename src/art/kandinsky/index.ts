@@ -12,6 +12,10 @@ export const kandinskyStyle: ArtStyle = {
   technique: 'Geometric fields in translucent red/yellow/blue/cream/black, concentric circles and fine black lines across rings and heteroatoms.',
   mesh: 'smooth',
   molecule: { atomScale: 1.08, bondScale: 0.95, aromaticRings: true },
+  art: {
+    note: 'point, line and plane: giant floating Bauhaus orbs, translucent discs and orbital spheres.',
+    abstract: { kind: 'bubbles', intensity: 1.05 },
+  },
   surfaceGLSL: /* glsl */ `
 vec3 kcol(float h, bool warm){
   if (warm) return h < 0.34 ? vec3(0.86, 0.22, 0.12) : (h < 0.6 ? vec3(0.96, 0.58, 0.12) : (h < 0.82 ? vec3(0.98, 0.82, 0.25) : vec3(0.96, 0.92, 0.80)));

@@ -11,12 +11,14 @@ export const glassStyle: ArtStyle = {
   molecule: { atomScale: 1.15, bondScale: 1.15, sphereLat: 18, sphereLon: 26, bondSegs: 18, aromaticRings: true },
   glass: { colors: [[0.95, 0.36, 0.74], [0.47, 0.38, 0.95]], density: 1.45, refraction: 14 },
   art: {
-    note: 'blown glass cane: rings fill with thick dichroic medallions and heteroatoms swell into crystal beads.',
-    mesh: { atomScale: 1.3, bondScale: 1.35, art: { ringMedallions: true, medallionThickness: 0.44, heteroSwell: 1.3 } },
+    note: 'hand-blown Murano glass: bonds dissolve into a single continuous molten dichroic glass sculpture.',
+    surface: { sigma: 0.78, iso: 0.26, spacing: 0.20, maxPoints: 2.0e6, bondBridges: true, swellHetero: 1.28, irregular: 0.24 },
   },
   surfaceGLSL: /* glsl */ `
 vec3 shadeSurface(Surface s){
-  float body = sstep(0.5, 1.5, s.ss + 0.5);
+  // Smooth blend when in Murano surface Art mode (avoids voxel seams), crisp role split on rods/atoms
+  float isSurf = step(0.999, s.faceY) * (1.0 - step(1e-4, s.around));
+  float body = mix(sstep(0.5, 1.5, s.ss + 0.5), sstep(0.15, 0.85, clamp(s.across + s.phys.w, 0.0, 1.0)), isSurf);
   float top = sstep(0.45, 0.8, abs(s.faceY));
   float facing = clamp(dot(s.n, s.v), 0.0, 1.0);
   vec3 a = lin(uColA), b = lin(uColB);

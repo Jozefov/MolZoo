@@ -13,6 +13,10 @@ export const warholStyle: ArtStyle = {
   technique: 'Pop-art silkscreen: flat neon magenta, yellow, cyan and violet blocks with halftone shadow plates and off-register screen printing.',
   mesh: 'smooth',
   molecule: { atomScale: 1.14, bondScale: 1.12, aromaticRings: true },
+  art: {
+    note: 'inflated Pop-Art screenprint: puffed chubby forms silkscreened in neon halftone blocks.',
+    abstract: { kind: 'balloon', intensity: 1.05 },
+  },
   surfaceGLSL: /* glsl */ `
 vec3 pop(int i){
   return i == 0 ? vec3(1.0, 0.10, 0.62) : (i == 1 ? vec3(1.0, 0.90, 0.05) : (i == 2 ? vec3(0.05, 0.75, 0.95) : (i == 3 ? vec3(0.10, 0.85, 0.75) : vec3(1.0, 0.45, 0.10))));

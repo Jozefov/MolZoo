@@ -1,30 +1,73 @@
 import type { ArtStyle } from './types';
 import { normalStyle } from './normal';
-import { schieleStyle } from './schiele';
-import { picassoStyle } from './picasso';
+import { gummyStyle } from './gummy';
+import { siliconeStyle } from './silicone';
+import { chromeStyle } from './chrome';
+import { balloonStyle } from './balloon';
+import { crystalStyle } from './crystal';
+import { iridescentStyle } from './iridescent';
+import { coralStyle } from './coral';
+import { origamiStyle } from './origami';
+import { ceramicStyle } from './ceramic';
+import { clayStyle } from './clay';
+import { woodcutStyle } from './woodcut';
+import { velvetStyle } from './velvet';
+import { glassStyle } from './glass';
+import { frostedStyle } from './frosted';
+import { surfaceStyle } from './surface';
 import { klimtStyle } from './klimt';
+import { picassoStyle } from './picasso';
 import { vanGoghStyle } from './vangogh';
 import { daliStyle } from './dali';
-import { monetStyle } from './monet';
 import { hokusaiStyle } from './hokusai';
-import { okeeffeStyle } from './okeeffe';
-import { warholStyle } from './warhol';
-import { pollockStyle } from './pollock';
-import { kandinskyStyle } from './kandinsky';
+import { sumieStyle } from './sumie';
 import { matisseStyle } from './matisse';
 import { mondrianStyle } from './mondrian';
-import { sumieStyle } from './sumie';
+import { kandinskyStyle } from './kandinsky';
+import { okeeffeStyle } from './okeeffe';
+import { monetStyle } from './monet';
+import { warholStyle } from './warhol';
+import { pollockStyle } from './pollock';
+import { schieleStyle } from './schiele';
 import { davinciStyle } from './davinci';
-import { glassStyle } from './glass';
-import { asciiFoldStyle } from './asciifold';
 import { toonStyle } from './toon';
-import { surfaceStyle } from './surface';
-import { frostedStyle } from './frosted';
+import { asciiFoldStyle } from './asciifold';
 
-/** Style registry. To add a style: create src/art/<name>/index.ts exporting an ArtStyle and register it here. */
+/** Style registry (33 styles: Scientific + 12 tactile/sculptural + 20 classic artist & material styles). */
 const styles: ArtStyle[] = [
-  normalStyle, schieleStyle, picassoStyle, klimtStyle, vanGoghStyle, daliStyle,
-  monetStyle, hokusaiStyle, okeeffeStyle, warholStyle, pollockStyle, kandinskyStyle, matisseStyle, mondrianStyle, sumieStyle, davinciStyle, glassStyle, asciiFoldStyle, toonStyle, surfaceStyle, frostedStyle,
+  normalStyle,
+  gummyStyle,
+  siliconeStyle,
+  chromeStyle,
+  balloonStyle,
+  crystalStyle,
+  iridescentStyle,
+  coralStyle,
+  origamiStyle,
+  ceramicStyle,
+  clayStyle,
+  woodcutStyle,
+  velvetStyle,
+  glassStyle,
+  frostedStyle,
+  surfaceStyle,
+  klimtStyle,
+  picassoStyle,
+  vanGoghStyle,
+  daliStyle,
+  hokusaiStyle,
+  sumieStyle,
+  matisseStyle,
+  mondrianStyle,
+  kandinskyStyle,
+  okeeffeStyle,
+  monetStyle,
+  warholStyle,
+  pollockStyle,
+  schieleStyle,
+  davinciStyle,
+  toonStyle,
+  asciiFoldStyle,
 ];
 
 export function registerStyle(s: ArtStyle) {

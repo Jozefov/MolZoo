@@ -13,6 +13,11 @@ export const davinciStyle: ArtStyle = {
   mesh: 'splatter',
   splatter: { seed: 0, skeins: false, flicks: false, drops: 0, sketch: { passes: 3, overshoot: 2.8, jitter: 0.22, radius: 0.045 } },
   molecule: { atomScale: 0.96, bondScale: 0.92, aromaticRings: true },
+  art: {
+    note: 'codex mechanical study: faceted angular drafting prisms and carved codex plates.',
+    faceted: true,
+    abstract: { kind: 'crystal', intensity: 0.95 },
+  },
   surfaceGLSL: /* glsl */ `
 float hatch(vec2 p, float angle, float spacing, float width, float seed){
   // hand-drawn hatching: per-patch angle drift, uneven spacing, strokes of varying length with pen lifts

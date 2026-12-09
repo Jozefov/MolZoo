@@ -19,9 +19,10 @@ export const schieleStyle: ArtStyle = {
   splatter: { seed: 0, skeins: false, flicks: false, drops: 0, sketch: { passes: 2, overshoot: 3.2, jitter: 0.26, radius: 0.035 } },
   molecule: { atomScale: 0.95, bondScale: 0.88, aromaticRings: true },
   art: {
-    note: 'gaunt and angular: elongated silhouette, bony pinched bonds and taut angular joints.',
-    stretch: 1.32,
-    mesh: { atomScale: 1.1, bondScale: 0.72, art: { bondPinch: 0.4, heteroSwell: 1.25 } },
+    note: 'gaunt and angular: elongated skeletal origami shards and searching graphite overshoots.',
+    stretch: 1.30,
+    faceted: true,
+    abstract: { kind: 'origami', intensity: 0.95 },
   },
   surfaceGLSL: /* glsl */ `
 vec3 ramp4(float v, vec3 a, vec3 b, vec3 c, vec3 d){

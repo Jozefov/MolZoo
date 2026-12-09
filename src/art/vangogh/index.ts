@@ -17,8 +17,8 @@ export const vanGoghStyle: ArtStyle = {
   mesh: 'smooth',
   molecule: { atomScale: 1.12, bondScale: 1.12, aromaticRings: true },
   art: {
-    note: 'starry turbulence: heavy impasto ring medallions and swollen swirling paint nodes.',
-    mesh: { atomScale: 1.26, bondScale: 1.2, art: { ringMedallions: true, medallionThickness: 0.36, heteroSwell: 1.3 } },
+    note: 'starry turbulence: sweeping twisted impasto paint ribbons and bold swirling medallions.',
+    abstract: { kind: 'ribbon', intensity: 1.15 },
   },
   surfaceGLSL: /* glsl */ `
 vec3 pickN(float k, vec3 a, vec3 b, vec3 c, vec3 d, vec3 e, vec3 f){

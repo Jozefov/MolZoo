@@ -14,6 +14,10 @@ export const monetStyle: ArtStyle = {
   mesh: 'splatter',
   splatter: { seed: 0, skeins: false, flicks: false, drops: 9, dropReach: 6, dropSize: 0.45 },
   molecule: { atomScale: 1.12, bondScale: 1.1, aromaticRings: true },
+  art: {
+    note: 'impressionist garden cloud: soft budding organic forms dissolving into dappled broken light.',
+    surface: { sigma: 0.88, iso: 0.25, spacing: 0.22, maxPoints: 2.0e6, bondBridges: true, budding: 0.45, irregular: 0.50 },
+  },
   surfaceGLSL: /* glsl */ `
 vec3 dabColor(float k, bool warm, float ss){
   // each structure has its own key: strands deep cerulean/teal, helices saturated gold with rose and teal, loops mixed

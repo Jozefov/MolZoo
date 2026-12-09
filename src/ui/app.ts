@@ -248,6 +248,7 @@ export class App {
 
     const styleBtns = h('div', { class: 'styles', role: 'group', 'aria-label': 'Artistic style' });
     allStyles().forEach((s, i) => {
+      if (s.id === 'gummy' || s.id === 'glass') styleBtns.append(h('span', { class: 'sep', 'aria-hidden': 'true' }));
       const b = h('button', { 'data-style': s.id, 'aria-pressed': 'false', title: i < 10 ? `${s.label} (key ${i === 9 ? 0 : i + 1})` : s.label }, s.label);
       b.addEventListener('click', () => this.chooseStyle(s.id));
       styleBtns.append(b);
@@ -495,9 +496,12 @@ export class App {
     this.els.modeArt.classList.toggle('none', !hasArt);
     document.getElementById('artWarn')?.classList.toggle('hidden', !anyArt);
 
-    // Representation controls (dimmed when style forces surface mesh)
-    const isSurfaceStyle = cap.mesh === 'surface';
-    this.els.repBtns.classList.toggle('hidden', isSurfaceStyle);
+    // Representation controls (hidden when style uses an organic surface or abstract sculptural mesh)
+    const isCustomMesh =
+      cap.mesh === 'surface' ||
+      cap.mesh === 'abstract' ||
+      (!!shownArt && !!(cap.art?.surface || cap.art?.abstract));
+    this.els.repBtns.classList.toggle('hidden', isCustomMesh);
     this.els.repBtns.querySelectorAll('button').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.rep === this.settings.representation));
     });
@@ -509,14 +513,29 @@ export class App {
     (this.els.ascii as HTMLInputElement).value = String(amt);
     this.els.asciiOut.textContent = amt <= 0 ? 'molecule only' : amt >= 1 ? 'text only' : `${Math.round(amt * 100)}% text`;
 
-    const gs = this.glassStyleInUse();
-    const def = gs?.glass?.colors;
+    const gs = this.paletteStyleInUse();
+    const def = gs?.palette?.colors ?? gs?.glass?.colors;
     this.els.colorBox.classList.toggle('hidden', !def);
     if (def && gs) {
+      const presetList = gs.palette?.presets ?? GLASS_PRESETS;
       const cur = this.colorsFor(gs.id) ?? [rgbToHex(def[0]), rgbToHex(def[1])];
       (this.els.colA as HTMLInputElement).value = cur[0];
       (this.els.colB as HTMLInputElement).value = cur[1];
-      this.els.presets.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.a === cur[0] && b.dataset.b === cur[1])));
+      this.els.presets.replaceChildren(
+        ...presetList.map(([name, a, b]) => {
+          const sw = h('button', {
+            class: 'swatch',
+            title: name,
+            'aria-label': `${name} palette`,
+            'aria-pressed': String(a.toLowerCase() === cur[0].toLowerCase() && b.toLowerCase() === cur[1].toLowerCase()),
+            'data-a': a,
+            'data-b': b,
+          });
+          sw.style.background = `linear-gradient(135deg, ${a} 0 55%, ${b} 55% 100%)`;
+          sw.addEventListener('click', () => this.setColors(a, b));
+          return sw;
+        }),
+      );
     }
   }
 
@@ -568,14 +587,17 @@ export class App {
     this.setArtMode(on);
   }
 
-  private glassStyleInUse() {
+  private paletteStyleInUse() {
     const main = getStyle(this.settings.style);
-    if (main.glass) return main;
-    for (const id of Object.values(this.chainAssign())) if (getStyle(id).glass) return getStyle(id);
+    if (main.palette || main.glass) return main;
+    for (const id of Object.values(this.chainAssign())) {
+      const s = getStyle(id);
+      if (s.palette || s.glass) return s;
+    }
     return null;
   }
   private activeColors(): [RGB, RGB] | null {
-    const gs = this.glassStyleInUse();
+    const gs = this.paletteStyleInUse();
     return gs ? this.colorParam(gs.id) : null;
   }
   private applyChainStyles() {
@@ -642,7 +664,7 @@ export class App {
   }
 
   setColors(a: string | null, b?: string) {
-    const st = this.glassStyleInUse();
+    const st = this.paletteStyleInUse();
     if (!st) return;
     const colors = { ...(this.settings.colors ?? {}) };
     if (a && b && hexToRgb(a) && hexToRgb(b)) colors[st.id] = [a, b];

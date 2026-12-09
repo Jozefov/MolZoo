@@ -19,9 +19,9 @@ export const klimtStyle: ArtStyle = {
   mesh: 'smooth',
   molecule: { atomScale: 1.08, bondScale: 1.05, aromaticRings: true },
   art: {
-    note: 'ornament over anatomy: rings fill with gilded mosaic medallions and heteroatoms swell into enamelled jewels.',
-    stretch: 1.14,
-    mesh: { atomScale: 1.18, bondScale: 0.95, art: { ringMedallions: true, medallionThickness: 0.32, heteroSwell: 1.35 } },
+    note: 'ornament over anatomy: irregular hammered-gold mosaic medallions, oversized enamelled totems and elongated Byzantine silhouette.',
+    stretch: 1.16,
+    abstract: { kind: 'totem', intensity: 1.15 },
   },
   surfaceGLSL: /* glsl */ `
 // hammered gold leaf: irregular leaf cells (voronoi) with dark seams and per-cell tone

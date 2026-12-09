@@ -22,9 +22,10 @@ export const picassoStyle: ArtStyle = {
   deformHint: 'Off at 0. Move the slider to turn each ring and chemical group as if drawn from a different position.',
   molecule: { atomScale: 1.12, bondScale: 1.15, sphereLat: 5, sphereLon: 6, bondSegs: 4, aromaticRings: false },
   art: {
-    note: 'analytical cubism: faceted ring slabs and angular beams tilted to independent viewpoints (Viewpoints on).',
-    deform: 0.8,
-    mesh: { atomScale: 1.24, bondScale: 1.25, sphereLat: 5, sphereLon: 6, bondSegs: 4, art: { ringMedallions: true, medallionThickness: 0.36, boxy: true } },
+    note: 'analytical cubism: jagged faceted crystal shards and fractured planes tilted to independent viewpoints (Viewpoints on).',
+    deform: 0.85,
+    faceted: true,
+    abstract: { kind: 'crystal', intensity: 1.15 },
   },
   surfaceGLSL: /* glsl */ `
 vec3 pal(int i, vec3 a, vec3 b, vec3 c, vec3 d){ return i == 0 ? a : (i == 1 ? b : (i == 2 ? c : d)); }

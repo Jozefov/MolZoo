@@ -14,6 +14,10 @@ export const hokusaiStyle: ArtStyle = {
   technique: 'Woodblock print: cream paper rings with Prussian-blue undersides, bokashi-graded polar groups, carved line texture, crisp indigo key-block outline.',
   mesh: 'smooth',
   molecule: { atomScale: 1.05, bondScale: 1.05, aromaticRings: true },
+  art: {
+    note: 'the great wave: bonds transform into sweeping twisted ocean-crest ribbons and carved ukiyo-e medallions.',
+    abstract: { kind: 'ribbon', intensity: 1.2 },
+  },
   surfaceGLSL: /* glsl */ `
 vec3 shadeSurface(Surface s){
   float X = s.phys.x, Y = s.phys.y;
