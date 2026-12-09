@@ -25,6 +25,8 @@ export interface OrigamiOptions {
   pleatDepth?: number;
   /** Scale of folded crane wings & corner lapels (default 1.0). */
   wingScale?: number;
+  /** Back-sheet offset in proxy units to prevent depth-buffer z-fighting on scaled macromolecules (default 0.008). */
+  backOffset?: number;
   /** Include hydrogens (default false for clean folded architecture). */
   showHydrogens?: boolean;
   seed?: number;
@@ -59,6 +61,7 @@ export function buildOrigamiMesh(mol: Molecule, options: OrigamiOptions = {}): M
   const width0 = options.width ?? 0.62;
   const pleat0 = options.pleatDepth ?? 0.24;
   const wingScale = options.wingScale ?? 1.0;
+  const backOffsetDist = options.backOffset ?? PAPER_BACK_OFFSET;
   const seed = options.seed ?? 11;
   const viewX: V = options.frameAxes?.[0] ?? [1, 0, 0];
   const viewY: V = options.frameAxes?.[1] ?? [0, 1, 0];
@@ -134,7 +137,7 @@ export function buildOrigamiMesh(mol: Molecule, options: OrigamiOptions = {}): M
       IDX.push(base, base + 1, base + 2);
     };
 
-    const backOff = mul(fn, PAPER_BACK_OFFSET);
+    const backOff = mul(fn, backOffsetDist);
     const fId = nextFacet++;
     // Front paper face uses exact shared crease vertices (zero gap/crack at mountain & valley folds!)
     pushSide(a, b, c, fn, frontSign, fId);

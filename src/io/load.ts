@@ -1,7 +1,12 @@
 import { buildMolecule, Molecule } from '../model/molecule';
+import { buildBiomolecule } from '../model/buildBiomolecule';
+import { isBinaryCif } from './bcif';
 import { parseCif } from './cif';
+import { gunzipBytes } from './gzip';
+import { isMacromolecularCif, MacroParseOptions, parseBcifMacro, parseMmcifMacro } from './mmcifMacro';
 import { parseMol2 } from './mol2';
 import { parsePdbLigand } from './pdb';
+import { isMacromolecularPdb, parsePdbMacro } from './pdbMacro';
 import { parseSdf } from './sdf';
 import { MoleculeParseError, RawMolecule } from './types';
 import { parseXyz } from './xyz';
@@ -16,13 +21,50 @@ export interface LoadMetadata {
   naturalProductId?: string;
   organism?: string;
   npClass?: string;
+  pdbId?: string;
+  uniprotId?: string;
   notes?: string[];
+  macroOptions?: MacroParseOptions;
 }
 
 export function loadMolecule(text: string, fileName = 'molecule.sdf', meta: LoadMetadata = {}): Molecule {
   const trimmed = text.trim();
   if (!trimmed) throw new MoleculeParseError('File is empty.');
-  const lower = fileName.toLowerCase();
+  const lower = fileName.toLowerCase().replace(/\.gz$/, '');
+
+  // Check macromolecular mmCIF or PDB first (Proteins, Enzymes, DNA, RNA, Complexes)
+  if (
+    (lower.endsWith('.cif') || lower.endsWith('.mmcif') || (/^data_/m.test(trimmed) && trimmed.includes('_atom_site'))) &&
+    isMacromolecularCif(trimmed)
+  ) {
+    const rawBio = parseMmcifMacro(text, fileName, meta.macroOptions);
+    return buildBiomolecule({
+      ...rawBio,
+      id: meta.id ?? rawBio.id,
+      title: meta.title ?? rawBio.title,
+      source: meta.source ?? rawBio.source,
+      pdbId: meta.pdbId ?? rawBio.pdbId,
+      uniprotId: meta.uniprotId ?? rawBio.uniprotId,
+      notes: [...rawBio.notes, ...(meta.notes ?? [])],
+    });
+  }
+
+  if (
+    (lower.endsWith('.pdb') || lower.endsWith('.ent') || /^(HEADER|ATOM|HELIX|SHEET|SEQRES|MODEL)\s/m.test(trimmed)) &&
+    isMacromolecularPdb(trimmed)
+  ) {
+    const rawBio = parsePdbMacro(text, fileName, meta.macroOptions?.model ?? 1);
+    return buildBiomolecule({
+      ...rawBio,
+      id: meta.id ?? rawBio.id,
+      title: meta.title ?? rawBio.title,
+      source: meta.source ?? rawBio.source,
+      pdbId: meta.pdbId ?? rawBio.pdbId,
+      uniprotId: meta.uniprotId ?? rawBio.uniprotId,
+      notes: [...rawBio.notes, ...(meta.notes ?? [])],
+    });
+  }
+
   let raw: RawMolecule;
 
   if (lower.endsWith('.mol2') || trimmed.includes('@<TRIPOS>MOLECULE')) {
@@ -35,13 +77,13 @@ export function loadMolecule(text: string, fileName = 'molecule.sdf', meta: Load
     raw = parseCif(text, fileName);
   } else if (lower.endsWith('.xyz') || (/^\d+\s*\n/.test(trimmed) && !trimmed.includes('V2000') && !trimmed.includes('V3000'))) {
     raw = parseXyz(text, fileName);
-  } else if (lower.endsWith('.pdb') || /^(HEADER|HETATM|ATOM|COMPND)\s/m.test(trimmed)) {
+  } else if (lower.endsWith('.pdb') || lower.endsWith('.ent') || /^(HEADER|HETATM|ATOM|COMPND)\s/m.test(trimmed)) {
     raw = parsePdbLigand(text, fileName);
   } else if (lower.endsWith('.sdf') || lower.endsWith('.mol') || trimmed.includes('V2000') || trimmed.includes('V3000') || trimmed.includes('M  END')) {
     raw = parseSdf(text, fileName);
   } else {
     throw new MoleculeParseError(
-      `Unsupported small-molecule file format: "${fileName}". Supported: .sdf, .mol (V2000/V3000), .mol2, .cif/.mmcif, .xyz, .pdb, .smi.`,
+      `Unsupported structure file format: "${fileName}". Supported: .cif, .mmcif, .bcif, .pdb, .sdf, .mol, .mol2, .xyz (including .gz).`,
     );
   }
 
@@ -58,6 +100,60 @@ export function loadMolecule(text: string, fileName = 'molecule.sdf', meta: Load
     npClass: meta.npClass ?? raw.npClass,
     notes: [...raw.notes, ...(meta.notes ?? [])],
   });
+}
+
+/** Transparently load binary/gzipped files (`.cif.gz`, `.pdb.gz`, `.bcif`, `.bcif.gz`, `.sdf.gz`, or plain text). */
+export async function loadMoleculeFromBytes(
+  input: ArrayBuffer | Uint8Array,
+  fileName = 'structure.cif',
+  meta: LoadMetadata = {},
+): Promise<Molecule> {
+  const rawBytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  const plain = await gunzipBytes(rawBytes);
+  const lower = fileName.toLowerCase().replace(/\.gz$/, '');
+  if (lower.endsWith('.bcif') || isBinaryCif(plain)) {
+    const rawBio = parseBcifMacro(plain, fileName, meta.macroOptions);
+    return buildBiomolecule({
+      ...rawBio,
+      id: meta.id ?? rawBio.id,
+      title: meta.title ?? rawBio.title,
+      source: meta.source ?? rawBio.source,
+      pdbId: meta.pdbId ?? rawBio.pdbId,
+      uniprotId: meta.uniprotId ?? rawBio.uniprotId,
+      notes: [...rawBio.notes, ...(meta.notes ?? [])],
+    });
+  }
+  const text = new TextDecoder('utf-8').decode(plain);
+  return loadMolecule(text, fileName, meta);
+}
+
+/** Serialize a macromolecule back to standard PDB format for convenient download. */
+export function serializePdb(mol: Molecule): string {
+  const lines: string[] = [
+    `HEADER    ${(mol.bio?.modality ?? 'MOLECULE').toUpperCase().padEnd(40)} ${mol.id.slice(0, 4).toUpperCase().padStart(4)}`,
+  ];
+  if (mol.title) lines.push(`TITLE     ${mol.title.slice(0, 70)}`);
+  const bio = mol.bio;
+  for (let i = 0; i < mol.atoms.length; i++) {
+    const a = mol.atoms[i];
+    const ri = bio ? bio.atomResidue[i] : -1;
+    const res = ri >= 0 && bio ? bio.residues[ri] : null;
+    const isHet = !res || (res.entityKind !== 'protein' && res.entityKind !== 'dna' && res.entityKind !== 'rna');
+    const rec = isHet ? 'HETATM' : 'ATOM  ';
+    const serial = String((i + 1) % 100000).padStart(5);
+    const nm = a.name.length >= 4 ? a.name.slice(0, 4) : ` ${a.name.padEnd(3)}`;
+    const comp = (res?.compId ?? 'LIG').slice(0, 3).padStart(3);
+    const ch = (res?.chainId ?? a.componentId ?? 'A').slice(0, 1);
+    const seq = String((res?.seqId ?? 1) % 10000).padStart(4);
+    const x = mol.coords[3 * i].toFixed(3).padStart(8);
+    const y = mol.coords[3 * i + 1].toFixed(3).padStart(8);
+    const z = mol.coords[3 * i + 2].toFixed(3).padStart(8);
+    const bf = (bio ? bio.atomBFactor[i] : 0).toFixed(2).padStart(6);
+    const el = a.element.slice(0, 2).padStart(2);
+    lines.push(`${rec}${serial} ${nm} ${comp} ${ch}${seq}    ${x}${y}${z}  1.00${bf}          ${el}`);
+  }
+  lines.push('END');
+  return lines.join('\n') + '\n';
 }
 
 /** Serialize an immutable Molecule cleanly back to standard MDL V2000/V3000 SDF for download! */

@@ -1,4 +1,4 @@
-export type MoleculeFormat = 'sdf' | 'mol' | 'mol2' | 'xyz' | 'pdb' | 'cif';
+export type MoleculeFormat = 'sdf' | 'mol' | 'mol2' | 'xyz' | 'pdb' | 'cif' | 'bcif';
 
 export interface RawAtom {
   element: string;

@@ -19,6 +19,7 @@ import { buildBorneoMesh } from '../geometry/borneoMesh';
 import { buildDimSumMesh } from '../geometry/dimsumMesh';
 import { buildSpaghettiMesh } from '../geometry/spaghettiMesh';
 import { buildChildrenMesh } from '../geometry/childrenMesh';
+import { buildMacroLayerMesh } from '../geometry/macroArtMesh';
 import { appendPainterArt } from '../geometry/painterArtMesh';
 import { cubistMesh } from '../geometry/cubist';
 import { meltMesh } from '../geometry/dali';
@@ -48,12 +49,34 @@ export interface CameraState {
   fov: number;
 }
 
+export type MacroColorScheme = 'style' | 'ss' | 'chain' | 'plddt' | 'hydrophobicity' | 'rainbow' | 'base';
+
+export const COLOR_SCHEME_CODE: Record<MacroColorScheme, number> = {
+  style: 0,
+  ss: 1,
+  chain: 2,
+  plddt: 3,
+  hydrophobicity: 4,
+  rainbow: 5,
+  base: 6,
+};
+
+export interface EntityRenderConfig {
+  style?: ArtStyle | null;
+  representation?: Representation | null;
+  colors?: [[number, number, number], [number, number, number]] | null;
+  colorScheme?: MacroColorScheme | null;
+  art?: boolean | null;
+  visible?: boolean;
+}
+
 export interface RenderParams {
   seed: number;
   deform: number;
   representation?: Representation;
   showHydrogens?: boolean;
   colors?: [[number, number, number], [number, number, number]] | null;
+  colorScheme?: MacroColorScheme;
   faces?: boolean;
   art?: boolean;
   ascii?: number | null;
@@ -96,9 +119,18 @@ export class MolartRenderer {
   private compositeMat: THREE.RawShaderMaterial;
   private downMat: THREE.RawShaderMaterial;
   private asciiMat: THREE.RawShaderMaterial;
-  private layers: { style: ArtStyle; chains: number[]; mesh: THREE.Mesh; front: THREE.RawShaderMaterial; depth: THREE.RawShaderMaterial }[] = [];
+  private layers: {
+    style: ArtStyle;
+    chains: number[];
+    colors: [[number, number, number], [number, number, number]] | null;
+    colorScheme: MacroColorScheme;
+    mesh: THREE.Mesh;
+    front: THREE.RawShaderMaterial;
+    depth: THREE.RawShaderMaterial;
+  }[] = [];
   private chainStyles = new Map<number, ArtStyle>();
   private chainArt = new Map<number, boolean>();
+  private entityConfigs = new Map<number, EntityRenderConfig>();
   private chainTex = new THREE.DataTexture(new Uint8Array(1024), 1024, 1, THREE.RedFormat, THREE.UnsignedByteType);
   private geomCache = new Map<string, THREE.BufferGeometry>();
   private matCache = new Map<string, THREE.RawShaderMaterial>();
@@ -256,6 +288,15 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     this.molecule = m;
     this.chainStyles.clear();
     this.chainArt.clear();
+    this.entityConfigs.clear();
+    if (m.bio) {
+      // Hide waters, crystallographic buffer artifacts, and optional pockets by default until toggled ON!
+      for (const e of m.bio.entities) {
+        if (e.kind === 'water' || e.isBufferArtifact || e.kind === 'pocket') {
+          this.entityConfigs.set(e.index, { visible: false });
+        }
+      }
+    }
     this.frame = principalFrame(m);
     this.sunU.uShadowBias.value = Math.max(0.03, Math.min(0.18, this.frame.radius * 0.008));
     this.resetCamera();
@@ -330,19 +371,63 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     return w / Math.max(1, h);
   }
 
-  private geometryFor(style: ArtStyle, art = !!this.params.art): THREE.BufferGeometry {
+  private geometryFor(
+    style: ArtStyle,
+    art = !!this.params.art,
+    chains?: readonly number[],
+    repOverride?: Representation | null,
+  ): THREE.BufferGeometry {
     const mol = this.molecule!;
     const artDeform = art && style.art?.deform ? style.art.deform : 0;
     const deform = style.deformable ? Math.round(Math.max(this.params.deform, artDeform) * 100) / 100 : 0;
     const withFaces = !!style.faces && this.params.faces !== false;
     const artOn = art && !!style.art;
-    const rep: Representation = this.params.representation ?? 'auto';
+    const rep: Representation = repOverride ?? this.params.representation ?? 'auto';
     const showH = this.params.showHydrogens ?? (mol.heavyAtomCount <= 2);
 
-    // Universal Form × Style matrix:
+    // Macromolecular dispatch (Proteins, Enzymes, DNA, RNA, Complexes & Pockets)
+    if (mol.bio) {
+      const targetChains = chains && chains.length > 0 ? chains : mol.bio.entities.filter((e) => e.kind !== 'water' && !e.isBufferArtifact && e.kind !== 'pocket').map((e) => e.index);
+      const key = [
+        'bio',
+        mol.id,
+        targetChains.join(','),
+        style.id,
+        rep,
+        artOn ? 'art' : 'sci',
+        showH ? 'H' : 'noH',
+        withFaces ? 'f' : '',
+        deform,
+        this.params.seed,
+      ].join('|');
+      let g = this.geomCache.get(key);
+      if (g) {
+        this.geomCache.delete(key);
+        this.geomCache.set(key, g);
+        return g;
+      }
+      const m = buildMacroLayerMesh(mol, targetChains, style, {
+        rep,
+        artOn,
+        showH,
+        seed: this.params.seed,
+        deform,
+        withFaces,
+        frameAxes: this.frame!.axes,
+        frameCentre: this.frame!.centre,
+        frameRadius: this.frame!.radius,
+      });
+      g = toGeometry(m);
+      this.geomCache.set(key, g);
+      this.trimGeometryCache(g);
+      return g;
+    }
+
+    // Universal Form × Style matrix (Small Molecules):
     // - When `rep === 'auto'`, each style uses its signature form (Surface, Abstract, Flow Ribbon, or Ball & Stick)
     // - When the user explicitly picks `flow`, `blob`, `ball-stick`, `sticks`, or `spacefill`, EVERY style obeys it!
-    const useSurface = rep === 'blob' || (rep === 'auto' && ((artOn && !!style.art?.surface) || style.mesh === 'surface'));
+    const normRep: Representation = rep === 'ribbon' ? 'flow' : rep === 'surface' ? 'blob' : rep;
+    const useSurface = normRep === 'blob' || (normRep === 'auto' && ((artOn && !!style.art?.surface) || style.mesh === 'surface'));
     const useFur = !useSurface && rep === 'auto' && (style.mesh === 'fur' || (artOn && !!style.art?.fur));
     const useCoral = !useSurface && !useFur && rep === 'auto' && (style.mesh === 'coral' || (artOn && !!style.art?.coral));
     const useOrigami = !useSurface && !useFur && !useCoral && rep === 'auto' && (style.mesh === 'origami' || (artOn && !!style.art?.origami));
@@ -385,7 +470,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     const isFaceted = style.mesh === 'faceted' || !!style.faceted || (artOn && !!style.art?.faceted);
     const isSurfaceAOStyle = style.mesh === 'surface';
 
-    const meshRep: Representation = rep === 'auto' || rep === 'flow' || rep === 'blob' ? 'ball-stick' : rep;
+    const meshRep: Representation = normRep === 'auto' || normRep === 'flow' || normRep === 'blob' ? 'ball-stick' : normRep;
     const meshOpts: MoleculeMeshOptions = {
       representation: meshRep,
       showHydrogens: showH,
@@ -590,7 +675,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
         fragmentShader: gbufferFrag(style.surfaceGLSL),
         uniforms: {
           tChainGroup: { value: this.chainTex }, uGroup: { value: -1 }, uSeed: { value: 0 },
-          uColA: { value: new THREE.Vector3(1, 1, 1) }, uColB: { value: new THREE.Vector3(1, 1, 1) },
+          uColA: { value: new THREE.Vector3(1, 1, 1) }, uColB: { value: new THREE.Vector3(1, 1, 1) }, uColorMode: { value: 0 },
           uObjKey: { value: new THREE.Vector3(0, 1, 0) }, uKey: { value: new THREE.Vector3(-0.42, 0.62, 0.66) },
           uSun: { value: new THREE.Vector3(1, 1, 1) }, uSunAmt: { value: style.glass ? 0.3 : 1 },
           ...this.sunU,
@@ -612,7 +697,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
         fragmentShader: gbufferFrag(style.surfaceGLSL, true),
         uniforms: {
           tChainGroup: { value: this.chainTex }, uGroup: { value: -1 }, uSeed: { value: 0 },
-          uColA: { value: new THREE.Vector3(1, 1, 1) }, uColB: { value: new THREE.Vector3(1, 1, 1) },
+          uColA: { value: new THREE.Vector3(1, 1, 1) }, uColB: { value: new THREE.Vector3(1, 1, 1) }, uColorMode: { value: 0 },
           uObjKey: { value: new THREE.Vector3() }, uKey: { value: new THREE.Vector3(-0.42, 0.62, 0.66) },
           uSun: { value: new THREE.Vector3(1, 1, 1) }, uSunAmt: { value: style.glass ? 0.3 : 1 },
           ...this.sunU,
@@ -627,6 +712,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     m.uniforms.uGroup.value = front.uniforms.uGroup.value;
     m.uniforms.uColA.value.copy(front.uniforms.uColA.value);
     m.uniforms.uColB.value.copy(front.uniforms.uColB.value);
+    m.uniforms.uColorMode.value = front.uniforms.uColorMode.value;
     m.uniforms.uObjKey.value.copy(front.uniforms.uObjKey.value);
     m.uniforms.uKey.value.copy(front.uniforms.uKey.value);
     m.uniforms.uSun.value.copy(front.uniforms.uSun.value);
@@ -657,20 +743,86 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     this.updateMesh();
   }
 
-  private groups(): { style: ArtStyle; art: boolean; chains: number[] }[] {
+  setEntityConfig(entityId: string, patch: Partial<EntityRenderConfig> | null) {
+    if (!this.molecule) return;
+    const comp = this.molecule.components.find((c) => c.id === entityId);
+    if (!comp) return;
+    if (patch === null) {
+      this.entityConfigs.delete(comp.index);
+    } else {
+      const prev = this.entityConfigs.get(comp.index) ?? {};
+      this.entityConfigs.set(comp.index, { ...prev, ...patch });
+    }
+    this.updateMesh();
+  }
+
+  setEntityConfigs(map: Record<string, EntityRenderConfig> | null) {
+    this.entityConfigs.clear();
+    if (map && this.molecule) {
+      for (const c of this.molecule.components) {
+        if (map[c.id]) this.entityConfigs.set(c.index, { ...map[c.id] });
+      }
+    }
+    this.updateMesh();
+  }
+
+  getEntityConfig(entityId: string): EntityRenderConfig {
+    if (!this.molecule) return {};
+    const comp = this.molecule.components.find((c) => c.id === entityId);
+    if (!comp) return {};
+    return this.entityConfigs.get(comp.index) ?? {};
+  }
+
+  getAllEntityConfigs(): Record<string, EntityRenderConfig> {
+    const out: Record<string, EntityRenderConfig> = {};
+    if (!this.molecule) return out;
+    for (const c of this.molecule.components) {
+      const cfg = this.entityConfigs.get(c.index);
+      if (cfg) out[c.id] = { ...cfg };
+    }
+    return out;
+  }
+
+  private groups(): {
+    style: ArtStyle;
+    art: boolean;
+    rep: Representation | null;
+    colors: [[number, number, number], [number, number, number]] | null;
+    colorScheme: MacroColorScheme;
+    chains: number[];
+  }[] {
     if (!this.molecule || !this.style) return [];
     const main = !!this.params.art;
-    const by = new Map<string, { style: ArtStyle; art: boolean; chains: number[] }>();
+    const globalScheme: MacroColorScheme = this.params.colorScheme ?? 'style';
+    const by = new Map<
+      string,
+      {
+        style: ArtStyle;
+        art: boolean;
+        rep: Representation | null;
+        colors: [[number, number, number], [number, number, number]] | null;
+        colorScheme: MacroColorScheme;
+        chains: number[];
+      }
+    >();
     for (const c of this.molecule.components) {
-      const st = this.chainStyles.get(c.index) ?? this.style;
-      const art = (this.chainArt.get(c.index) ?? main) && !!st.art;
-      const key = `${st.id}|${art}`;
-      if (!by.has(key)) by.set(key, { style: st, art, chains: [] });
+      const cfg = this.entityConfigs.get(c.index);
+      if (cfg && cfg.visible === false) continue;
+      const st = cfg?.style ?? this.chainStyles.get(c.index) ?? this.style;
+      const art = (cfg?.art ?? this.chainArt.get(c.index) ?? main) && !!st.art;
+      const rep = cfg?.representation ?? null;
+      const colors = cfg?.colors ?? (st === this.style ? this.params.colors ?? null : null);
+      const colorScheme = cfg?.colorScheme ?? globalScheme;
+      const colKey = colors ? colors.flat().map((v) => v.toFixed(2)).join(',') : '';
+      const key = `${st.id}|${art}|${rep ?? ''}|${colKey}|${colorScheme}`;
+      if (!by.has(key)) by.set(key, { style: st, art, rep, colors, colorScheme, chains: [] });
       by.get(key)!.chains.push(c.index);
     }
     const out = [...by.values()];
     out.sort((x, y) => Number(y.style === this.style) - Number(x.style === this.style));
-    return out.length ? out : [{ style: this.style, art: main && !!this.style.art, chains: [] }];
+    return out.length
+      ? out
+      : [{ style: this.style, art: main && !!this.style.art, rep: null, colors: this.params.colors ?? null, colorScheme: globalScheme, chains: [] }];
   }
 
   private updateMesh() {
@@ -681,7 +833,6 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     const multi = groups.length > 1;
     const tex = this.chainTex.image.data as Uint8Array;
     tex.fill(255);
-    const cols = this.styleColors();
     const [ax, ay, az] = this.frame!.axes;
     const lights = this.lights();
     this.sunDirs = lights.map((l) => new THREE.Vector3(...lightDir(l.x, l.y)));
@@ -695,14 +846,17 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
 
     groups.forEach((g, gi) => {
       for (const c of g.chains) if (c < tex.length) tex[c] = gi;
-      const geom = this.geometryFor(g.style, g.art);
-      const mat = this.materialFor(g.style, groups.some((o) => o !== g && o.style === g.style) && g.art ? '|art' : '');
+      const geom = this.geometryFor(g.style, g.art, g.chains, g.rep);
+      const variantKey = multi ? `|L${gi}` : '';
+      const mat = this.materialFor(g.style, variantKey);
       mat.uniforms.uGroup.value = multi ? gi : -1;
       mat.uniforms.uSeed.value = seedFor(this.molecule!.id, this.params.seed);
-      if (cols && (g.style.glass || g.style.palette)) {
-        mat.uniforms.uColA.value.set(...cols[0]);
-        mat.uniforms.uColB.value.set(...cols[1]);
+      const layerCols = g.colors ?? g.style.palette?.colors ?? g.style.glass?.colors ?? null;
+      if (layerCols && (g.style.glass || g.style.palette)) {
+        mat.uniforms.uColA.value.set(...layerCols[0]);
+        mat.uniforms.uColB.value.set(...layerCols[1]);
       }
+      mat.uniforms.uColorMode.value = COLOR_SCHEME_CODE[g.colorScheme] ?? 0;
       mat.uniforms.uObjKey.value.set(
         ax[0] * k[0] + ay[0] * k[1] + az[0] * k[2],
         ax[1] * k[0] + ay[1] * k[1] + az[1] * k[2],
@@ -723,7 +877,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       const mesh = new THREE.Mesh(geom, mat);
       mesh.frustumCulled = false;
       this.scene.add(mesh);
-      this.layers.push({ style: g.style, chains: g.chains, mesh, front: mat, depth });
+      this.layers.push({ style: g.style, chains: g.chains, colors: layerCols, colorScheme: g.colorScheme, mesh, front: mat, depth });
     });
     this.chainTex.needsUpdate = true;
     this.invalidate();
@@ -888,13 +1042,13 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       }
 
       const ink = { ...style.ink, ...(style === this.style ? this.inkOverride : {}) };
-      if (glass && this.params.colors) {
+      if (glass && layer.colors) {
         const deep = (c: number[], k: number): [number, number, number] => {
           const m = Math.min(c[0], c[1], c[2]) * 0.6;
           return [(c[0] - m) * k, (c[1] - m) * k, (c[2] - m) * k];
         };
-        ink.color = deep(this.params.colors[0], 0.5);
-        ink.color2 = deep(this.params.colors[1], 0.5);
+        ink.color = deep(layer.colors[0], 0.5);
+        ink.color2 = deep(layer.colors[1], 0.5);
       }
       const u = this.compositeMat.uniforms;
       u.tColor.value = this.gbuf!.textures[0];
@@ -921,7 +1075,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       u.uRig.value.set(Math.cos(rigA), Math.sin(rigA));
       u.uRigCol.value.set(Math.pow(rigC[0], 2.2), Math.pow(rigC[1], 2.2), Math.pow(rigC[2], 2.2));
       u.uGlassDensity.value = glass?.density ?? 0;
-      const deep = (glass && this.styleColors()?.[1]) || glass?.colors[1] || [1, 1, 1];
+      const deep = (glass && layer.colors?.[1]) || glass?.colors[1] || [1, 1, 1];
       u.uGlassDeep.value.set(Math.pow(deep[0], 2.2), Math.pow(deep[1], 2.2), Math.pow(deep[2], 2.2));
       u.uGlassRefr.value = glass?.refraction ?? 0;
       u.uGlassThick.value = 0.5;

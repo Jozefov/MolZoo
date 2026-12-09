@@ -3,7 +3,7 @@ import { App } from './ui/app';
 import { allStyles, getStyle } from './art/registry';
 import { coordinateFingerprint } from './model/molecule';
 import type { Representation } from './geometry/moleculeMesh';
-import type { CameraState } from './renderer/renderer';
+import type { CameraState, MacroColorScheme } from './renderer/renderer';
 import { RENDERER_VERSION } from './renderer/renderer';
 
 const app = new App(document.getElementById('app')!);
@@ -39,6 +39,16 @@ const api = {
   setDeform: (v: number) => app.setDeform(v, true),
   setColors: (a: string | null, b?: string) => app.setColors(a, b),
   setComponentStyles: (m: Record<string, string | null> | null) => app.setChainStyles(m),
+  setEntityStyle: (entityId: string, styleId: string | null, opts?: { visible?: boolean; rep?: Representation; colorScheme?: MacroColorScheme; colors?: [[number, number, number], [number, number, number]] | null }) => {
+    app.r.setEntityConfig(entityId, {
+      ...(styleId ? { style: getStyle(styleId) } : {}),
+      ...(opts?.visible !== undefined ? { visible: opts.visible } : {}),
+      ...(opts?.rep ? { representation: opts.rep } : {}),
+      ...(opts?.colorScheme ? { colorScheme: opts.colorScheme } : {}),
+      ...(opts?.colors !== undefined ? { colors: opts.colors } : {}),
+    });
+  },
+  setColorScheme: (scheme: MacroColorScheme) => app.r.setParams({ colorScheme: scheme }),
   setFaces: (on: boolean) => app.setFaces(on),
   setArtMode: (on: boolean) => app.setArtMode(on),
   setAsciiAmount: (v: number) => app.setAsciiAmount(v),
@@ -59,6 +69,8 @@ const api = {
       bonds: m.bonds.length,
       rings: m.rings.length,
       components: m.components.map((c) => c.id),
+      modality: m.bio?.modality ?? 'small-molecule',
+      entities: m.bio?.entities.map((e) => ({ id: e.id, kind: e.kind, label: e.label })) ?? [],
       pubchemCid: m.pubchemCid,
       organism: m.organism,
       npClass: m.npClass,

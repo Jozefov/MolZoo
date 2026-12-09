@@ -73,6 +73,7 @@ uniform vec3 uFrameY;
 uniform vec3 uFrameC;
 uniform vec3 uColA;
 uniform vec3 uColB;
+uniform float uColorMode;
 uniform sampler2D tShadow;
 uniform mat4 uShadowMat[4];
 uniform vec3 uShadowTile[4];
@@ -115,6 +116,56 @@ void main(){
   s.objKey = normalize(uObjKey);
   s.canvas = vec2(dot(vObjPos - uFrameC, uFrameX), dot(vObjPos - uFrameC, uFrameY));
   vec3 c = shadeSurface(s);
+  if (uColorMode > 0.5) {
+    // Optional scientific annotation color override (preserving the style's luminance & shading relief!)
+    float lum = clamp(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.04, 1.8);
+    vec3 sci = vec3(0.55, 0.62, 0.72);
+    if (uColorMode < 1.5) {
+      // 1: Secondary Structure (Helix coral-rose, Sheet royal-teal, Coil slate-cream)
+      sci = s.ss > 1.5 ? vec3(0.14, 0.56, 0.76) : s.ss > 0.5 ? vec3(0.86, 0.28, 0.34) : vec3(0.76, 0.78, 0.82);
+    } else if (uColorMode < 2.5) {
+      // 2: Chain / Entity qualitative palette (Okabe-Ito inspired publication palette)
+      float ci = mod(s.chain, 8.0);
+      sci = ci < 0.5 ? vec3(0.22, 0.52, 0.86)
+          : ci < 1.5 ? vec3(0.90, 0.44, 0.16)
+          : ci < 2.5 ? vec3(0.16, 0.68, 0.52)
+          : ci < 3.5 ? vec3(0.78, 0.30, 0.62)
+          : ci < 4.5 ? vec3(0.90, 0.74, 0.16)
+          : ci < 5.5 ? vec3(0.36, 0.72, 0.90)
+          : ci < 6.5 ? vec3(0.82, 0.24, 0.24)
+          : vec3(0.52, 0.44, 0.84);
+    } else if (uColorMode < 3.5) {
+      // 3: AlphaFold / Boltz / AF3 pLDDT confidence (s.elem.z in 0..1 on proteins: >0.9 dark blue, 0.7-0.9 cyan, 0.5-0.7 yellow, <0.5 orange)
+      float p = s.elem.y > 0.5 ? s.elem.z : s.phys.y;
+      sci = p >= 0.90 ? vec3(0.02, 0.28, 0.78)
+          : p >= 0.70 ? mix(vec3(0.38, 0.78, 0.95), vec3(0.02, 0.28, 0.78), (p - 0.70) / 0.20)
+          : p >= 0.50 ? mix(vec3(0.98, 0.84, 0.16), vec3(0.38, 0.78, 0.95), (p - 0.50) / 0.20)
+          : mix(vec3(0.96, 0.46, 0.14), vec3(0.98, 0.84, 0.16), clamp(p / 0.50, 0.0, 1.0));
+    } else if (uColorMode < 4.5) {
+      // 4: Kyte-Doolittle Hydrophobicity (s.elem.w in -1 hydrophilic teal .. +1 hydrophobic amber)
+      float h = clamp(s.elem.y > 0.5 ? s.elem.w : s.phys.z, -1.0, 1.0);
+      sci = h < 0.0 ? mix(vec3(0.14, 0.56, 0.72), vec3(0.92, 0.92, 0.90), h + 1.0)
+                    : mix(vec3(0.92, 0.92, 0.90), vec3(0.86, 0.44, 0.14), h);
+    } else if (uColorMode < 5.5) {
+      // 5: Sequence N->C Rainbow (s.t in 0..1)
+      float t = clamp(s.t, 0.0, 1.0);
+      sci = clamp(0.52 + 0.44 * cos(6.28318 * (t * 0.82 + vec3(0.62, 0.28, 0.02))), 0.05, 1.0);
+    } else {
+      // 6: Nucleobase identity (slate backbone ribbon + vivid A=coral, T/U=gold, G=teal, C=cobalt slabs)
+      if (s.ss < 1.5) {
+        sci = s.elem.y > 2.5 ? vec3(0.50, 0.46, 0.68) : vec3(0.44, 0.54, 0.66);
+      } else {
+        float b = s.elem.z * 3.0;
+        sci = b < 0.5 ? vec3(0.88, 0.26, 0.30)
+            : b < 1.5 ? vec3(0.94, 0.72, 0.16)
+            : b < 2.5 ? vec3(0.14, 0.68, 0.54)
+            : vec3(0.22, 0.46, 0.88);
+      }
+    }
+    vec3 sciLin = lin(sci);
+    float shadeScale = clamp(lum / max(0.18, dot(sciLin, vec3(0.2126, 0.7152, 0.0722))), 0.35, 1.75);
+    c = sciLin * mix(shadeScale, 0.78 + 0.35 * max(dot(n, normalize(KEY)), 0.0), 0.42);
+  }
   {
     vec3 on = normalize(vObjN) * (gl_FrontFacing ? 1.0 : -1.0);
     float ang = hash12(gl_FragCoord.xy) * 6.2831853, ca = cos(ang), sa = sin(ang);

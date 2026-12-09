@@ -9,11 +9,17 @@ export interface ViewFrame {
   extent: [number, number, number];
 }
 
-/** Principal-axis frame of a small molecule (prefers heavy atoms), used for default camera and canvas projection. */
+/** Principal-axis frame of a molecule or biomolecular complex (excludes waters/buffers by default). */
 export function principalFrame(m: Molecule, componentIds?: string[]): ViewFrame {
   let sel = componentIds && componentIds.length
     ? m.atoms.filter((a) => componentIds.includes(a.componentId))
-    : [...m.atoms];
+    : m.bio
+      ? m.atoms.filter((a) => {
+          const ei = m.bio!.atomEntity[a.index];
+          const ent = ei >= 0 ? m.bio!.entities[ei] : null;
+          return !ent || (ent.kind !== 'water' && !ent.isBufferArtifact);
+        })
+      : [...m.atoms];
   const heavy = sel.filter((a) => a.isHeavy);
   if (heavy.length >= 2) sel = heavy;
   if (sel.length === 0) sel = [...m.atoms];

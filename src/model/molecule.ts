@@ -1,6 +1,7 @@
 import type { MoleculeFormat, RawBond, RawMolecule } from '../io/types';
 import { MoleculeParseError } from '../io/types';
 import { elementInfo, isHeavyAtom, isHeteroElement, normalizeElement } from './elements';
+import type { BiomoleculeData } from './biomolecule';
 
 /**
  * Chemical role mapped into shader `Surface.ss` (0..2) so every artist style
@@ -91,6 +92,8 @@ export interface Molecule {
   readonly rings: readonly Ring[];
   readonly components: readonly Component[];
   readonly notes: readonly string[];
+  /** Present for macromolecular structures (Proteins, Enzymes, DNA, RNA, Complexes). */
+  readonly bio?: BiomoleculeData;
 }
 
 function componentLabel(index: number): string {

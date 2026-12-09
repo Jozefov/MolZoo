@@ -1,6 +1,6 @@
 import { Molecule, ROLE_CODE } from '../model/molecule';
 
-export type Representation = 'auto' | 'flow' | 'blob' | 'ball-stick' | 'sticks' | 'spacefill';
+export type Representation = 'auto' | 'ribbon' | 'surface' | 'flow' | 'blob' | 'ball-stick' | 'sticks' | 'spacefill';
 
 export interface MoleculeMeshOptions {
   representation?: Representation;

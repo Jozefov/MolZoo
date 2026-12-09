@@ -2,6 +2,7 @@
 // MolArt CLI — renders small molecules and natural products through headless Chromium
 // using the exact same WebGL2 renderer as the interactive app.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
@@ -69,8 +70,14 @@ async function prepare(page, args, file) {
   } else if (args.np) {
     info = await page.evaluate((q) => window.molart.fetchNaturalProduct(q), args.np);
   } else {
-    const text = readFileSync(file, 'utf8');
-    info = await page.evaluate(([t, n]) => window.molart.loadText(t, n), [text, basename(file)]);
+    let buf = readFileSync(file);
+    let name = basename(file);
+    if (buf.length >= 2 && buf[0] === 0x1f && buf[1] === 0x8b) {
+      buf = gunzipSync(buf);
+      name = name.replace(/\.gz$/i, '');
+    }
+    const text = buf.toString('utf8');
+    info = await page.evaluate(([t, n]) => window.molart.loadText(t, n), [text, name]);
   }
   if (!info) throw new Error('Failed to load molecule.');
   await page.evaluate(([seed, deform, rep, showH]) => {
@@ -111,6 +118,14 @@ async function main() {
     await withPage(async (page, errors) => {
       const info = await prepare(page, args, file);
       await page.evaluate((s) => window.molart.setStyle(s), style);
+      if (args['color-scheme']) await page.evaluate((cs) => window.molart.setColorScheme(cs), args['color-scheme']);
+      if (args['chain-style']) {
+        const pairs = String(args['chain-style']).split(',').map((p) => p.trim()).filter(Boolean);
+        for (const p of pairs) {
+          const [eid, sid] = p.split('=').map((x) => x.trim());
+          if (eid && sid) await page.evaluate(([e, s]) => window.molart.setEntityStyle(e, s, { visible: true }), [eid, sid]);
+        }
+      }
       if (args.colors) await page.evaluate((c) => window.molart.setColors(c[0], c[1]), parseColors(args.colors));
       const b64 = await page.evaluate(([W, H, T]) => window.molart.exportPNGBase64(W, H, { transparent: T }), [w, h, !!args.transparent]);
       mkdirSync(dirname(resolve(out)), { recursive: true });
