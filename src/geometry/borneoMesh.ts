@@ -369,12 +369,28 @@ export function buildBorneoMesh(mol: Molecule, options: BorneoOptions = {}): Mes
     }
   });
 
+  // Pick the most prominent central-upper branch node as the orangutan's clinging perch!
+  const perchNode = limbNodes
+    .map((n) => {
+      const dCenter = len(sub(n.p, molCenter));
+      const yBonus = dot(sub(n.p, molCenter), viewY) * 0.35;
+      return { n, sc: -dCenter * 0.85 + yBonus };
+    })
+    .sort((a, b) => b.sc - a.sc)[0];
+
+  // Reserve a clean sightline zone around the orangutan's grieving head so no dead canopy twig crosses its face!
+  const orgScale = Math.min(1.58, Math.max(1.05, ySpan * 0.145));
+  const orgTorsoPreview = perchNode ? add(add(perchNode.n.p, mul(viewZ, 0.92 * orgScale)), mul(viewY, 0.18 * orgScale)) : null;
+  const orgHeadGuard = orgTorsoPreview ? add(orgTorsoPreview, mul(viewY, 0.85 * orgScale)) : null;
+
   // Sprout lacy 3-level dead canopy branches reaching upward & outward across the scorched molecule!
   const nCanopy = Math.min(34, Math.max(14, Math.round(mol.heavyAtomCount * 0.52 * canopyDensity)));
   const canopyPts: V[] = [];
   for (let k = 0; k < nCanopy * 3 && canopyPts.length < nCanopy && limbNodes.length > 0; k++) {
     const node = limbNodes[Math.floor(hash(k * 41 + seed * 73) * limbNodes.length)];
     if (canopyPts.some((q) => len(sub(q, node.p)) < 1.15)) continue;
+    // Keep the immediate front-face sightline of the orangutan clear of stray crossing twigs!
+    if (orgHeadGuard && len(sub(node.p, orgHeadGuard)) < 1.55 * orgScale) continue;
     canopyPts.push(node.p);
     const outVec = norm(sub(node.p, molCenter));
     const upBias = dot(node.p, viewY) > dot(molCenter, viewY) ? 0.85 : 0.35;
@@ -464,7 +480,7 @@ export function buildBorneoMesh(mol: Molecule, options: BorneoOptions = {}): Mes
     recomputeNormals(base, M * stride, triStart, M, stride);
   };
 
-  /** Sculpted, soulful downcast Bornean Orangutan Head (`ss = 3`, `aux = 2.0` activates expressive facial features!) */
+  /** Sculpted, deeply soulful & heartbroken Bornean Orangutan Head (`ss = 3`, `aux = 2.0` activates expressive sad face!) */
   const addOrangutanHead = (
     headCenter: V, lookDir: V, upDir: V, rHead: number, pid: number, comp: number, atomIdx: number,
   ) => {
@@ -474,7 +490,7 @@ export function buildBorneoMesh(mol: Molecule, options: BorneoOptions = {}): Mes
     side = norm(side);
     const up = norm(cross(side, fwd));
 
-    const LA = 16, LO = 22;
+    const LA = 20, LO = 28; // Higher facial resolution for expressive sad brow, drooping eyelids & pouting muzzle!
     const stride = LO + 1;
     const vStart = P.length / 3;
     const triStart = IDX.length;
@@ -488,35 +504,40 @@ export function buildBorneoMesh(mol: Molecule, options: BorneoOptions = {}): Mes
       for (let j = 0; j <= LO; j++) {
         const theta = ((j % LO) / LO) * Math.PI * 2;
         const ct = Math.cos(theta), st = Math.sin(theta);
-        let lx = st * sp * 0.88;
+        let lx = st * sp * 0.90;
         let ly = cp * 1.04;
         let lz = ct * sp * 0.94;
 
         const frontMask = Math.max(0, ct);
-        // 1. Expressive heavy overhanging brow ridge sloping sorrowfully down at outer edges!
-        const browY = 0.25 - 0.12 * lx * lx;
-        const browBand = Math.exp(-Math.pow((ly - browY) / 0.13, 2)) * Math.exp(-Math.pow(lx / 0.62, 2)) * frontMask;
-        lz += browBand * 0.22;
-        // 2. Deep soulful recessed eye sockets beneath the sorrowful brow
-        const eyeL = Math.exp(-((lx + 0.24) * (lx + 0.24) + (ly - 0.07) * (ly - 0.07)) / 0.020) * frontMask;
-        const eyeR = Math.exp(-((lx - 0.24) * (lx - 0.24) + (ly - 0.07) * (ly - 0.07)) / 0.020) * frontMask;
-        lz -= (eyeL + eyeR) * 0.14;
-        // 3. Gentle protruding ape muzzle & chin
-        const muzzle = Math.exp(-Math.pow((ly + 0.34) / 0.26, 2)) * Math.exp(-Math.pow(lx / 0.44, 2)) * frontMask;
-        lz += muzzle * 0.38;
-        // 4. Subtle weathered Bornean cheek flanges framing the downcast face
-        const cheekPad = Math.exp(-Math.pow((Math.abs(lx) - 0.62) / 0.22, 2)) * Math.exp(-Math.pow((ly + 0.04) / 0.44, 2)) * Math.max(0, ct + 0.25);
+        // 1. Classic oblique grief brow: inner brows pinched upward toward nose bridge, outer brows drooping heavily!
+        const sadBrowY = 0.27 - 0.26 * Math.abs(lx);
+        const browBand = Math.exp(-Math.pow((ly - sadBrowY) / 0.11, 2)) * Math.exp(-Math.pow(lx / 0.62, 2)) * frontMask;
+        lz += browBand * 0.24;
+        // 2. Deep soulful recessed eye sockets beneath the grieving brow
+        const eyeL = Math.exp(-((lx + 0.24) * (lx + 0.24) + (ly - 0.06) * (ly - 0.06)) / 0.022) * frontMask;
+        const eyeR = Math.exp(-((lx - 0.24) * (lx - 0.24) + (ly - 0.06) * (ly - 0.06)) / 0.022) * frontMask;
+        lz -= (eyeL + eyeR) * 0.16;
+        // 3. Soft rounded orangutan nose bridge & protruding pouting sad muzzle/lower lip!
+        const noseBridge = Math.exp(-Math.pow(lx / 0.12, 2)) * Math.exp(-Math.pow((ly + 0.06) / 0.18, 2)) * frontMask;
+        lz += noseBridge * 0.12;
+        const muzzle = Math.exp(-Math.pow((ly + 0.34) / 0.25, 2)) * Math.exp(-Math.pow(lx / 0.46, 2)) * frontMask;
+        const lowerLip = Math.exp(-Math.pow((ly + 0.44) / 0.10, 2)) * Math.exp(-Math.pow(lx / 0.28, 2)) * frontMask;
+        lz += muzzle * 0.40 + lowerLip * 0.10;
+        // 4. Soft subtle Bornean cheek contours framing the grieving face
+        const cheekPad = Math.exp(-Math.pow((Math.abs(lx) - 0.64) / 0.22, 2)) * Math.exp(-Math.pow((ly + 0.04) / 0.44, 2)) * Math.max(0, ct + 0.25);
         lx += Math.sign(lx) * cheekPad * 0.18;
-        lz += cheekPad * 0.10;
+        lz += cheekPad * 0.11;
 
         const pos = add(
           headCenter,
           add(add(mul(side, lx * rHead), mul(up, ly * rHead)), mul(fwd, lz * rHead)),
         );
         const dirN = norm(add(add(mul(side, lx), mul(up, ly)), mul(fwd, lz)));
-        const isFace = frontMask > 0.34 && ly < 0.40 && Math.abs(lx) < 0.64 ? 1.0 : 0.0;
-        pushV(pos, dirN, up, 3, i / LA, j / LO, pid, (eyeL + eyeR) * 0.85, isFace > 0.5 ? 2.0 : 0.0, comp, atomIdx, [lx, ly, frontMask, isFace]);
-        const awayFromFace = norm(add(add(mul(dirN, 0.55), mul(side, Math.sign(lx || 1) * 0.45)), mul(viewY, ly > 0.35 ? 0.25 : -0.55)));
+        // Generous unobstructed facial oval for fur exclusion; ALL head vertices pass aux=2.0
+        // so the fragment shader blends face-to-undercoat smoothly per-pixel with zero triangle seam!
+        const isFace = frontMask > 0.26 && ly < 0.42 && Math.abs(lx) < 0.68 ? 1.0 : 0.0;
+        pushV(pos, dirN, up, 3, i / LA, j / LO, pid, (eyeL + eyeR) * 0.72, 2.0, comp, atomIdx, [lx, ly, frontMask, isFace]);
+        const awayFromFace = norm(add(add(mul(fwd, -0.45), mul(side, Math.sign(lx || 1) * 0.65)), mul(viewY, ly > 0.38 ? 0.20 : -0.60)));
         rp.push(pos); rn.push(dirN); rf.push(awayFromFace); rB.push(isFace < 0.5);
       }
       hPos.push(rp); hNrm.push(rn); hFlow.push(rf); hFur.push(rB);
@@ -528,8 +549,8 @@ export function buildBorneoMesh(mol: Molecule, options: BorneoOptions = {}): Mes
         const p00 = hPos[i][j], p01 = hPos[i][j + 1], p10 = hPos[i + 1][j], p11 = hPos[i + 1][j + 1];
         const ar1 = len(cross(sub(p01, p00), sub(p10, p00))) * 0.5;
         const ar2 = len(cross(sub(p11, p01), sub(p10, p01))) * 0.5;
-        if (ar1 > 1e-6) furTris.push({ a: p00, b: p01, c: p10, na: hNrm[i][j], nb: hNrm[i][j + 1], nc: hNrm[i + 1][j], fa: hFlow[i][j], fb: hFlow[i][j + 1], fc: hFlow[i + 1][j], lScale: 0.74, area: ar1 * 1.45 });
-        if (ar2 > 1e-6) furTris.push({ a: p01, b: p11, c: p10, na: hNrm[i][j + 1], nb: hNrm[i + 1][j + 1], nc: hNrm[i + 1][j], fa: hFlow[i][j + 1], fb: hFlow[i + 1][j + 1], fc: hFlow[i + 1][j], lScale: 0.74, area: ar2 * 1.45 });
+        if (ar1 > 1e-6) furTris.push({ a: p00, b: p01, c: p10, na: hNrm[i][j], nb: hNrm[i][j + 1], nc: hNrm[i + 1][j], fa: hFlow[i][j], fb: hFlow[i][j + 1], fc: hFlow[i + 1][j], lScale: 0.72, area: ar1 * 1.4 });
+        if (ar2 > 1e-6) furTris.push({ a: p01, b: p11, c: p10, na: hNrm[i][j + 1], nb: hNrm[i + 1][j + 1], nc: hNrm[i + 1][j], fa: hFlow[i][j + 1], fb: hFlow[i + 1][j + 1], fc: hFlow[i + 1][j], lScale: 0.72, area: ar2 * 1.4 });
       }
     }
     recomputeNormals(vStart, (LA + 1) * stride, triStart, LA + 1, stride);
@@ -550,100 +571,95 @@ export function buildBorneoMesh(mol: Molecule, options: BorneoOptions = {}): Mes
     }
   };
 
-  // Pick the most prominent central-upper branch node as the orangutan's clinging perch!
-  const perchNode = limbNodes
-    .map((n) => {
-      const dCenter = len(sub(n.p, molCenter));
-      const yBonus = dot(sub(n.p, molCenter), viewY) * 0.35;
-      return { n, sc: -dCenter * 0.85 + yBonus };
-    })
-    .sort((a, b) => b.sc - a.sc)[0];
-
   if (perchNode) {
     const orgPid = pieceCursor++;
     const comp = perchNode.n.comp;
     const atomIdx = perchNode.n.atomIdx;
-    // Scale orangutan tastefully to the molecule's canopy span so it is an unmistakable focal figure!
-    const sc = Math.min(1.38, Math.max(0.88, ySpan * 0.125));
-    // Place slightly proud in front (`+viewZ`) of the central branch so it is never hidden behind limbs!
-    const torsoCtr = add(add(perchNode.n.p, mul(viewZ, 0.55 * sc)), mul(viewY, 0.15 * sc));
+    // Generous focal presence so the grieving orangutan & its sad face are unmistakably clear!
+    const sc = orgScale;
+    const torsoCtr = orgTorsoPreview!;
 
     // Root the vertical climbing branch seamlessly back into the molecular skeleton below (zero floating cut stump!)
     const lowerAnchor = limbNodes
       .filter((n) => dot(sub(n.p, torsoCtr), viewY) < -0.5)
       .sort((a, b) => len(sub(a.p, torsoCtr)) - len(sub(b.p, torsoCtr)))[0];
-    const gripPoleBot = lowerAnchor ? lowerAnchor.p : add(add(torsoCtr, mul(viewX, -0.42 * sc)), mul(viewY, -1.65 * sc));
-    const gripPoleMid = add(add(torsoCtr, mul(viewX, -0.44 * sc)), mul(viewY, 0.45 * sc));
-    const gripPoleTop = add(add(torsoCtr, mul(viewX, -0.52 * sc)), mul(viewY, 2.95 * sc));
-    addScorchedBranch([gripPoleBot, add(add(torsoCtr, mul(viewX, -0.42 * sc)), mul(viewY, -0.95 * sc)), gripPoleMid, gripPoleTop], 0.16 * sc, 0.075 * sc, 10, false, pieceCursor++, comp, atomIdx, 0.16);
-    addDeadTwigTree(gripPoleTop, norm(add(viewY, mul(viewX, -0.35))), 1.35 * sc, 0.075 * sc, 1, comp, atomIdx, 991);
+    const gripPoleBot = lowerAnchor ? lowerAnchor.p : add(add(torsoCtr, mul(viewX, -0.46 * sc)), mul(viewY, -1.65 * sc));
+    const gripPoleMid = add(add(torsoCtr, mul(viewX, -0.48 * sc)), mul(viewY, 0.45 * sc));
+    const gripPoleTop = add(add(torsoCtr, mul(viewX, -0.56 * sc)), mul(viewY, 2.75 * sc));
+    addScorchedBranch([gripPoleBot, add(add(torsoCtr, mul(viewX, -0.46 * sc)), mul(viewY, -0.95 * sc)), gripPoleMid, gripPoleTop], 0.15 * sc, 0.07 * sc, 10, false, pieceCursor++, comp, atomIdx, 0.16);
+    addDeadTwigTree(gripPoleTop, norm(add(viewY, mul(viewX, -0.35))), 1.25 * sc, 0.07 * sc, 1, comp, atomIdx, 991);
 
-    // 1. HUNCHED PEAR-SHAPED ORANGUTAN TORSO (broad furry shoulders, soft hunched belly, tucked rump)
+    // 1. SLUMPED, HEAVILY HUNCHED GRIEVING ORANGUTAN TORSO (curled protectively forward in sorrow!)
     const hipPos = add(torsoCtr, mul(viewY, -0.52 * sc));
-    const shldrCtr = add(add(torsoCtr, mul(viewY, 0.62 * sc)), mul(viewX, 0.08 * sc));
+    const shldrCtr = add(add(torsoCtr, mul(viewY, 0.56 * sc)), add(mul(viewX, 0.06 * sc), mul(viewZ, 0.12 * sc)));
     addApeLimb(
       [
-        add(hipPos, mul(viewY, -0.22 * sc)),
+        add(hipPos, mul(viewY, -0.20 * sc)),
         hipPos,
-        add(torsoCtr, mul(viewZ, 0.08 * sc)),
-        add(torsoCtr, mul(viewY, 0.36 * sc)),
+        add(torsoCtr, mul(viewZ, 0.10 * sc)),
+        add(add(torsoCtr, mul(viewY, 0.34 * sc)), mul(viewZ, 0.14 * sc)),
         shldrCtr,
-        add(shldrCtr, mul(viewY, 0.18 * sc)),
+        add(shldrCtr, mul(viewY, 0.14 * sc)),
       ],
-      [0.24 * sc, 0.46 * sc, 0.54 * sc, 0.52 * sc, 0.48 * sc, 0.26 * sc],
-      14, orgPid, comp, atomIdx, 1.05, 0.92, false,
+      [0.24 * sc, 0.46 * sc, 0.55 * sc, 0.54 * sc, 0.50 * sc, 0.28 * sc],
+      14, orgPid, comp, atomIdx, 1.0, 0.92, false,
     );
 
-    // 2. SOULFUL DOWNCAST BORNEAN ORANGUTAN HEAD (nestled authentically into the hunched shoulders!)
-    const headPos = add(add(shldrCtr, mul(viewY, 0.28 * sc)), add(mul(viewX, 0.14 * sc), mul(viewZ, 0.30 * sc)));
-    const sadLook = norm(add(add(mul(viewZ, 0.88), mul(viewY, -0.34)), mul(viewX, 0.24)));
-    addOrangutanHead(headPos, sadLook, viewY, 0.40 * sc, pieceCursor++, comp, atomIdx);
+    // 2. DEEPLY BOWED, SORROWFUL BORNEAN ORANGUTAN HEAD (tilted tenderly sideways & bowed down gazing at the burning forest!)
+    const headPos = add(add(shldrCtr, mul(viewY, 0.24 * sc)), add(mul(viewX, 0.12 * sc), mul(viewZ, 0.36 * sc)));
+    const sadLook = norm(add(add(mul(viewZ, 0.94), mul(viewY, -0.34)), mul(viewX, 0.14)));
+    // Slight poignant sideways head tilt (`+0.16 * viewX`) — universal mammalian posture of quiet sorrow!
+    const sadUp = norm(add(viewY, mul(viewX, 0.16)));
+    addOrangutanHead(headPos, sadLook, sadUp, 0.48 * sc, pieceCursor++, comp, atomIdx);
 
-    // 3. LONG SHAGGY LEFT ARM REACHING HIGH UP TO CLUTCH THE VERTICAL BURNED BRANCH (iconic photo pose!)
-    const lShldr = add(shldrCtr, mul(viewX, -0.36 * sc));
-    const lGrip = add(add(torsoCtr, mul(viewX, -0.48 * sc)), mul(viewY, 2.08 * sc));
-    const lElbow = add(add(mul(add(lShldr, lGrip), 0.5), mul(viewX, -0.20 * sc)), mul(viewZ, 0.14 * sc));
+    // 3. LEFT ARM CLINGING WEAKLY UP TO THE SCORCHED VERTICAL TRUNK (holding on for survival)
+    const lShldr = add(shldrCtr, mul(viewX, -0.38 * sc));
+    const lGrip = add(add(torsoCtr, mul(viewX, -0.50 * sc)), mul(viewY, 1.72 * sc));
+    const lElbow = add(add(mul(add(lShldr, lGrip), 0.5), mul(viewX, -0.26 * sc)), mul(viewZ, 0.14 * sc));
     addApeLimb(
       [lShldr, mul(add(lShldr, lElbow), 0.5), lElbow, mul(add(lElbow, lGrip), 0.5), lGrip],
-      [0.24 * sc, 0.21 * sc, 0.18 * sc, 0.16 * sc, 0.13 * sc],
+      [0.23 * sc, 0.20 * sc, 0.17 * sc, 0.15 * sc, 0.12 * sc],
       10, pieceCursor++, comp, atomIdx, 0.78, 0.72, true, true,
     );
     addGrippingHand(lGrip, viewY, sc, pieceCursor++, comp, atomIdx);
 
-    // 4. LONG SHAGGY RIGHT ARM REACHING OUTWARD ACROSS OPEN AIR TO GRIP A RIGHT-SIDE BURNED LIMB!
-    const rShldr = add(shldrCtr, mul(viewX, 0.38 * sc));
-    const rGrip = add(add(torsoCtr, mul(viewX, 2.15 * sc)), add(mul(viewY, 1.32 * sc), mul(viewZ, -0.05 * sc)));
-    const rElbow = add(add(mul(add(rShldr, rGrip), 0.5), mul(viewY, -0.14 * sc)), mul(viewZ, 0.12 * sc));
-    // Ensure a real burned twig reaches right to the right hand so the orangutan genuinely grasps a branch!
+    // 4. RIGHT ARM DROOPING WEARILY ACROSS & DOWNWARD TO REST ON A LOWER BURNED LIMB / HUG ITS KNEE!
+    //    (Replaces the high "cheering" arm with a defeated, heavy, heartbreakingly sad posture!)
+    const rShldr = add(shldrCtr, mul(viewX, 0.40 * sc));
+    const rGrip = add(add(torsoCtr, mul(viewX, 1.38 * sc)), add(mul(viewY, -0.22 * sc), mul(viewZ, 0.22 * sc)));
+    const rElbow = add(add(mul(add(rShldr, rGrip), 0.5), add(mul(viewX, 0.28 * sc), mul(viewY, 0.04 * sc))), mul(viewZ, 0.18 * sc));
+    // Supporting scorched branch beneath the weary outstretched right hand
     addScorchedBranch(
-      [add(rGrip, add(mul(viewX, 0.65 * sc), mul(viewY, -1.65 * sc))), rGrip, add(rGrip, add(mul(viewX, 0.45 * sc), mul(viewY, 1.25 * sc)))],
-      0.11 * sc, 0.04 * sc, 8, false, pieceCursor++, comp, atomIdx, 0.10,
+      [add(rGrip, add(mul(viewX, -0.95 * sc), mul(viewY, -0.45 * sc))), rGrip, add(rGrip, add(mul(viewX, 0.95 * sc), mul(viewY, 0.35 * sc)))],
+      0.11 * sc, 0.045 * sc, 8, false, pieceCursor++, comp, atomIdx, 0.10,
     );
     addApeLimb(
       [rShldr, mul(add(rShldr, rElbow), 0.5), rElbow, mul(add(rElbow, rGrip), 0.5), rGrip],
-      [0.24 * sc, 0.21 * sc, 0.18 * sc, 0.15 * sc, 0.12 * sc],
-      10, pieceCursor++, comp, atomIdx, 0.86, 0.78, true, true,
+      [0.23 * sc, 0.20 * sc, 0.17 * sc, 0.14 * sc, 0.12 * sc],
+      10, pieceCursor++, comp, atomIdx, 0.90, 0.85, true, true,
     );
-    addGrippingHand(rGrip, norm(add(viewY, mul(viewX, 0.35))), sc, pieceCursor++, comp, atomIdx);
+    addGrippingHand(rGrip, viewX, sc, pieceCursor++, comp, atomIdx);
 
-    // 5. TUCKED VULNERABLE CLINGING LEGS & GRIPPING FEET WRAPPED AROUND THE TRUNK!
+    // 5. VULNERABLY TUCKED KNEES & CLINGING FEET PULLED CLOSE TO THE CHEST!
     const lHip = add(hipPos, mul(viewX, -0.26 * sc));
-    const lKnee = add(add(hipPos, mul(viewX, -0.58 * sc)), add(mul(viewY, -0.15 * sc), mul(viewZ, 0.28 * sc)));
-    const lFoot = add(add(torsoCtr, mul(viewX, -0.42 * sc)), mul(viewY, -0.95 * sc));
+    const lKnee = add(add(hipPos, mul(viewX, -0.54 * sc)), add(mul(viewY, 0.05 * sc), mul(viewZ, 0.34 * sc)));
+    const lFoot = add(add(torsoCtr, mul(viewX, -0.44 * sc)), mul(viewY, -0.92 * sc));
     addApeLimb(
       [lHip, mul(add(lHip, lKnee), 0.5), lKnee, mul(add(lKnee, lFoot), 0.5), lFoot],
-      [0.26 * sc, 0.22 * sc, 0.19 * sc, 0.16 * sc, 0.13 * sc],
-      10, pieceCursor++, comp, atomIdx, 0.72, 0.68, true, false,
+      [0.25 * sc, 0.22 * sc, 0.19 * sc, 0.14 * sc, 0.08 * sc],
+      10, pieceCursor++, comp, atomIdx, 0.76, 0.68, true, false,
     );
+    addGrippingHand(lFoot, viewY, sc * 0.90, pieceCursor++, comp, atomIdx);
 
     const rHip = add(hipPos, mul(viewX, 0.20 * sc));
-    const rKnee = add(add(hipPos, mul(viewX, 0.42 * sc)), add(mul(viewY, -0.45 * sc), mul(viewZ, 0.32 * sc)));
-    const rFoot = add(add(torsoCtr, mul(viewX, -0.34 * sc)), mul(viewY, -1.18 * sc));
+    const rKnee = add(add(hipPos, mul(viewX, 0.42 * sc)), add(mul(viewY, -0.18 * sc), mul(viewZ, 0.38 * sc)));
+    const rFoot = add(add(torsoCtr, mul(viewX, -0.32 * sc)), mul(viewY, -1.14 * sc));
     addApeLimb(
       [rHip, mul(add(rHip, rKnee), 0.5), rKnee, mul(add(rKnee, rFoot), 0.5), rFoot],
-      [0.26 * sc, 0.22 * sc, 0.19 * sc, 0.16 * sc, 0.13 * sc],
-      10, pieceCursor++, comp, atomIdx, 0.72, 0.68, true, false,
+      [0.25 * sc, 0.22 * sc, 0.19 * sc, 0.14 * sc, 0.08 * sc],
+      10, pieceCursor++, comp, atomIdx, 0.76, 0.68, true, false,
     );
+    addGrippingHand(rFoot, viewY, sc * 0.90, pieceCursor++, comp, atomIdx);
 
     // 6. 7,200+ SEAMLESS AREA-SAMPLED SILKY 3D BORNEAN ORANGUTAN HAIR STRANDS (`ss = 4`)!
     //    Continuous area-weighted barycentric sampling across every ape body triangle (zero clumpy spots!)

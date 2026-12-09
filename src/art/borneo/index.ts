@@ -119,41 +119,70 @@ vec3 shadeSurface(Surface s){
     return c;
   } else if (s.ss > 2.5) {
     // ss = 3: Bornean Orangutan Body, Hands & Expressive Soulful Downcast Face!
+    vec3 underCoat = furCol * vec3(0.32, 0.22, 0.16) * (0.82 + 0.36 * fiber);
+    vec3 cCoat = underCoat * (0.20 * hazeSky + 0.95 * hazeSun * wrapSun) * (1.0 - 0.52 * ao) + emberCol * underFire * 0.12;
     if (s.phys.y > 1.5) {
+      // Deeply expressive, heartbroken Bornean orangutan face — smoothly feathered per-pixel into skull undercoat!
       float lx = s.elem.x;
       float ly = s.elem.y;
+      float frontM = s.elem.z;
+      float faceR = length(vec2(lx * 1.00, (ly + 0.03) * 0.90));
+      float faceMask = smoothstep(0.22, 0.42, frontM)
+        * (1.0 - smoothstep(0.31, 0.44, ly))
+        * (1.0 - smoothstep(0.47, 0.64, faceR));
+
       float wrinkle = fbm2(vec2(lx * 14.0, ly * 22.0) + s.seed);
-      vec3 darkSkin = lin(vec3(0.14, 0.10, 0.08));
-      vec3 warmSkin = lin(vec3(0.32, 0.22, 0.16));
-      vec3 skin = mix(darkSkin, warmSkin, (0.35 + 0.45 * wrinkle) * smoothstep(-0.55, 0.25, ly));
-      float faceEdge = smoothstep(0.46, 0.64, length(vec2(lx * 0.95, (ly + 0.04) * 0.85)));
-      skin = mix(skin, furCol * 0.38, faceEdge * 0.85);
+      vec3 deepSkin  = lin(vec3(0.16, 0.10, 0.08));
+      vec3 midSkin   = lin(vec3(0.41, 0.28, 0.20));
+      vec3 paleMuz   = lin(vec3(0.55, 0.39, 0.29)); // warm weathered tan on muzzle, eyelids & nose bridge for clear facial readability!
+      float muzzleHi = smoothstep(0.52, 0.05, length(vec2(lx * 1.1, (ly + 0.24) * 1.15)));
+      vec3 skin = mix(deepSkin, midSkin, 0.42 + 0.38 * wrinkle);
+      skin = mix(skin, paleMuz, muzzleHi * 0.64);
 
-      float dEye = length(vec2((abs(lx) - 0.23) * 1.25, (ly - 0.06) * 1.50));
-      float socket = 1.0 - smoothstep(0.08, 0.20, dEye);
-      float iris = 1.0 - smoothstep(0.055, 0.082, dEye);
-      float glint = 1.0 - smoothstep(0.010, 0.022, length(vec2(abs(lx) - 0.215, ly - 0.080)));
-      float browCrease = (1.0 - smoothstep(0.0, 0.035, abs(ly - (0.21 - 0.18 * abs(lx))))) * (1.0 - smoothstep(0.15, 0.48, abs(lx)));
+      // 1. Classic oblique grief brow: inner corners pinched up & furrowed together, outer brows sloping sadly down!
+      float browY = 0.255 - 0.31 * abs(lx);
+      float browArc = (1.0 - smoothstep(0.016, 0.050, abs(ly - browY))) * smoothstep(0.035, 0.11, abs(lx)) * (1.0 - smoothstep(0.34, 0.46, abs(lx)));
+      float worryLines = (1.0 - smoothstep(0.0, 0.025, abs(lx))) * smoothstep(0.14, 0.22, ly) * (1.0 - smoothstep(0.31, 0.37, ly));
 
-      float nostril = 1.0 - smoothstep(0.022, 0.048, length(vec2((abs(lx) - 0.082) * 1.4, (ly + 0.15) * 1.8)));
-      float mouthY = -0.34 - 0.22 * lx * lx;
-      float mouth = (1.0 - smoothstep(0.012, 0.032, abs(ly - mouthY))) * (1.0 - smoothstep(0.16, 0.28, abs(lx)));
+      // 2. Large soulful dark-amber grieving eyes clipped by heavy drooping oblique upper eyelids!
+      vec2 eP = vec2((abs(lx) - 0.23) * 1.06, (ly - 0.045) * 1.22);
+      float dEye = length(eP);
+      float socket = 1.0 - smoothstep(0.10, 0.24, dEye);
+      float lidLineY = 0.105 - 0.26 * (abs(lx) - 0.14); // heavy sad eyelid sloping downward toward outer temple!
+      float underUpperLid = 1.0 - smoothstep(lidLineY - 0.018, lidLineY + 0.015, ly);
+      float lidCrease = (1.0 - smoothstep(0.0, 0.024, abs(ly - lidLineY))) * (1.0 - smoothstep(0.08, 0.16, abs(abs(lx) - 0.23)));
+      float upperLidHi = (1.0 - smoothstep(0.01, 0.055, abs(ly - (lidLineY + 0.032)))) * (1.0 - smoothstep(0.07, 0.15, abs(abs(lx) - 0.23)));
+      float eyeMask = (1.0 - smoothstep(0.082, 0.106, dEye)) * underUpperLid;
+      float pupil   = (1.0 - smoothstep(0.044, 0.064, dEye)) * underUpperLid;
+      // Rich soulful dark-walnut iris around deep pupil so the sad eyes read crisply at every zoom distance!
+      vec3 irisCol = mix(lin(vec3(0.28, 0.13, 0.04)), vec3(0.010, 0.008, 0.007), pupil);
+      float eyeGlint = (1.0 - smoothstep(0.009, 0.022, length(vec2(abs(lx) - 0.205, ly - 0.052)))) * eyeMask;
+      // Delicate glistening teardrop welling along the lower lid & tracing gently down the left cheek!
+      float tearPool = (1.0 - smoothstep(0.010, 0.028, length(vec2((abs(lx) - 0.23) * 1.15, (ly + 0.032) * 2.4)))) * smoothstep(0.02, 0.06, dEye);
+      float tearDrop = 1.0 - smoothstep(0.012, 0.028, length(vec2((lx + 0.24) * 1.6, (ly + 0.12) * 1.05)));
 
-      skin = mix(skin, darkSkin * 0.55, clamp(socket * 0.65 + browCrease * 0.72, 0.0, 0.85));
-      skin = mix(skin, vec3(0.012, 0.010, 0.008), clamp(iris + nostril * 0.85 + mouth * 0.85, 0.0, 0.96));
+      // 3. Sculpted ape nostrils & deeply downturned trembling sad mouth with soft lower-lip highlight!
+      float nostril = 1.0 - smoothstep(0.024, 0.052, length(vec2((abs(lx) - 0.085) * 1.35, (ly + 0.145) * 1.75)));
+      float mouthY = -0.31 - 0.56 * lx * lx; // unmistakable sorrowful downward frown!
+      float mouth = (1.0 - smoothstep(0.014, 0.038, abs(ly - mouthY))) * (1.0 - smoothstep(0.18, 0.30, abs(lx)));
+      float lipPout = (1.0 - smoothstep(0.02, 0.07, length(vec2(lx * 1.5, (ly + 0.40) * 2.2))));
 
-      vec3 c = skin * (0.26 * hazeSky + 1.08 * hazeSun * wrapSun) * (1.0 - 0.45 * ao);
-      // Faint warm fire reflection in the sad eyes & lower chin!
-      c += emberCol * underFire * 0.10;
-      c += vec3(1.0, 0.86, 0.72) * glint * iris * 0.68;
-      c += vec3(0.70, 0.60, 0.52) * blinn(N, s.v, 18.0) * 0.07;
-      return c;
-    } else if (s.phys.y > 0.5) {
-      vec3 handSkin = lin(vec3(0.15, 0.11, 0.09)) * (0.85 + 0.30 * fbm3);
-      return handSkin * (0.24 * hazeSky + 1.04 * hazeSun * wrapSun) * (1.0 - 0.45 * ao);
+      skin = mix(skin, paleMuz * 1.16, clamp(lipPout * 0.46 + upperLidHi * 0.35, 0.0, 0.55));
+      skin = mix(skin, deepSkin * 0.42, clamp(socket * 0.62 + browArc * 0.88 + worryLines * 0.76 + lidCrease * 0.90, 0.0, 0.92));
+      skin = mix(skin, irisCol, eyeMask);
+      skin = mix(skin, vec3(0.012, 0.009, 0.007), clamp(nostril * 0.88 + mouth * 0.94, 0.0, 0.96));
+
+      vec3 cFace = skin * (0.30 * hazeSky + 1.12 * hazeSun * wrapSun) * (1.0 - 0.36 * ao);
+      cFace += emberCol * underFire * 0.12;
+      // Moist luminous sorrowful light-catch in eyes & shimmering crystal tear!
+      cFace += vec3(1.0, 0.94, 0.86) * (eyeGlint * 1.05 + tearPool * 0.52 + tearDrop * 0.82);
+      cFace += vec3(0.75, 0.65, 0.56) * blinn(N, s.v, 22.0) * 0.08;
+      return mix(cCoat, cFace, faceMask);
     } else {
-      vec3 underCoat = furCol * vec3(0.32, 0.22, 0.16) * (0.82 + 0.36 * fiber);
-      return underCoat * (0.20 * hazeSky + 0.95 * hazeSun * wrapSun) * (1.0 - 0.52 * ao) + emberCol * underFire * 0.12;
+      // Smooth wrist/ankle blend between mahogany undercoat and weathered dark bare ape hands/feet!
+      vec3 handSkin = lin(vec3(0.15, 0.11, 0.09)) * (0.85 + 0.30 * fbm3);
+      vec3 cHand = handSkin * (0.24 * hazeSky + 1.04 * hazeSun * wrapSun) * (1.0 - 0.45 * ao) + emberCol * underFire * 0.10;
+      return mix(cCoat, cHand, smoothstep(0.35, 0.78, s.phys.y));
     }
   } else if (s.ss > 1.5) {
     // ss = 2: Shrivelled curled burnt-brown dead rainforest leaves
