@@ -13,8 +13,9 @@ import { ArtStyle, baseInk } from '../types';
 export const vanGoghStyle: ArtStyle = {
   id: 'vangogh',
   label: 'Van Gogh',
-  technique: 'Thick impasto brushstrokes in swaying rows and vortices: wheat-yellow and orange rings, starry cobalt heteroatoms and dashed Prussian-blue contour.',
+  technique: '3D Starry Night impasto canvas: hundreds of thick oil brushstroke slabs sweeping in turbulent currents with concentric swirling golden star halos.',
   mesh: 'smooth',
+  painterArt: 'vangogh',
   molecule: { atomScale: 1.12, bondScale: 1.12, aromaticRings: true },
   flow: { width: 0.68, thickness: 0.19, flatness: 7, smooth: 0.36, taperEnds: true, faceCamera: true },
   art: {
@@ -33,6 +34,27 @@ vec3 pickN(float k, vec3 a, vec3 b, vec3 c, vec3 d, vec3 e, vec3 f){
 }
 vec3 shadeSurface(Surface s){
   float X = s.phys.x, Y = s.phys.y;
+  // Appended 3D thick-oil Starry Night impasto brushstrokes & glowing golden star halos (Auto mode)!
+  if (s.ss > 2.5) {
+    float tone = clamp(s.across, 0.0, 1.0);
+    float bristle = sin(s.phys.y * 14.0 + s.run.y * 3.7) * 0.5 + 0.5;
+    float lit = halfLambert(s.n);
+    vec3 col;
+    if (s.ss > 4.5) {
+      // ss = 5: Incandescent Starry Night cadmium-yellow, amber-orange & cream-lemon star strokes!
+      col = mix(vec3(0.96, 0.56, 0.08), vec3(0.99, 0.86, 0.24), smoothstep(0.0, 0.55, tone));
+      col = mix(col, vec3(0.99, 0.96, 0.72), smoothstep(0.55, 1.0, tone));
+    } else if (s.ss > 3.5) {
+      // ss = 4: Luminous turquoise, cerulean & pale moonlit-sky swirling impasto strokes!
+      col = mix(vec3(0.18, 0.48, 0.72), vec3(0.62, 0.84, 0.86), tone);
+    } else {
+      // ss = 3: Deep Prussian blue & rich cobalt swirling night-sky impasto strokes!
+      col = mix(vec3(0.07, 0.14, 0.42), vec3(0.20, 0.38, 0.78), tone);
+    }
+    vec3 lc = lin(col) * (0.68 + 0.48 * lit) * (0.88 + 0.22 * bristle);
+    lc += vec3(1.0, 0.97, 0.88) * blinn(s.n, s.v, 28.0) * 0.36;
+    return lc;
+  }
   // stars first: the strokes around a star swirl around it
   float sc = 9.0;
   float sid = floor(X / sc);

@@ -1,88 +1,94 @@
 import { ArtStyle, baseInk } from '../types';
 
 /**
- * Hand-Carved Wood — physical 3D chisel-gouged timber sculpture with true 3D volumetric log grain:
- * Hundreds of elongated concave chisel scoops physically carved into the mesh with crisp
- * hand-hewn ridges between cuts, slicing through true 3D volumetric annual growth rings
- * (automatically producing sweeping cathedral arches on carved sides & concentric end-grain!).
+ * Gnarled Driftwood & Carved Wood — real 3D wooden botanical sculpture with structure
+ * growing OUT of the molecule (zero smooth-blob wallpaper):
+ *   - Deeply furrowed gnarled tree-bark limbs with 3D ridges
+ *   - 35-50 branching bonsai driftwood twigs & snapped wood splinters protruding outward
+ *   - Exposed saw-cut timber log ends with true concentric sapwood/heartwood annual rings
+ *   - Curling blond carpenter wood shavings & tiered woody bracket fungi!
  */
 export const woodcutStyle: ArtStyle = {
   id: 'woodcut',
   label: 'Carved Wood',
   category: 'sculptural',
-  technique: 'Hand-carved 3D timber sculpture: real concave chisel-gouge scoops & crisp carved ridges slicing through true 3D volumetric annual growth rings and beeswax-rubbed satin sheen.',
+  technique: 'Gnarled 3D driftwood & timber sculpture: deeply furrowed bark limbs, protruding forked bonsai twigs, exposed saw-cut log rings, curling wood shavings and woody bracket fungi.',
   mesh: 'wood',
-  wood: { gougeSpacing: 0.84, gougeDepth: 0.23, elongation: 2.2 },
+  wood: { limbRadius: 0.44, twigs: 42, shavings: 14, fungi: 10 },
   palette: {
-    colors: [[0.64, 0.43, 0.25], [0.34, 0.20, 0.10]],
+    colors: [[0.52, 0.34, 0.20], [0.88, 0.74, 0.52]],
     presets: [
-      ['American Walnut', '#a36e40', '#57331a'],
-      ['Japanese Hinoki', '#e0be8d', '#b38852'],
-      ['Rosewood & Ebony', '#85382c', '#331512'],
-      ['Shou-Sugi-Ban', '#473d36', '#1a1614'],
-      ['Driftwood Ash', '#bfb3a1', '#73685c'],
-      ['Cherry & Mahogany', '#b55636', '#5e2416'],
+      ['Walnut & Sapwood', '#855733', '#e0bd85'],
+      ['Japanese Hinoki', '#9e7548', '#f0d9ad'],
+      ['Weathered Driftwood', '#7a6e60', '#d4c9ba'],
+      ['Redwood Bark', '#6e2c1d', '#e09a68'],
+      ['Shou-Sugi-Ban Char', '#2b2420', '#c79b63'],
+      ['Oak & Birch', '#6b4d2e', '#f2e0be'],
     ],
   },
   art: {
-    note: 'bold brutalist adze-carved sculpture: deep wide gouges and dramatic sharp hand-hewn ridges.',
-    wood: { gougeSpacing: 0.96, gougeDepth: 0.23, elongation: 2.4 },
+    note: 'wild ancient bonsai driftwood: dense gnarled twisting branches, dramatic wood curls and shelf fungi.',
+    wood: { limbRadius: 0.48, twigs: 58, shavings: 20, fungi: 15 },
   },
   surfaceGLSL: /* glsl */ `
 vec3 shadeSurface(Surface s){
-  vec3 earlyWood = lin(uColA);
-  vec3 lateWood  = lin(uColB);
-
-  // True 3D volumetric timber coordinates projected into the molecule's principal log axis!
-  vec3 rel = vObjPos - uFrameC;
-  vec3 logX = normalize(uFrameX);
-  vec3 logY = normalize(uFrameY);
-  vec3 logZ = normalize(cross(logX, logY));
-  float ax = dot(rel, logX);
-  float ay = dot(rel, logY);
-  float az = dot(rel, logZ);
-
-  // Subtle organic timber growth warp + occasional natural wood knot swirl
-  vec2 warp = vec2(
-    fbm2(vec2(ax * 0.24, az * 0.32) + s.seed),
-    fbm2(vec2(ax * 0.24, ay * 0.32) + s.seed + 5.3)
-  ) - 0.5;
-  float rLog = length(vec2(ay, az) + warp * 1.35 + vec2(0.8, -0.5));
-  float ringPhase = fract(rLog * 1.75);
-  // Silky natural walnut earlywood/latewood transition (subtle luxury timber, not harsh zebra stripes!)
-  float ring = smoothstep(0.10, 0.42, ringPhase) * (1.0 - smoothstep(0.68, 0.96, ringPhase));
-
-  // Fine silky longitudinal wood fibers & pores along logX
-  float fiber = fbm2(vec2(ax * 0.9, (ay * 0.7 + az * 0.7) * 9.5) + s.seed * 1.7);
-  float pore = vnoise2(vec2(ax * 1.6, (ay + az) * 20.0) + s.seed * 2.1);
-  // Subtle end-grain darkening where chisel cuts face straight along the log axis
-  float endGrain = pow(abs(dot(normalize(s.on), logX)), 2.5);
-
-  vec3 wood = mix(lateWood, earlyWood, 0.32 + 0.46 * ring + 0.14 * fiber + 0.08 * pore);
-  // Slight rich darkening on exposed end-grain cuts & inside deep carved hollows
-  wood *= 1.0 - 0.26 * endGrain;
+  vec3 barkCol = lin(uColA);
+  vec3 sapCol  = lin(uColB);
+  vec3 Ldir = normalize(KEY);
+  float L = clamp((dot(s.n, Ldir) + 0.36) / 1.36, 0.0, 1.0);
+  float rimL = clamp((dot(s.n, normalize(vec3(0.60, 0.42, -0.68))) + 0.3) / 1.3, 0.0, 1.0);
+  float fres = pow(1.0 - clamp(dot(s.n, s.v), 0.0, 1.0), 2.4);
   float ao = clamp(s.phys.x, 0.0, 1.0);
-  wood = mix(wood, lateWood * 0.55, smoothstep(0.15, 0.80, ao) * 0.55);
+  float uVal = clamp(s.run.x, 0.0, 1.0);
+  float vVal = clamp(s.across, 0.0, 1.0);
 
-  // Subtle warm beeswax polish catching the raised carved ridge between neighboring chisel scoops!
-  float ridge = clamp(s.phys.z, 0.0, 1.0);
-  wood = mix(wood, earlyWood * 1.24, ridge * 0.22);
-
-  float L = clamp((dot(s.n, normalize(KEY)) + 0.35) / 1.35, 0.0, 1.0);
-  float rimL = clamp((dot(s.n, normalize(vec3(0.62, 0.40, -0.68))) + 0.3) / 1.3, 0.0, 1.0);
-  vec3 c = wood * (0.36 + 0.78 * L + 0.16 * rimL);
-  // Hand-rubbed beeswax satin highlight gleaming across every concave chisel scoop & sharp ridge!
-  c += mix(earlyWood, vec3(1.0, 0.94, 0.84), 0.35) * blinn(s.n, s.v, 44.0) * (0.18 + 0.24 * ridge);
-  gCreaseId = mod(s.facet, 1024.0);
+  vec3 c;
+  if (s.ss > 2.5) {
+    // ss = 3: Tiered Trametes turkey-tail woody shelf fungi — concentric cream/amber/espresso bands!
+    float band = fract(uVal * 4.5 + 0.12 * sin(vVal * 12.0));
+    vec3 rimCream = lin(vec3(0.95, 0.90, 0.78));
+    vec3 midAmber = mix(barkCol, sapCol, 0.45);
+    vec3 darkBand = barkCol * 0.25;
+    vec3 col = mix(darkBand, midAmber, smoothstep(0.15, 0.55, band));
+    col = mix(col, rimCream, smoothstep(0.76, 0.98, uVal));
+    c = col * (0.42 + 0.70 * L) * (1.0 - 0.48 * ao);
+  } else if (s.ss > 1.5) {
+    // ss = 2: Curling blond carpenter wood-shaving ribbons — translucent pale freshly-planed timber!
+    float streak = fbm2(vec2(uVal * 4.0, vVal * 18.0) + s.seed);
+    vec3 col = mix(sapCol * 0.82, mix(sapCol, vec3(1.0, 0.96, 0.86), 0.35), streak);
+    c = col * (0.50 + 0.62 * L);
+    c = mix(c, sapCol * 1.25, fres * 0.42);
+  } else if (s.ss > 0.5) {
+    // ss = 1: Exposed flat saw-cut log end-grain! Concentric annual tree rings + darker heartwood center!
+    float r = uVal;
+    float wobble = (fbm2(vec2(vVal * 6.0, r * 4.0) + s.seed) - 0.5) * 0.08;
+    float ring = smoothstep(0.15, 0.45, fract((r + wobble) * 6.5));
+    vec3 heart = mix(barkCol * 0.72, sapCol * 0.85, smoothstep(0.0, 0.72, r));
+    vec3 ringDark = barkCol * 0.38;
+    vec3 col = mix(ringDark, mix(heart, sapCol, 0.65), 0.35 + 0.65 * ring);
+    // Thin dark outer bark rim around r > 0.90
+    col = mix(col, barkCol * 0.28, smoothstep(0.88, 0.98, r));
+    c = col * (0.46 + 0.66 * L);
+  } else {
+    // ss = 0: Deeply furrowed 3D tree bark & gnarled branching driftwood twigs!
+    float barkTex = fbm2(vec2(vVal * 18.0, uVal * 9.0) + s.seed);
+    float fineFib = vnoise2(vec2(vVal * 32.0, uVal * 24.0) + s.seed * 2.0);
+    vec3 ridgeWood = mix(barkCol * 1.15, sapCol * 0.68, 0.22 + 0.35 * barkTex);
+    vec3 crevice = barkCol * 0.18;
+    vec3 col = mix(ridgeWood, crevice, smoothstep(0.15, 0.85, ao) * 0.86);
+    col *= 0.86 + 0.26 * fineFib;
+    c = col * (0.34 + 0.78 * L + 0.16 * rimL);
+    // Subtle sun-bleached silver-tan driftwood rim sheen along raised bark edges
+    c = mix(c, mix(sapCol, vec3(0.85, 0.82, 0.76), 0.45), fres * 0.24 * (1.0 - ao));
+  }
   return c;
 }`,
   ink: {
     ...baseInk,
-    color: [0.16, 0.09, 0.05],
-    color2: [0.24, 0.14, 0.08],
-    width: 0.65,
-    crease: 0.35,
-    opacity: 0.28,
-    softness: 0.6,
+    color: [0.14, 0.08, 0.04],
+    color2: [0.22, 0.14, 0.08],
+    width: 0.42,
+    opacity: 0.18,
+    softness: 0.8,
   },
 };

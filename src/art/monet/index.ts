@@ -10,8 +10,9 @@ import { ArtStyle, baseInk } from '../types';
 export const monetStyle: ArtStyle = {
   id: 'monet',
   label: 'Monet',
-  technique: 'Impressionist broken colour: dappled lilac, turquoise, rose and sunlit gold brush touches with soft dissolved silhouettes and floating colour flecks.',
+  technique: 'Giverny Water Lilies 3D Impressionism: floating tilted paint flecks dissolving the silhouette into shimmering light with blooming 3D water-lilies & emerald lily pads.',
   mesh: 'splatter',
+  painterArt: 'monet',
   splatter: { seed: 0, skeins: false, flicks: false, drops: 9, dropReach: 6, dropSize: 0.45 },
   molecule: { atomScale: 1.12, bondScale: 1.1, aromaticRings: true },
   flow: { width: 0.78, thickness: 0.18, flatness: 7, smooth: 0.38, taperEnds: true, faceCamera: true },
@@ -35,7 +36,27 @@ vec3 dabColor(float k, bool warm, float ss){
 }
 vec3 shadeSurface(Surface s){
   float X = s.phys.x, Y = s.phys.y;
-  if (s.ss > 2.5) return mix(vec3(1.0), lin(dabColor(fract((s.ss - 3.0) * 0.27 + s.res * 0.013), s.res > 0.0 && fract(s.res * 0.31) > 0.6, 2.0)), 0.75);
+  // Appended 3D Giverny water-lilies (ss=7), notched emerald lily pads (ss=6), & floating Impressionist paint-dab cloud (ss=3..5)!
+  if (s.ss > 6.5) {
+    // Blooming 3D Giverny water-lily petals: luminous blush-rose hearts fading to sunlit ivory tips!
+    float u = clamp(s.run.x, 0.0, 1.0);
+    vec3 heart = lin(vec3(0.94, 0.56, 0.68));
+    vec3 tip   = lin(vec3(0.99, 0.96, 0.94));
+    vec3 col = mix(heart, tip, pow(u, 0.72));
+    return col * (0.68 + 0.36 * halfLambert(s.n));
+  }
+  if (s.ss > 5.5) {
+    // Floating notched emerald & sage Giverny water-lily pad with subtle dappled light
+    float r = clamp(s.run.x, 0.0, 1.0);
+    float dapple = fbm2(vec2(X * 3.5, Y * 3.5) + s.seed);
+    vec3 col = mix(lin(vec3(0.16, 0.42, 0.28)), lin(vec3(0.42, 0.66, 0.36)), 0.35 + 0.5 * dapple + 0.2 * r);
+    return col * (0.62 + 0.44 * halfLambert(s.n));
+  }
+  if (s.ss > 2.5) {
+    float tone = clamp(s.across, 0.0, 1.0);
+    vec3 dab = dabColor(fract(tone + (s.ss - 3.0) * 0.27), s.ss > 3.5 && s.ss < 4.5, s.ss - 3.0);
+    return mix(vec3(1.0), lin(dab), 0.72);
+  }
   float LS = 1.1, WS = 0.36;
   vec2 p = vec2(X / LS, Y / WS);
   vec2 base = floor(p);

@@ -15,8 +15,9 @@ import { ArtStyle, baseInk } from '../types';
 export const picassoStyle: ArtStyle = {
   id: 'picasso',
   label: 'Picasso',
-  technique: 'Cubist planar shards: flat-faceted atoms and rectangular beams in ochre, vermilion, cobalt and cream with heavy black creases; optional Viewpoints shift.',
+  technique: 'Synthetic Cubism 3D collage: exploded intersecting terracotta, cobalt and vintage newsprint planes sliced by charcoal construction vectors and guitar strings.',
   mesh: 'faceted',
+  painterArt: 'picasso',
   deformable: true,
   deformLabel: 'Viewpoints',
   deformHint: 'Off at 0. Move the slider to turn each ring and chemical group as if drawn from a different position.',
@@ -31,6 +32,25 @@ export const picassoStyle: ArtStyle = {
   surfaceGLSL: /* glsl */ `
 vec3 pal(int i, vec3 a, vec3 b, vec3 c, vec3 d){ return i == 0 ? a : (i == 1 ? b : (i == 2 ? c : d)); }
 vec3 shadeSurface(Surface s){
+  // Appended 3D Picasso exploded cubist collage planes (ss=3..5) & black charcoal guitar strings/vectors (ss=6)!
+  if (s.ss > 5.5) {
+    return lin(vec3(0.04, 0.04, 0.05));
+  }
+  if (s.ss > 2.5) {
+    float tone = clamp(s.across, 0.0, 1.0);
+    gCreaseId = mod(s.facet, 1024.0);
+    if (s.ss > 4.5) {
+      // Vintage cream newspaper collage sheet with crisp printed text rows!
+      float rows = step(0.42, fract(s.phys.y * 14.0)) * step(0.12, s.phys.x) * step(s.phys.x, 0.88);
+      float inkMask = rows * step(0.32, vnoise2(vec2(s.phys.x * 26.0, floor(s.phys.y * 14.0)) + s.seed));
+      vec3 paper = mix(vec3(0.95, 0.90, 0.78), vec3(0.86, 0.78, 0.62), tone);
+      return lin(mix(paper, vec3(0.16, 0.14, 0.12), inkMask * 0.72));
+    }
+    vec3 col = s.ss > 3.5
+      ? mix(vec3(0.12, 0.26, 0.56), vec3(0.36, 0.58, 0.82), tone)
+      : mix(vec3(0.76, 0.28, 0.16), vec3(0.94, 0.74, 0.28), tone);
+    return lin(col) * (0.72 + 0.34 * halfLambert(s.n));
+  }
   // broad cubist planes: each 1.5-residue chunk of each ribbon face is split diagonally into two flat planes
   float pl = s.ss > 0.5 && s.ss < 1.5 ? 3.0 : 1.5;   // helices hold each tone over larger planes
   float ch = floor(s.t / pl);

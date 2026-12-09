@@ -12,7 +12,7 @@ MolArt loads small-molecule structures from **PubChem**, **Natural Products** da
   - **Floral Vine** (slender twisting botanical stems wrapped in curved 3D pointed leaves and multi-layered blooming 3D roses with coiled crimson hearts)
   - **Coral Reef** (living marine ecosystem: 3D-sculpted brain-coral ridges, branching staghorn coral with rounded ivory buds, ruffled plating shelves, clustered hollow polyp chimneys & blooming sea anemones)
   - **Origami** (watertight folded Japanese *kami* paper sculpture: continuous V-pleated ribbons, pinwheel ring rosettes & swept crane wings with crisp white undersides)
-  - **Carved Wood** (physical 3D flat-adze & concave chisel-gouged timber facets slicing through true 3D volumetric walnut annual growth rings & end-grain)
+  - **Carved Wood** (gnarled 3D driftwood & bonsai timber: deeply furrowed bark limbs, protruding forked twigs & splinters, exposed saw-cut log rings, curling blond wood shavings & woody bracket fungi)
   - **Balloon** (continuous Jeff Koons twisted sausage chambers with pinched twist-knots, radiating 3D latex pleats & tied balloon tails)
   - **Gummy Bear** (translucent fruit-candy metaballs with backlit syrup glow, wet sugar-glaze highlights & flavor swatches)
   - **Silicone** (seamless soft-touch Apple elastomer cushions with powdery matte subsurface scatter & pastel swatches)
@@ -21,7 +21,9 @@ MolArt loads small-molecule structures from **PubChem**, **Natural Products** da
   - **Soap Bubble** (coalescing giant iridescent soap bubbles & thin gossamer ring films with thin-film rainbow optics)
   - **Porcelain** (kiln-fired celadon jade glaze with crazing crackle & stoneware undertones)
   - **Clay** (hand-squished stop-motion plasticine lumps with sculpted fingerprint ridges)
-- **Classic Artists (15) with Bold Abstract Art Mode:** Egon Schiele, Pablo Picasso, Gustav Klimt, Vincent van Gogh, Salvador Dalí, Claude Monet, Katsushika Hokusai, Georgia O'Keeffe, Andy Warhol, Jackson Pollock, Wassily Kandinsky, Henri Matisse, Piet Mondrian, Leonardo da Vinci, and Sumi-e ink.
+- **Classic Artists (15) — 3D Fine-Art Installations in `Auto` Mode:**
+  - **Dalí** (draped 3D melting pocket watches with Roman dials & bent hands, molten drips & wooden Y-crutches), **Van Gogh** (hundreds of 3D thick-oil Starry Night impasto slabs & swirling golden star halos), **Hokusai** (curling 3D Great Wave ocean crests bursting into jagged white foam claws & Edo seal), **Klimt** (floating 3D hammered gold-leaf & jewel mosaic tiles, golden spiral filigree & peacock eyes), **Monet** (600+ floating Impressionist paint flecks & blooming 3D Giverny water-lilies), **Picasso** (exploded 3D cubist canvas & vintage newspaper collage planes + black guitar strings), **Sumi-e** (flying-white dry-brush ink wisps, calligraphic bamboo leaves & vermilion hanko seal), **Kandinsky** (orbiting 3D Bauhaus rings, primary orbs & intersecting black vectors), **Pollock** (flung action-painting enamel skeins & droplets), plus **Egon Schiele**, **Georgia O'Keeffe**, **Andy Warhol**, **Henri Matisse**, **Piet Mondrian**, and **Leonardo da Vinci**.
+  - Switch the bottom Form dock to **Flow**, **Blob**, **Ball & Stick**, **Sticks**, or **Spacefill** at any time to remix any artist onto a clean molecular form!
 - **Scientific & Material (6):** Scientific (CPK pastel-on-paper), Glass (dichroic blown glass — melts into continuous Murano glass in Art mode), Frosted, Surface, Cartoon, and ASCII.
 
 ## Small-Molecule Features

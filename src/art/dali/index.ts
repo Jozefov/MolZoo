@@ -12,8 +12,9 @@ import { ArtStyle, baseInk } from '../types';
 export const daliStyle: ArtStyle = {
   id: 'dali',
   label: 'Dalí',
-  technique: 'Polished liquid-gold rings and sky-blue polar groups with soft edges; optional, clearly-labelled melting of the display mesh (sag + drips).',
+  technique: 'Surrealist melting watches: draped 3D molten-gold pocket watches with Roman dials and bent hands, dripping liquid stalactites, and slender wooden crutches.',
   mesh: 'melted',
+  painterArt: 'dali',
   deformable: true,
   deformHint: 'Off at 0. Move the slider to melt the molecule: sag and drips are where this style comes alive.',
   molecule: { atomScale: 1.08, bondScale: 1.08, aromaticRings: true },
@@ -33,6 +34,42 @@ vec3 shadeSurface(Surface s){
   float X = s.phys.x, Y = s.phys.y;
   float wrap = clamp((dot(s.n, normalize(KEY)) + 0.4) / 1.4, 0.0, 1.0);
   float graze = 1.0 - abs(dot(s.n, s.v));
+
+  // Appended 3D Dalí surrealist sculptures (Auto mode):
+  //   ss=4: molten gold watch bezel & winding crown
+  //   ss=5: melting ivory-white watch dial with crisp 12 Roman hour tick marks!
+  //   ss=6: bent jet-black clock hands
+  //   ss=7: slender wooden surrealist Y-crutches!
+  if (s.ss > 6.5) {
+    // Wooden Dalí surrealist Y-crutch
+    float grain = fbm2(vec2(X * 1.4, Y * 10.0) + s.seed);
+    vec3 wood = mix(lin(vec3(0.32, 0.19, 0.10)), lin(vec3(0.62, 0.42, 0.24)), 0.3 + 0.7 * grain);
+    return wood * (0.45 + 0.68 * wrap);
+  }
+  if (s.ss > 5.5) {
+    // Bent jet-black surrealist clock hands
+    return lin(vec3(0.05, 0.05, 0.07)) * (0.5 + 0.5 * wrap) + vec3(0.3) * blinn(s.n, s.v, 40.0);
+  }
+  if (s.ss > 4.5) {
+    // Melting ivory-white pocket-watch dial with 12 crisp radial hour marks & inner minute ring!
+    float r = length(vec2(X, Y));
+    float ang = atan(Y, X);
+    float sector = abs(fract((ang / 6.2831853) * 12.0 + 0.5) - 0.5);
+    float tick = step(0.56, r) * step(r, 0.80) * (1.0 - sstep(0.05, 0.11, sector));
+    float innerRing = 1.0 - sstep(0.015, 0.032, abs(r - 0.54));
+    float outerRing = 1.0 - sstep(0.015, 0.032, abs(r - 0.82));
+    vec3 ivory = mix(lin(vec3(0.95, 0.92, 0.84)), lin(vec3(0.76, 0.86, 0.90)), 0.22 * r);
+    vec3 ink = lin(vec3(0.09, 0.08, 0.08));
+    vec3 col = mix(ivory, ink, clamp(tick + innerRing * 0.7 + outerRing * 0.85, 0.0, 1.0));
+    return col * (0.62 + 0.46 * wrap) + vec3(0.25) * blinn(s.n, s.v, 36.0);
+  }
+  if (s.ss > 3.5) {
+    // Gleaming molten-gold pocket watch bezel, rim & winding crown!
+    vec3 gold = ramp3(wrap, lin(vec3(0.48, 0.28, 0.04)), lin(vec3(0.90, 0.64, 0.16)), lin(vec3(1.0, 0.88, 0.48)));
+    gold += lin(vec3(1.0, 0.97, 0.86)) * blinn(s.n, s.v, 64.0) * 0.65;
+    return gold;
+  }
+
   vec3 c;
   if (s.ss > 1.5 && s.ss < 2.5) {
     // beta sheets: smooth ivory / cream satin with faint blue-grey streaks along the strand

@@ -11,8 +11,9 @@ import { ArtStyle, baseInk } from '../types';
 export const hokusaiStyle: ArtStyle = {
   id: 'hokusai',
   label: 'Hokusai',
-  technique: 'Woodblock print: cream paper rings with Prussian-blue undersides, bokashi-graded polar groups, carved line texture, crisp indigo key-block outline.',
+  technique: 'The Great Wave 3D woodblock: curling Prussian-blue ocean wave crests bursting into jagged white sea-foam talons, airborne spray droplets and a vermilion Edo cartouche seal.',
   mesh: 'smooth',
+  painterArt: 'hokusai',
   molecule: { atomScale: 1.05, bondScale: 1.05, aromaticRings: true },
   flow: { width: 0.72, thickness: 0.14, flatness: 12, smooth: 0.32, taperEnds: true, faceCamera: true },
   art: {
@@ -27,6 +28,28 @@ vec3 shadeSurface(Surface s){
   vec3 indigo = lin(vec3(0.07, 0.13, 0.32));
   vec3 prussian = lin(vec3(0.13, 0.33, 0.56));
   vec3 pale = lin(vec3(0.55, 0.70, 0.82));
+  // Appended 3D Hokusai Great Wave crests (ss=3), jagged white sea-foam talons & spray (ss=4), vermilion Edo seal (ss=5)!
+  if (s.ss > 4.5) {
+    // Vermilion Japanese Edo woodblock cartouche seal with subtle carved calligraphy lines
+    float border = step(0.10, X) * step(X, 0.90) * step(0.08, Y) * step(Y, 0.92);
+    float glyph = step(0.54, vnoise2(vec2(X * 6.0, Y * 14.0) + s.seed));
+    vec3 sealRed = lin(vec3(0.78, 0.14, 0.10));
+    return mix(sealRed, paper, border * glyph * 0.72);
+  }
+  if (s.ss > 3.5) {
+    // Jagged Great Wave white sea-foam talons & spray droplets
+    return mix(paperShade, paper, 0.65 + 0.35 * halfLambert(s.n));
+  }
+  if (s.ss > 2.5) {
+    // Curling 3D Great Wave body with iconic woodblock bokashi gradient & carved blue stripes!
+    float fu = clamp(s.run.x, 0.0, 1.0);
+    float stripe = 1.0 - sstep(0.08, 0.18, abs(fract(Y * 2.2 + 0.4 * sin(X * 0.6)) - 0.5));
+    vec3 col = mix(indigo, prussian, smoothstep(0.0, 0.58, fu));
+    col = mix(col, pale, smoothstep(0.52, 0.88, fu));
+    col = mix(col, paper, smoothstep(0.82, 0.98, fu));
+    col = mix(col, indigo * 0.75, stripe * 0.48 * (1.0 - smoothstep(0.75, 0.95, fu)));
+    return col;
+  }
   if (abs(s.faceY) < 0.45) return lin(vec3(0.12, 0.25, 0.45));
   float L = halfLambert(s.n);
   vec3 deep = lin(vec3(0.12, 0.25, 0.45)), mid = lin(vec3(0.29, 0.45, 0.66));

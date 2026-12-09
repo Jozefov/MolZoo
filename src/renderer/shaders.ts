@@ -27,7 +27,7 @@ out vec3 vObjN;
 out vec3 vObjPos;
 out vec3 vT;
 out vec3 vViewPos;
-flat out vec4 vFace;
+out vec4 vFace;
 flat out float vFacet;
 void main(){
   vSurf = aSurf; vInfo = aInfo; vPhys = aPhys; vElem = aElem; vRun = aRun; vFacet = aFacet; vFace = aFace;
@@ -64,7 +64,7 @@ in vec3 vObjN;
 in vec3 vObjPos;
 in vec3 vT;
 in vec3 vViewPos;
-flat in vec4 vFace;
+in vec4 vFace;
 flat in float vFacet;
 uniform float uSeed;
 uniform vec3 uObjKey;

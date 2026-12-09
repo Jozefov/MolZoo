@@ -8,6 +8,7 @@ import type { WoodOptions } from '../geometry/woodMesh';
 import type { BalloonOptions } from '../geometry/balloonMesh';
 import type { TerrariumOptions } from '../geometry/terrariumMesh';
 import type { BotanicalOptions } from '../geometry/botanicalMesh';
+import type { PainterArtKind } from '../geometry/painterArtMesh';
 
 /** Ink (contour) parameters consumed by the shared screen-space composite pass. Widths are in
  *  reference pixels: 1 unit = 1/1000 of the output image height, so exports match the preview. */
@@ -67,6 +68,8 @@ export interface ArtStyle {
   terrarium?: TerrariumOptions;
   /** Real 3D botanical vine, leaves & multi-petal blooming roses options (for `mesh: 'botanical'`). */
   botanical?: BotanicalOptions;
+  /** Fine-art 3D appended sculpture elements activated in `Auto` mode (Dalí watches, Van Gogh starry swirls, Hokusai waves, etc.). */
+  painterArt?: PainterArtKind;
   /** Force crisp flat per-triangle normals + facet IDs (e.g. Crystal, Origami). */
   faceted?: boolean;
   /** Options for the 'surface' mesh kind (a Gaussian molecular surface / metaball body). */

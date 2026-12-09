@@ -10,8 +10,9 @@ import { ArtStyle, baseInk } from '../types';
 export const sumieStyle: ArtStyle = {
   id: 'sumie',
   label: 'Sumi-e',
-  technique: 'Sumi-e black ink brush: wet charcoal ink where loaded, dry-brush grey with white bristle streaks and soft broken edges.',
+  technique: 'Zen Sumi-e 3D brush painting: wet-to-dry black ink ribbons fraying into flying-white brush wisps, calligraphic bamboo leaves, ink spatter and a vermilion hanko stamp.',
   mesh: 'smooth',
+  painterArt: 'sumie',
   molecule: { atomScale: 1.05, bondScale: 1.05, aromaticRings: true },
   flow: { width: 0.64, thickness: 0.13, flatness: 10, smooth: 0.38, flare: 0.65, taperEnds: true, faceCamera: true },
   art: {
@@ -21,6 +22,26 @@ export const sumieStyle: ArtStyle = {
   surfaceGLSL: /* glsl */ `
 vec3 shadeSurface(Surface s){
   float X = s.phys.x, Y = s.phys.y;
+  // Appended 3D Sumi-e flying-white ink wisps (ss=3), calligraphic bamboo leaves (ss=4) & vermilion Japanese hanko seal (ss=5)!
+  if (s.ss > 4.5) {
+    // Traditional carved vermilion Japanese hanko chop seal!
+    float inner = step(0.12, X) * step(X, 0.88) * step(0.12, Y) * step(Y, 0.88);
+    float sealStroke = step(0.50, vnoise2(vec2(X * 7.0, Y * 7.0) + s.seed * 3.0));
+    vec3 verm = lin(vec3(0.82, 0.14, 0.10));
+    return mix(verm, vec3(0.98, 0.96, 0.92), inner * sealStroke * 0.78);
+  }
+  if (s.ss > 3.5) {
+    // Sleek Zen black-ink bamboo leaf brush flicks (wet charcoal base -> pale dry-brush tip!)
+    float u = clamp(s.run.x, 0.0, 1.0);
+    float inkAmt = (0.85 - 0.55 * u) * (0.72 + 0.28 * clamp(s.across, 0.0, 1.0));
+    return lin(mix(vec3(1.0), vec3(0.05, 0.05, 0.06), clamp(inkAmt, 0.0, 1.0)));
+  }
+  if (s.ss > 2.5) {
+    // Flying-white dry-brush ink wisps & spatter droplets
+    float u = clamp(s.run.x, 0.0, 1.0);
+    float inkAmt = 0.78 * (1.0 - 0.65 * u);
+    return lin(mix(vec3(1.0), vec3(0.06, 0.06, 0.07), clamp(inkAmt, 0.0, 1.0)));
+  }
   float off = hash11(s.chain + s.seed) * 3.0;
   float piece = step(0.5, s.run.y);   // art mode: every helix / strand / loop is one stroke, loaded once
   float id = mix(floor(X / 22.0 + off), s.run.y, piece);

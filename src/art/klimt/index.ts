@@ -15,8 +15,9 @@ import { ArtStyle, baseInk } from '../types';
 export const klimtStyle: ArtStyle = {
   id: 'klimt',
   label: 'Klimt',
-  technique: 'Hammered gold leaf with crackle seams; crimson, cobalt, black and cream jewel mosaics on rings; emerald enamel with gold vines and white flowers on heteroatoms.',
+  technique: 'Gilded Byzantine 3D halo: floating hammered gold-leaf & jewel mosaic tiles, extruded golden Art Nouveau spiral filigree scrolls and enamel peacock-eye medallions.',
   mesh: 'smooth',
+  painterArt: 'klimt',
   molecule: { atomScale: 1.08, bondScale: 1.05, aromaticRings: true },
   flow: { width: 0.76, thickness: 0.15, flatness: 10, smooth: 0.26, taperEnds: true, faceCamera: true },
   art: {
@@ -71,6 +72,26 @@ vec3 mosaic(Surface s, vec2 p, vec2 cell, float seed){
 }
 vec3 shadeSurface(Surface s){
   float X = s.phys.x, Y = s.phys.y;
+  // Appended 3D Klimt floating gold-leaf tiles (ss=3), Byzantine jewel tiles (ss=4), extruded gold spirals (ss=5) & peacock-eye medallions (ss=6)!
+  if (s.ss > 5.5) {
+    // Iconic Klimt Byzantine Eye Medallion (gold bezel -> crimson oval -> cobalt iris -> golden pupil!)
+    vec2 q = vec2((X - 0.5) * 2.0, (Y - 0.5) * 2.0);
+    float r = length(q * vec2(1.0, 1.35));
+    if (r > 0.86) return gold(s, 1.05);
+    if (r > 0.58) return enamel(s, vec3(0.62, 0.10, 0.12));
+    if (r > 0.28) return enamel(s, vec3(0.10, 0.24, 0.58));
+    return gold(s, 1.18);
+  }
+  if (s.ss > 4.5) {
+    return gold(s, 1.12); // extruded 3D golden spiral filigree scroll
+  }
+  if (s.ss > 3.5) {
+    vec3 jt = jewel(clamp(s.across, 0.0, 0.89));
+    return jt.x < 0.0 ? gold(s, 1.0) : enamel(s, jt);
+  }
+  if (s.ss > 2.5) {
+    return gold(s, 0.92 + 0.22 * clamp(s.across, 0.0, 1.0));
+  }
   float rim = abs(s.across);
   if (abs(s.faceY) < 0.45) return gold(s, 0.6);                       // gilded edges
   vec3 c;

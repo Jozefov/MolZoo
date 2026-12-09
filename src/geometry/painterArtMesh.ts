@@ -1,0 +1,840 @@
+/**
+ * 3D Fine-Art Master Painters Geometry Engine (`Auto` mode).
+ *
+ * Breaks iconic fine-art painter styles OUT of the molecular silhouette into true 3D
+ * sculptural paintings (like Pollock's flung paint skeins, bespoke to every master artist):
+ *   - `dali`:      3D draped melting pocket watches (gold bezel, ivory dial, Roman ticks, bent hands),
+ *                  gravity-dripping liquid-gold stalactites, and slender wooden surrealist Y-crutches
+ *   - `vangogh`:   hundreds of physical 3D curved thick-oil impasto brushstroke slabs sweeping in
+ *                  Starry Night wind currents + concentric swirling golden star & moon vortices
+ *   - `hokusai`:   3D curling Great Wave ocean crests with jagged claw-like white sea-foam fingers,
+ *                  airborne spray droplets, and a vermilion Edo woodblock cartouche seal
+ *   - `klimt`:     floating 3D hammered gold-leaf & jewel mosaic tiles, extruded golden spiral filigree
+ *                  scrolls, and Byzantine peacock-eye medallions
+ *   - `monet`:     600+ floating tilted 3D Impressionist paint flecks + blooming 3D Giverny water-lilies
+ *                  and V-notched floating lily pads
+ *   - `picasso`:   exploded intersecting 3D cubist collage planes, black charcoal construction vectors,
+ *                  and tension guitar strings slicing through space
+ *   - `sumie`:     frayed 3D flying-white dry-brush ink wisps, calligraphic bamboo leaves, ink spatter,
+ *                  and a vermilion Japanese artist hanko chop seal
+ *   - `kandinsky`: orbiting 3D Bauhaus rings, primary-color triangles/spheres, and intersecting black vectors
+ *
+ * Activated in `Auto` mode only; `Flow`, `Blob`, `Ball & Stick`, `Sticks`, and `Spacefill` stay
+ * pure form remixes. Atomic coordinates are strictly read-only and never mutated.
+ */
+import type { Molecule } from '../model/molecule';
+import type { MeshData } from './moleculeMesh';
+import { meltMesh } from './dali';
+
+export type PainterArtKind =
+  | 'dali'
+  | 'vangogh'
+  | 'hokusai'
+  | 'klimt'
+  | 'monet'
+  | 'picasso'
+  | 'sumie'
+  | 'kandinsky';
+
+export interface PainterArtOptions {
+  seed?: number;
+  art?: boolean;
+  radius?: number;
+  frameAxes?: [[number, number, number], [number, number, number], [number, number, number]];
+}
+
+type V = [number, number, number];
+const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a: V, s: number): V => [a[0] * s, a[1] * s, a[2] * s];
+const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: V, b: V): V => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+const len = (a: V) => Math.hypot(a[0], a[1], a[2]);
+const norm = (a: V): V => {
+  const l = len(a) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+
+function hash(n: number): number {
+  let x = Math.imul((n | 0) ^ 0x2545f491, 0x9e3779b1);
+  x = Math.imul(x ^ (x >>> 15), 0x85ebca77);
+  x ^= x >>> 13;
+  return (x >>> 0) / 4294967296;
+}
+
+function basisFrom(dir: V): [V, V, V] {
+  const w = norm(dir);
+  const ref: V = Math.abs(w[0]) < 0.85 ? [1, 0, 0] : [0, 1, 0];
+  const u = norm(cross(w, ref));
+  const v = norm(cross(w, u));
+  return [u, v, w];
+}
+
+export function appendPainterArt(
+  baseMesh: MeshData,
+  mol: Molecule,
+  kind: PainterArtKind,
+  options: PainterArtOptions = {},
+): MeshData {
+  const seed = (options.seed ?? 7) | 0;
+  const artBoost = options.art ? 1.32 : 1.0;
+  const viewX: V = norm(options.frameAxes?.[0] ?? [1, 0, 0]);
+  const viewY: V = norm(options.frameAxes?.[1] ?? [0, 1, 0]);
+  const viewZ: V = norm(options.frameAxes?.[2] ?? [0, 0, 1]);
+  const radius = options.radius ?? 8;
+
+  // For Dalí in Auto mode, gently melt the molecular ribbon itself even at deform=0 so the molecule visibly sags!
+  const startMesh =
+    kind === 'dali'
+      ? meltMesh(baseMesh, { amount: options.art ? 0.65 : 0.36, gravity: mul(viewY, -1), seed, scale: radius })
+      : baseMesh;
+
+  const P = Array.from(startMesh.positions);
+  const N = Array.from(startMesh.normals);
+  const SU = Array.from(startMesh.surf);
+  const IN = Array.from(startMesh.info);
+  const TG = Array.from(startMesh.tangents);
+  const PH = Array.from(startMesh.phys);
+  const EL = Array.from(startMesh.elem);
+  const RN = Array.from(startMesh.run);
+  const CT = Array.from(startMesh.centers);
+  const IDX = Array.from(startMesh.indices);
+
+  const heavy = mol.atoms.filter((a) => a.isHeavy);
+  const atoms = heavy.length >= 2 ? heavy : [...mol.atoms];
+  const posOf = (i: number): V => [mol.coords[3 * i], mol.coords[3 * i + 1], mol.coords[3 * i + 2]];
+
+  // Compute molecule centroid & bounding extent in principal frame
+  let molCtr: V = [0, 0, 0];
+  for (const a of atoms) molCtr = add(molCtr, posOf(a.index));
+  if (atoms.length) molCtr = mul(molCtr, 1 / atoms.length);
+
+  let pieceCursor = 900;
+
+  /** Push a vertex tagged with `ss >= 3` so the painter shader recognizes appended 3D artwork cleanly! */
+  const pushV = (
+    pos: V, nrm: V, tan: V, ss: number, uVal: number, vVal: number,
+    pieceId: number, px = 0, py = 0, faceY = 1, facetId = 0,
+  ) => {
+    const id = P.length / 3;
+    P.push(pos[0], pos[1], pos[2]);
+    N.push(nrm[0], nrm[1], nrm[2]);
+    TG.push(tan[0], tan[1], tan[2]);
+    // Keep SU.x large and unique per appended sculpture piece where outlines help, or grouped where painterly
+    SU.push(pieceId * 10, uVal, vVal, ss);
+    IN.push(0, pieceId, faceY, facetId);
+    PH.push(px, py, uVal, vVal);
+    EL.push(0.5, 0.5, 0.5, 0.06);
+    RN.push(uVal, pieceId);
+    CT.push(pos[0], pos[1], pos[2]);
+    return id;
+  };
+
+  /** Add a smooth curved 3D tube (for Dalí drips/crutches, Hokusai wave claws, Klimt spirals, Kandinsky vectors). */
+  const addTube = (
+    pts: V[], r0: number, r1: number, segs: number, ss: number, pieceId: number,
+    capTips = true, swellEnd = false,
+  ) => {
+    const M = pts.length;
+    if (M < 2) return;
+    const base = P.length / 3;
+    let [uAx, vAx] = basisFrom(sub(pts[1], pts[0]));
+    for (let i = 0; i < M; i++) {
+      const f = i / (M - 1);
+      const tan = norm(i === 0 ? sub(pts[1], pts[0]) : i === M - 1 ? sub(pts[M - 1], pts[M - 2]) : sub(pts[i + 1], pts[i - 1]));
+      const proj = sub(uAx, mul(tan, dot(uAx, tan)));
+      if (len(proj) > 1e-4) { uAx = norm(proj); vAx = norm(cross(tan, uAx)); }
+      else [uAx, vAx] = basisFrom(tan);
+      let r = r0 * (1 - f) + r1 * f;
+      if (swellEnd && f > 0.78) {
+        // Plump liquid teardrop bead at the tip of a Dalí drip!
+        r *= 1 + 1.85 * Math.sin(((f - 0.78) / 0.22) * Math.PI);
+      }
+      if (capTips && i === M - 1) r = 0.01;
+      for (let j = 0; j <= segs; j++) {
+        const ang = (j / segs) * Math.PI * 2;
+        const rad = add(mul(uAx, Math.cos(ang)), mul(vAx, Math.sin(ang)));
+        const pos = add(pts[i], mul(rad, r));
+        pushV(pos, i === M - 1 && capTips ? tan : rad, tan, ss, f, j / segs, pieceId, f * 6, (j / segs - 0.5) * 2);
+      }
+    }
+    const stride = segs + 1;
+    for (let i = 0; i < M - 1; i++) {
+      for (let j = 0; j < segs; j++) {
+        const a0 = base + i * stride + j;
+        IDX.push(a0, a0 + 1, a0 + stride, a0 + 1, a0 + stride + 1, a0 + stride);
+      }
+    }
+  };
+
+  /** Add a double-sided flat or slightly arched 3D brush dab / impasto paint slab / collage card! */
+  const addPaintDab = (
+    ctr: V, dir: V, nrmHint: V, length: number, width: number, thick: number,
+    ss: number, tone: number, pieceId: number, arch = 0.14,
+  ) => {
+    const fwd = norm(dir);
+    let side = cross(fwd, nrmHint);
+    if (len(side) < 0.08) side = cross(fwd, [0, 1, 0]);
+    if (len(side) < 0.08) side = cross(fwd, [1, 0, 0]);
+    side = norm(side);
+    const up = norm(cross(side, fwd));
+
+    // Tapered 5-station lens-shaped impasto dab (raised center ridge catches wet oil-paint glint!)
+    const st: [number, number][] = [[-0.5, 0.08], [-0.26, 0.86], [0.0, 1.0], [0.26, 0.86], [0.5, 0.08]];
+    for (const faceS of [1, -1]) {
+      const base = P.length / 3;
+      for (let i = 0; i < st.length; i++) {
+        const [sf, wf] = st[i];
+        const curve = (1 - 4 * sf * sf) * arch * length;
+        const sp = add(add(ctr, mul(fwd, sf * length)), mul(up, curve));
+        const hw = wf * width * 0.5;
+        const pL = add(sp, mul(side, -hw));
+        const pM = add(sp, mul(up, faceS * thick * wf)); // raised physical impasto paint ridge!
+        const pR = add(sp, mul(side, hw));
+        const nL = mul(norm(add(up, mul(side, -0.45))), faceS);
+        const nM = mul(up, faceS);
+        const nR = mul(norm(add(up, mul(side, 0.45))), faceS);
+        const u = sf + 0.5;
+        pushV(pL, nL, fwd, ss, u, tone, pieceId, u * 4, -1, faceS);
+        pushV(pM, nM, fwd, ss, u, tone, pieceId, u * 4, 0, faceS);
+        pushV(pR, nR, fwd, ss, u, tone, pieceId, u * 4, 1, faceS);
+      }
+      for (let i = 0; i < st.length - 1; i++) {
+        const r0 = base + i * 3, r1 = base + (i + 1) * 3;
+        if (faceS > 0) {
+          IDX.push(r0, r0 + 1, r1, r0 + 1, r1 + 1, r1, r0 + 1, r0 + 2, r1 + 1, r0 + 2, r1 + 2, r1 + 1);
+        } else {
+          IDX.push(r0, r1, r0 + 1, r0 + 1, r1, r1 + 1, r0 + 1, r1 + 1, r0 + 2, r0 + 2, r1 + 1, r1 + 2);
+        }
+      }
+    }
+  };
+
+  /** Add a beveled 3D rectangular tile / cubist shard / hanko stamp box! */
+  const addPlate = (
+    ctr: V, uDir: V, vDir: V, w: number, h: number, thick: number,
+    ss: number, tone: number, pieceId: number,
+  ) => {
+    const u = norm(uDir);
+    const n = norm(cross(u, vDir));
+    const v = norm(cross(n, u));
+    const hw = w * 0.5, hh = h * 0.5, ht = thick * 0.5;
+    const c = (sx: number, sy: number, sz: number): V =>
+      add(add(add(ctr, mul(u, sx * hw)), mul(v, sy * hh)), mul(n, sz * ht));
+    const quad = (p0: V, p1: V, p2: V, p3: V, fn: V, fY: number) => {
+      const b = P.length / 3;
+      const i0 = pushV(p0, fn, u, ss, 0, tone, pieceId, 0, 0, fY, pieceId);
+      const i1 = pushV(p1, fn, u, ss, 1, tone, pieceId, 1, 0, fY, pieceId);
+      const i2 = pushV(p2, fn, u, ss, 1, tone, pieceId, 1, 1, fY, pieceId);
+      const i3 = pushV(p3, fn, u, ss, 0, tone, pieceId, 0, 1, fY, pieceId);
+      IDX.push(i0, i1, i2, i0, i2, i3);
+      return b;
+    };
+    const f0 = c(-1, -1, 1), f1 = c(1, -1, 1), f2 = c(1, 1, 1), f3 = c(-1, 1, 1);
+    const b0 = c(-1, -1, -1), b1 = c(1, -1, -1), b2 = c(1, 1, -1), b3 = c(-1, 1, -1);
+    quad(f0, f1, f2, f3, n, 1);
+    quad(b1, b0, b3, b2, mul(n, -1), -1);
+    quad(b0, b1, f1, f0, mul(v, -1), 0);
+    quad(f3, f2, b2, b3, v, 0);
+    quad(b0, f0, f3, b3, mul(u, -1), 0);
+    quad(f1, b1, b2, f2, u, 0);
+  };
+
+  /** Add a 3D sphere (for spray droplets, Bauhaus orbs, star cores). */
+  const addSphere = (ctr: V, r: number, ss: number, tone: number, pieceId: number, LA = 7, LO = 10) => {
+    const base = P.length / 3;
+    for (let i = 0; i <= LA; i++) {
+      const v = i / LA, phi = v * Math.PI, sp = Math.sin(phi), cp = Math.cos(phi);
+      for (let j = 0; j <= LO; j++) {
+        const u = j / LO, th = u * Math.PI * 2;
+        const nrm: V = [sp * Math.cos(th), cp, sp * Math.sin(th)];
+        pushV(add(ctr, mul(nrm, r)), nrm, [-Math.sin(th), 0, Math.cos(th)], ss, u, tone, pieceId, u * 4, v * 4);
+      }
+    }
+    const stride = LO + 1;
+    for (let i = 0; i < LA; i++) for (let j = 0; j < LO; j++) {
+      const a0 = base + i * stride + j;
+      IDX.push(a0, a0 + 1, a0 + stride, a0 + 1, a0 + stride + 1, a0 + stride);
+    }
+  };
+
+  // =========================================================================
+  // 1. SALVADOR DALÍ — 3D MELTING POCKET WATCHES, LIQUID DRIPS & Y-CRUTCHES!
+  // =========================================================================
+  if (kind === 'dali') {
+    const down = mul(viewY, -1);
+    const nWatches = Math.min(3, Math.max(1, Math.round(mol.rings.length * 0.45 + 1)));
+
+    // Pick elevated / prominent ring centers or outer bends to drape melting pocket watches over!
+    const watchAnchors: V[] = [];
+    const sortedRings = [...mol.rings]
+      .map((r) => {
+        let c: V = [0, 0, 0];
+        for (const ai of r.atoms) c = add(c, posOf(ai));
+        c = mul(c, 1 / r.atoms.length);
+        return { c, y: dot(c, viewY) };
+      })
+      .sort((a, b) => b.y - a.y);
+
+    for (const sr of sortedRings) {
+      if (watchAnchors.length >= nWatches) break;
+      if (watchAnchors.some((q) => len(sub(q, sr.c)) < 3.4)) continue;
+      watchAnchors.push(sr.c);
+    }
+    if (watchAnchors.length === 0 && atoms.length > 0) watchAnchors.push(posOf(atoms[0].index));
+
+    // Build each iconic 3D draped melting pocket watch!
+    //   ss = 4: Gleaming molten gold bezel rim + winding crown + pocket-watch ring loop
+    //   ss = 5: Melting ivory-white watch dial (`ph.x, ph.y` = polar dial coords for Roman ticks!)
+    //   ss = 6: Bent surrealist jet-black clock hands
+    watchAnchors.forEach((origin, wi) => {
+      const pid = pieceCursor++;
+      const R = (1.55 + 0.35 * hash(wi * 19 + seed)) * artBoost;
+      const tilt = (wi % 2 === 0 ? 1 : -1) * 0.22;
+      const wX = norm(add(viewX, mul(viewZ, tilt)));
+      const wZ = norm(sub(viewZ, mul(wX, dot(viewZ, wX))));
+      const wY = norm(cross(wZ, wX));
+
+      // Melting drape mapping: drapes cleanly IN FRONT of the molecular arm (zero dial clipping!)
+      // with the lower half folding & drooping limply downward like Persistence of Memory!
+      const drapePt = (lx: number, ly: number, lz: number): V => {
+        const droop = ly < 0 ? -Math.pow(-ly, 1.55) * 0.72 * R : 0;
+        const meltSag = -0.36 * R * Math.exp(-lx * lx * 1.4) * Math.max(0, -ly);
+        const foldZ = ly < 0 ? 0.42 * R * Math.pow(-ly, 1.25) : -0.18 * R * ly * ly;
+        const px = lx * R * (1 + 0.16 * Math.max(0, -ly) * Math.sin(lx * 3.1 + wi));
+        const py = ly * R + droop * 0.48 + meltSag;
+        const pz = foldZ + lz + 0.92 * R;
+        return add(origin, add(add(mul(wX, px), mul(wY, py)), mul(wZ, pz)));
+      };
+
+      const NR = 8;
+      const NA = 36;
+      // 1a) Melting watch face dial (front & back sheets)
+      for (const sideS of [1, -1]) {
+        const base = P.length / 3;
+        for (let ir = 0; ir <= NR; ir++) {
+          const rf = ir / NR;
+          for (let ia = 0; ia <= NA; ia++) {
+            const ang = (ia / NA) * Math.PI * 2;
+            const lx = Math.cos(ang) * rf;
+            const ly = Math.sin(ang) * rf;
+            const p = drapePt(lx, ly, sideS * 0.08);
+            // Approximate smooth draped normal via finite differences
+            const px = drapePt(lx + 0.02, ly, sideS * 0.08);
+            const py = drapePt(lx, ly + 0.02, sideS * 0.08);
+            const nrm = mul(norm(cross(sub(px, p), sub(py, p))), sideS);
+            // Rim bezel (rf > 0.84) is gold (`ss = 4`), inner face is ivory clock dial (`ss = 5`)!
+            const ssCode = sideS < 0 || rf > 0.84 ? 4 : 5;
+            pushV(p, nrm, wX, ssCode, rf, ang / (Math.PI * 2), pid, lx, ly, sideS);
+          }
+        }
+        const stride = NA + 1;
+        for (let ir = 0; ir < NR; ir++) {
+          for (let ia = 0; ia < NA; ia++) {
+            const a0 = base + ir * stride + ia;
+            if (sideS > 0) IDX.push(a0, a0 + 1, a0 + stride, a0 + 1, a0 + stride + 1, a0 + stride);
+            else IDX.push(a0, a0 + stride, a0 + 1, a0 + 1, a0 + stride, a0 + stride + 1);
+          }
+        }
+      }
+
+      // 1b) Plump molten-gold beveled pocket-watch rim tube around the draped perimeter!
+      const rimPts: V[] = [];
+      for (let ia = 0; ia <= NA; ia++) {
+        const ang = (ia / NA) * Math.PI * 2;
+        rimPts.push(drapePt(Math.cos(ang) * 0.98, Math.sin(ang) * 0.98, 0.0));
+      }
+      addTube(rimPts, 0.13, 0.13, 8, 4, pid, false, false);
+
+      // 1c) Pocket-watch golden winding crown stem + hanging bail ring at 12 o'clock!
+      const crownBase = drapePt(0, 1.0, 0);
+      const crownTop = add(crownBase, mul(wY, 0.34 * R));
+      addTube([crownBase, crownTop], 0.11, 0.14, 8, 4, pid, false, false);
+      const bailPts: V[] = [];
+      for (let k = 0; k <= 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        bailPts.push(add(add(crownTop, mul(wY, 0.16 * R)), add(mul(wX, Math.cos(a) * 0.22 * R), mul(wY, Math.sin(a) * 0.22 * R))));
+      }
+      addTube(bailPts, 0.055, 0.055, 6, 4, pid, false, false);
+
+      // 1d) Bold bent surrealist black clock hands draped cleanly in front of the melting dial (`ss = 6`)!
+      const buildHand = (angleRad: number, lengthF: number, thick: number) => {
+        const pts: V[] = [];
+        for (let k = 0; k <= 6; k++) {
+          const f = (k / 6) * lengthF;
+          pts.push(drapePt(Math.cos(angleRad) * f, Math.sin(angleRad) * f, 0.22));
+        }
+        addTube(pts, thick, thick * 0.42, 6, 6, pid, true, false);
+      };
+      buildHand(-Math.PI * 0.36 + wi * 0.65, 0.72, 0.088); // bold drooping minute hand
+      buildHand(Math.PI * 0.22 - wi * 0.55, 0.50, 0.108);  // bold hour hand
+      addSphere(drapePt(0, 0, 0.24), 0.12, 4, 0.5, pid, 6, 9); // golden center pin
+    });
+
+    // 2) Long gravity-dripping molten gold stalactites oozing downward with teardrop beads (`ss = 3`)!
+    const nDrips = Math.min(18, Math.max(7, Math.round(atoms.length * 0.28)));
+    const dripAnchors = [...atoms]
+      .map((a) => ({ p: posOf(a.index), score: -dot(posOf(a.index), viewY) + hash(a.index * 17 + seed) * 2.5 }))
+      .sort((a, b) => b.score - a.score);
+    const usedDrips: V[] = [];
+    for (const da of dripAnchors) {
+      if (usedDrips.length >= nDrips) break;
+      if (usedDrips.some((q) => len(sub(q, da.p)) < 1.15)) continue;
+      usedDrips.push(da.p);
+      const dLen = (1.6 + 2.8 * hash(usedDrips.length * 31 + seed)) * artBoost;
+      const pts: V[] = [];
+      for (let k = 0; k <= 7; k++) {
+        const f = k / 7;
+        const sway = Math.sin(f * Math.PI * 1.5 + usedDrips.length) * 0.12;
+        pts.push(add(add(da.p, mul(down, f * dLen)), mul(viewX, sway)));
+      }
+      addTube(pts, 0.24, 0.055, 8, 3, pieceCursor++, true, true);
+    }
+
+    // 3) Slender wooden Dalí surrealist forked Y-crutches propping up 2-3 drooping arms (`ss = 7`)!
+    const nCrutches = Math.min(3, Math.max(2, Math.round(atoms.length / 20)));
+    const crutchAnchors = [...atoms]
+      .map((a) => ({ p: posOf(a.index), xAbs: Math.abs(dot(sub(posOf(a.index), molCtr), viewX)) }))
+      .sort((a, b) => b.xAbs - a.xAbs);
+    const usedCrutches: V[] = [];
+    for (const ca of crutchAnchors) {
+      if (usedCrutches.length >= nCrutches) break;
+      if (usedCrutches.some((q) => len(sub(q, ca.p)) < 3.6)) continue;
+      usedCrutches.push(ca.p);
+      const pid = pieceCursor++;
+      const top = sub(ca.p, mul(viewY, 0.35));
+      const cLen = (3.4 + 1.4 * hash(usedCrutches.length * 41 + seed)) * artBoost;
+      const lean = norm(add(down, mul(viewX, (usedCrutches.length % 2 === 0 ? 1 : -1) * 0.14)));
+      const foot = add(top, mul(lean, cLen));
+      const forkBase = add(top, mul(lean, 0.55));
+      // Main wooden crutch shaft
+      addTube([forkBase, mul(add(forkBase, foot), 0.5), foot], 0.095, 0.075, 7, 7, pid, true, false);
+      // Iconic curved Y-saddle cradle gripping the melting molecular arm!
+      const prongL = add(add(top, mul(viewX, -0.45)), mul(viewY, 0.22));
+      const prongR = add(add(top, mul(viewX, 0.45)), mul(viewY, 0.22));
+      addTube([prongL, forkBase, prongR], 0.085, 0.085, 7, 7, pid, false, false);
+    }
+  }
+
+  // =========================================================================
+  // 2. VINCENT VAN GOGH — 3D SCULPTED IMPASTO SWIRLS & STARRY NIGHT HALOS!
+  // =========================================================================
+  else if (kind === 'vangogh') {
+    // 2a) 3-5 glowing 3D concentric swirling Starry Night stars & crescent halos orbiting the molecule!
+    const nStars = Math.min(6, Math.max(3, Math.round(atoms.length / 10)));
+    const starCtrs: V[] = [];
+    for (let k = 0; k < nStars * 5 && starCtrs.length < nStars; k++) {
+      const a = atoms[Math.floor(hash(k * 29 + seed * 73) * atoms.length)];
+      const p0 = posOf(a.index);
+      const outDir = norm(add(sub(p0, molCtr), [(hash(k * 17) - 0.5) * 2, 0.8 + hash(k * 23), 0]));
+      const ctr = add(p0, mul(outDir, (1.4 + 1.6 * hash(k * 43 + seed)) * artBoost));
+      if (starCtrs.some((q) => len(sub(q, ctr)) < 3.2)) continue;
+      starCtrs.push(ctr);
+
+      const pid = pieceCursor++;
+      const sRad = (1.1 + 0.55 * hash(k * 53 + seed)) * artBoost;
+      // Glowing warm orange-yellow sun/star core
+      addSphere(ctr, sRad * 0.26, 5, 0.05, pid, 7, 10);
+      // 3 organic hand-painted spiraling rings of thick Van Gogh yellow & moonlit-cyan impasto dabs!
+      for (let ring = 1; ring <= 3; ring++) {
+        const nDabs = 8 + ring * 5;
+        for (let d = 0; d < nDabs; d++) {
+          const ang = (d / nDabs) * Math.PI * 2 + ring * 0.7 + k + (hash(k * 31 + d * 7 + ring) - 0.5) * 0.32;
+          // Staggered organic spiral radius (hand-painted painterly rhythm, never mechanical wire rings!)
+          const rr = sRad * (0.36 + ring * 0.36 + (hash(k * 19 + d * 11 + ring) - 0.5) * 0.24);
+          const pos = add(
+            add(ctr, mul(viewX, Math.cos(ang) * rr)),
+            add(mul(viewY, Math.sin(ang) * rr), mul(viewZ, (hash(k * 13 + d + ring) - 0.5) * 0.45)),
+          );
+          const spiralTilt = ang + Math.PI * 0.5 + (hash(d * 17 + ring) - 0.5) * 0.28;
+          const tang = norm(add(mul(viewX, Math.cos(spiralTilt)), mul(viewY, Math.sin(spiralTilt))));
+          const ssCode = ring === 3 && hash(k * 23 + d) > 0.45 ? 4 : 5;
+          const dLen = 0.44 + 0.32 * hash(k * 41 + d * 3 + ring);
+          const dWid = 0.16 + 0.09 * hash(k * 53 + d + ring);
+          addPaintDab(pos, tang, viewZ, dLen, dWid, 0.09, ssCode, ring / 3.2 + hash(d * 7) * 0.25, pid, 0.16);
+        }
+      }
+    }
+
+    // 2b) 420+ physical 3D curved thick-oil impasto brushstroke slabs sweeping in turbulent Starry Night wind streams!
+    const nDabs = Math.min(540, Math.max(220, Math.round(atoms.length * 9 * artBoost)));
+    for (let i = 0; i < nDabs; i++) {
+      const a = atoms[Math.floor(hash(i * 37 + seed * 97) * atoms.length)];
+      const p0 = posOf(a.index);
+      const ang = hash(i * 53 + seed) * Math.PI * 2;
+      const dist = (0.45 + Math.pow(hash(i * 67 + seed), 0.72) * 2.35) * artBoost;
+      const p = add(
+        add(p0, mul(viewX, Math.cos(ang) * dist)),
+        add(mul(viewY, Math.sin(ang) * dist), mul(viewZ, (hash(i * 79 + seed) - 0.5) * 1.4)),
+      );
+      // Turbulent Starry Night curl wind field (swirls gracefully around the molecule & nearby stars!)
+      const rel = sub(p, molCtr);
+      const rx = dot(rel, viewX), ry = dot(rel, viewY);
+      let flowAng = Math.sin(rx * 0.35 + seed) * 0.85 + Math.cos(ry * 0.35) * 0.65;
+      // Pull local brushstroke direction into swirling vortex around nearest star!
+      for (const sc of starCtrs) {
+        const dS = sub(p, sc);
+        const distS = len(dS);
+        if (distS < 3.4 && distS > 0.2) {
+          const tangAng = Math.atan2(dot(dS, viewY), dot(dS, viewX)) + Math.PI * 0.5;
+          const w = 1 - distS / 3.4;
+          flowAng = flowAng * (1 - w) + tangAng * w;
+        }
+      }
+      const dir = norm(add(mul(viewX, Math.cos(flowAng)), mul(viewY, Math.sin(flowAng))));
+      const roll = hash(i * 89 + seed);
+      // 3 = Prussian/cobalt night blue, 4 = turquoise/sky swirl, 5 = golden wheat/star fleck
+      const ssCode = roll < 0.52 ? 3 : roll < 0.84 ? 4 : 5;
+      const dLen = 0.62 + 0.68 * hash(i * 101 + seed);
+      const dWid = 0.15 + 0.12 * hash(i * 109 + seed);
+      addPaintDab(p, dir, viewZ, dLen, dWid, 0.09, ssCode, hash(i * 113 + seed), pieceCursor++, 0.18);
+    }
+  }
+
+  // =========================================================================
+  // 3. KATSUSHIKA HOKUSAI — 3D GREAT WAVE CRESTS, FOAM CLAWS & EDO SEAL!
+  // =========================================================================
+  else if (kind === 'hokusai') {
+    // Pick 4-7 crest anchors along the upper & outer sweeping edges of the molecule
+    const nWaves = Math.min(7, Math.max(4, Math.round(atoms.length * 0.14)));
+    const waveAnchors: V[] = [];
+    const cands = [...atoms]
+      .map((a) => ({ p: posOf(a.index), sc: dot(sub(posOf(a.index), molCtr), viewY) + len(sub(posOf(a.index), molCtr)) * 0.45 }))
+      .sort((a, b) => b.sc - a.sc);
+    for (const c of cands) {
+      if (waveAnchors.length >= nWaves) break;
+      if (waveAnchors.some((q) => len(sub(q, c.p)) < 2.6)) continue;
+      waveAnchors.push(c.p);
+    }
+
+    waveAnchors.forEach((origin, wi) => {
+      const pid = pieceCursor++;
+      const curlSign = wi % 2 === 0 ? 1 : -1;
+      const scale = (1.75 + 0.85 * hash(wi * 29 + seed)) * artBoost;
+      const wX = mul(viewX, curlSign);
+      const wY = viewY;
+      // 3a) Broad swooping 3D Hokusai Great Wave body facing the viewer (`ss = 3` Prussian woodblock)!
+      //     Inner concave arch + thick sweeping outer crest curve so the full wave silhouette pops dramatically!
+      const NU = 14, NV = 6;
+      for (const faceS of [1, -1]) {
+        const base = P.length / 3;
+        for (let iu = 0; iu <= NU; iu++) {
+          const fu = iu / NU; // 0 = base attached to molecule -> 1 = hooking breaking crest tip!
+          const hookAng = fu * Math.PI * 1.15;
+          const outerR = scale * (1.28 - 0.34 * fu);
+          const innerR = scale * (0.58 + 0.22 * fu);
+          for (let iv = 0; iv <= NV; iv++) {
+            const fv = iv / NV; // 0 = inner concave trough curve, 1 = broad outer wave back!
+            const rCur = innerR * (1 - fv) + outerR * fv;
+            const px = Math.sin(hookAng) * rCur * 1.05;
+            const py = (1 - Math.cos(hookAng)) * rCur * 0.78 - 0.15 * scale;
+            // Subtle 3D sculptural billow toward camera
+            const pz = Math.sin(fv * Math.PI) * 0.38 * scale * (0.4 + 0.6 * fu) + faceS * 0.06;
+            const pos = add(origin, add(add(mul(wX, px), mul(wY, py)), mul(viewZ, pz)));
+            const nrm = mul(norm(add(mul(viewZ, 0.85), mul(wY, 0.25 * (fv - 0.5)))), faceS);
+            pushV(pos, nrm, wX, 3, fu, fv, pid, fu * 8, fv * 4, faceS);
+          }
+        }
+        const stride = NV + 1;
+        for (let iu = 0; iu < NU; iu++) {
+          for (let iv = 0; iv < NV; iv++) {
+            const a0 = base + iu * stride + iv;
+            if (faceS > 0) IDX.push(a0, a0 + 1, a0 + stride, a0 + 1, a0 + stride + 1, a0 + stride);
+            else IDX.push(a0, a0 + stride, a0 + 1, a0 + 1, a0 + stride, a0 + stride + 1);
+          }
+        }
+      }
+
+      // 3b) Iconic Hokusai jagged white sea-foam CLAW FINGERS bursting off the breaking wave lip (`ss = 4`)!
+      const nClaws = 6 + Math.floor(hash(wi * 41 + seed) * 4);
+      for (let cl = 0; cl < nClaws; cl++) {
+        const fu = 0.74 + (cl / Math.max(1, nClaws - 1)) * 0.26;
+        const hookAng = fu * Math.PI * 1.15;
+        const rLip = scale * (0.95 - 0.12 * fu);
+        const crestOrigin = add(
+          origin,
+          add(add(mul(wX, Math.sin(hookAng) * rLip * 1.05), mul(wY, (1 - Math.cos(hookAng)) * rLip * 0.78 - 0.15 * scale)), mul(viewZ, 0.22 * scale)),
+        );
+        const clawDir = norm(add(add(mul(wX, -0.75 + 0.35 * (cl / nClaws)), mul(wY, 0.35 + 0.45 * hash(cl * 13 + wi))), mul(viewZ, (hash(cl * 19 + wi) - 0.5) * 0.3)));
+        const clawLen = (0.68 + 0.65 * hash(wi * 59 + cl * 7 + seed)) * artBoost;
+        const clawPts: V[] = [];
+        for (let k = 0; k <= 5; k++) {
+          const f = k / 5;
+          clawPts.push(add(add(crestOrigin, mul(clawDir, f * clawLen)), mul(wY, -0.48 * f * f * clawLen)));
+        }
+        addTube(clawPts, 0.15, 0.015, 6, 4, pid, true, false);
+        for (let dr = 0; dr < 3; dr++) {
+          const dPos = add(
+            clawPts[5],
+            add(mul(clawDir, 0.32 + dr * 0.36), mul(wY, (hash(wi * 71 + cl * 11 + dr) - 0.3) * 0.85)),
+          );
+          addSphere(dPos, 0.06 + 0.07 * hash(wi * 83 + cl + dr), 4, 0.5, pid, 5, 7);
+        }
+      }
+    });
+
+    // 3c) Crisp Vermilion Edo Woodblock Cartouche Seal floating gracefully in the upper-left corner (`ss = 5`)!
+    const sealPos = add(molCtr, add(mul(viewX, -radius * 0.92), mul(viewY, radius * 0.72)));
+    addPlate(sealPos, viewX, viewY, 0.62, 1.38, 0.10, 5, 0.5, pieceCursor++);
+  }
+
+  // =========================================================================
+  // 4. GUSTAV KLIMT — 3D FLOATING GOLD-LEAF MOSAIC TILES & SPIRAL FILIGREE!
+  // =========================================================================
+  else if (kind === 'klimt') {
+    // 4a) 130+ Floating 3D beveled hammered gold-leaf & Byzantine jewel mosaic tiles radiating outward!
+    const nTiles = Math.min(165, Math.max(70, Math.round(atoms.length * 2.8 * artBoost)));
+    for (let i = 0; i < nTiles; i++) {
+      const a = atoms[Math.floor(hash(i * 31 + seed * 71) * atoms.length)];
+      const p0 = posOf(a.index);
+      const ang = hash(i * 47 + seed) * Math.PI * 2;
+      const dist = (0.75 + Math.pow(hash(i * 61 + seed), 0.75) * 2.6) * artBoost;
+      const ctr = add(
+        add(p0, mul(viewX, Math.cos(ang) * dist)),
+        add(mul(viewY, Math.sin(ang) * dist), mul(viewZ, (hash(i * 73 + seed) - 0.5) * 1.1)),
+      );
+      const isTall = hash(i * 83 + seed) > 0.45;
+      const w = (isTall ? 0.24 : 0.46) * (0.7 + 0.7 * hash(i * 97 + seed));
+      const h = (isTall ? 0.56 : 0.28) * (0.7 + 0.7 * hash(i * 103 + seed));
+      const roll = hash(i * 113 + seed);
+      // 3 = hammered gold leaf tile, 4 = Byzantine jewel enamel (obsidian/crimson/cobalt/ivory)
+      const ssCode = roll < 0.62 ? 3 : 4;
+      addPlate(ctr, viewX, viewY, w, h, 0.08, ssCode, hash(i * 127 + seed), pieceCursor++);
+    }
+
+    // 4b) 12-18 Extruded 3D Golden Art Nouveau Spiral Filigree Scrolls curling off bends (`ss = 5`)!
+    const nSpirals = Math.min(18, Math.max(8, Math.round(atoms.length * 0.26)));
+    for (let s = 0; s < nSpirals; s++) {
+      const a = atoms[Math.floor(hash(s * 59 + seed * 107) * atoms.length)];
+      const orig = posOf(a.index);
+      const ang0 = hash(s * 71 + seed) * Math.PI * 2;
+      const spPts: V[] = [];
+      const maxR = (0.78 + 0.48 * hash(s * 89 + seed)) * artBoost;
+      for (let k = 0; k <= 36; k++) {
+        const f = k / 36;
+        const th = ang0 + f * Math.PI * 4.2;
+        const rr = maxR * (0.12 + 0.88 * (1 - f));
+        spPts.push(
+          add(
+            add(orig, mul(viewX, Math.cos(ang0) * maxR * 0.9 + Math.cos(th) * rr)),
+            add(mul(viewY, Math.sin(ang0) * maxR * 0.9 + Math.sin(th) * rr), mul(viewZ, 0.35 * (s % 2 === 0 ? 1 : -1))),
+          ),
+        );
+      }
+      addTube(spPts, 0.095, 0.032, 6, 5, pieceCursor++, true, false);
+    }
+
+    // 4c) Iconic Byzantine Jewel Eye Medallions perched on aromatic rings (`ss = 6`)!
+    for (const ring of mol.rings.slice(0, 6)) {
+      let c: V = [0, 0, 0];
+      for (const ai of ring.atoms) c = add(c, posOf(ai));
+      c = mul(c, 1 / ring.atoms.length);
+      addPlate(add(c, mul(viewZ, 0.32)), viewX, viewY, 1.05, 0.62, 0.12, 6, 0.5, pieceCursor++);
+    }
+  }
+
+  // =========================================================================
+  // 5. CLAUDE MONET — FLOATING IMPRESSIONIST DAB CLOUD & GIVERNY WATER-LILIES!
+  // =========================================================================
+  else if (kind === 'monet') {
+    // 5a) 550+ floating tilted 3D Impressionist paint-fleck petals dissolving the molecule into light!
+    const nFlecks = Math.min(620, Math.max(260, Math.round(atoms.length * 10 * artBoost)));
+    for (let i = 0; i < nFlecks; i++) {
+      const a = atoms[Math.floor(hash(i * 41 + seed * 83) * atoms.length)];
+      const p0 = posOf(a.index);
+      const ang = hash(i * 53 + seed) * Math.PI * 2;
+      const dist = (0.55 + Math.pow(hash(i * 67 + seed), 0.7) * 2.8) * artBoost;
+      const p = add(
+        add(p0, mul(viewX, Math.cos(ang) * dist)),
+        add(mul(viewY, Math.sin(ang) * dist), mul(viewZ, (hash(i * 79 + seed) - 0.5) * 1.5)),
+      );
+      // Soft horizontal water-reflection brush stroke tilt (like Monet's Giverny pond!)
+      const tilt = (hash(i * 97 + seed) - 0.5) * 0.45;
+      const dir = norm(add(mul(viewX, Math.cos(tilt)), mul(viewY, Math.sin(tilt))));
+      const ssCode = 3 + (i % 3); // 3, 4, 5 = Impressionist cerulean, rose-lilac, sunlit water-gold
+      addPaintDab(p, dir, viewZ, 0.52 + 0.42 * hash(i * 103), 0.16 + 0.12 * hash(i * 109), 0.03, ssCode, hash(i * 113 + seed), pieceCursor++, 0.06);
+    }
+
+    // 5b) Blooming 3D Giverny Water-Lilies (`ss = 7` blush-ivory lotus petals + `ss = 6` notched emerald lily pads)!
+    const nLilies = Math.min(6, Math.max(2, mol.rings.length));
+    const lilyCtrs: V[] = [];
+    for (const r of mol.rings) {
+      if (lilyCtrs.length >= nLilies) break;
+      let c: V = [0, 0, 0];
+      for (const ai of r.atoms) c = add(c, posOf(ai));
+      c = mul(c, 1 / r.atoms.length);
+      if (lilyCtrs.some((q) => len(sub(q, c)) < 2.4)) continue;
+      lilyCtrs.push(c);
+      const pid = pieceCursor++;
+      const padCtr = add(c, mul(viewZ, 0.25));
+      // Notched floating emerald water-lily pad (`ss = 6`)
+      const nSeg = 18;
+      const padR = 1.05 * artBoost;
+      const notchA = hash(pid * 13 + seed) * Math.PI * 2;
+      const cIdx = pushV(padCtr, viewZ, viewX, 6, 0, 0.5, pid, 0, 0);
+      const rimStart = P.length / 3;
+      for (let k = 0; k <= nSeg; k++) {
+        const ang = notchA + 0.22 + (k / nSeg) * (Math.PI * 2 - 0.44);
+        const rp = add(padCtr, add(mul(viewX, Math.cos(ang) * padR), mul(viewY, Math.sin(ang) * padR)));
+        pushV(rp, viewZ, viewX, 6, 1, k / nSeg, pid, Math.cos(ang), Math.sin(ang));
+      }
+      for (let k = 0; k < nSeg; k++) IDX.push(cIdx, rimStart + k, rimStart + k + 1);
+
+      // Multi-petal blooming 3D Giverny water-lily blossom sitting right on the pad (`ss = 7`)!
+      for (let tier = 0; tier < 2; tier++) {
+        const nPet = tier === 0 ? 7 : 9;
+        for (let k = 0; k < nPet; k++) {
+          const ang = (k / nPet) * Math.PI * 2 + tier * 0.35;
+          const rad = add(mul(viewX, Math.cos(ang)), mul(viewY, Math.sin(ang)));
+          const pDir = norm(add(mul(rad, tier === 0 ? 0.55 : 0.88), mul(viewZ, tier === 0 ? 0.82 : 0.42)));
+          const pCtr = add(add(padCtr, mul(viewZ, 0.18)), mul(pDir, (tier === 0 ? 0.28 : 0.44) * artBoost));
+          addPaintDab(pCtr, pDir, viewZ, (tier === 0 ? 0.52 : 0.68) * artBoost, 0.24 * artBoost, 0.04, 7, tier === 0 ? 0.2 : 0.85, pid, 0.14);
+        }
+      }
+      addSphere(add(padCtr, mul(viewZ, 0.24)), 0.16 * artBoost, 4, 0.9, pid, 5, 8); // golden pollen heart!
+    }
+  }
+
+  // =========================================================================
+  // 6. PABLO PICASSO — EXPLODED 3D CUBIST COLLAGE PLANES & GUITAR STRINGS!
+  // =========================================================================
+  else if (kind === 'picasso') {
+    // 6a) 28-40 Exploded tilted 3D cubist canvas & newspaper collage planes jutting boldly into space!
+    const nPlanes = Math.min(42, Math.max(18, Math.round(atoms.length * 0.65 * artBoost)));
+    for (let i = 0; i < nPlanes; i++) {
+      const a = atoms[Math.floor(hash(i * 37 + seed * 89) * atoms.length)];
+      const p0 = posOf(a.index);
+      const ang = hash(i * 53 + seed) * Math.PI * 2;
+      const dist = (0.7 + hash(i * 67 + seed) * 2.2) * artBoost;
+      const ctr = add(
+        add(p0, mul(viewX, Math.cos(ang) * dist)),
+        add(mul(viewY, Math.sin(ang) * dist), mul(viewZ, (hash(i * 79 + seed) - 0.5) * 1.4)),
+      );
+      const rot = (hash(i * 97 + seed) - 0.5) * Math.PI;
+      const uD = norm(add(mul(viewX, Math.cos(rot)), mul(viewY, Math.sin(rot))));
+      const vD = norm(add(add(mul(viewX, -Math.sin(rot)), mul(viewY, Math.cos(rot))), mul(viewZ, (hash(i * 101) - 0.5) * 0.45)));
+      const w = (0.85 + 1.15 * hash(i * 107 + seed)) * artBoost;
+      const h = (0.65 + 1.25 * hash(i * 113 + seed)) * artBoost;
+      const ssCode = 3 + (i % 3); // 3 = terracotta/ochre, 4 = cubist cobalt, 5 = cream newspaper print!
+      addPlate(ctr, uD, vD, w, h, 0.08, ssCode, hash(i * 127 + seed), pieceCursor++);
+    }
+
+    // 6b) Bold black charcoal construction lines & 4 parallel cubist guitar strings slicing diagonally (`ss = 6`)!
+    const gDir = norm(add(mul(viewX, 0.78), mul(viewY, 0.62)));
+    const gSide = norm(cross(viewZ, gDir));
+    for (let st = 0; st < 4; st++) {
+      const off = (st - 1.5) * 0.24;
+      const pA = add(add(molCtr, mul(gSide, off)), add(mul(gDir, -radius * 1.15), mul(viewZ, 0.55)));
+      const pB = add(add(molCtr, mul(gSide, off)), add(mul(gDir, radius * 1.15), mul(viewZ, 0.55)));
+      addTube([pA, pB], 0.042, 0.042, 6, 6, pieceCursor++, false, false);
+    }
+    // 5 dramatic intersecting cubist frame vectors
+    for (let k = 0; k < 5; k++) {
+      const ang = (k / 5) * Math.PI + hash(k * 23 + seed) * 0.4;
+      const dir = norm(add(mul(viewX, Math.cos(ang)), mul(viewY, Math.sin(ang))));
+      const baseP = add(molCtr, mul(viewX, (hash(k * 31 + seed) - 0.5) * radius));
+      addTube([sub(baseP, mul(dir, radius * 0.85)), add(baseP, mul(dir, radius * 0.85))], 0.06, 0.06, 6, 6, pieceCursor++, false, false);
+    }
+  }
+
+  // =========================================================================
+  // 7. SUMI-E — FLYING-WHITE INK WISPS, BAMBOO LEAVES & VERMILION HANKO SEAL!
+  // =========================================================================
+  else if (kind === 'sumie') {
+    // 7a) 36-52 Sweeping 3D black-ink calligraphic bamboo leaves flicking off the molecular stems (`ss = 4`)!
+    const nLeaves = Math.min(54, Math.max(22, Math.round(atoms.length * 0.85 * artBoost)));
+    for (let i = 0; i < nLeaves; i++) {
+      const a = atoms[Math.floor(hash(i * 43 + seed * 97) * atoms.length)];
+      const p0 = posOf(a.index);
+      const ang = hash(i * 59 + seed) * Math.PI * 2;
+      const out = norm(add(mul(viewX, Math.cos(ang)), mul(viewY, Math.sin(ang))));
+      const orig = add(p0, mul(out, 0.45 + hash(i * 71 + seed) * 1.4));
+      // Sleek sharp Japanese bamboo leaf stroke (long, narrow, graceful flick!)
+      const lDir = norm(add(mul(out, 0.72), mul(viewY, -0.55 + hash(i * 83) * 0.45)));
+      addPaintDab(orig, lDir, viewZ, (1.15 + 0.95 * hash(i * 97 + seed)) * artBoost, 0.16, 0.02, 4, hash(i * 107 + seed), pieceCursor++, 0.14);
+    }
+
+    // 7b) Frayed flying-white dry-brush ink wisps & fine spatter droplets (`ss = 3`)!
+    for (let k = 0; k < 24; k++) {
+      const a = atoms[Math.floor(hash(k * 29 + seed * 131) * atoms.length)];
+      const p0 = posOf(a.index);
+      const ang = hash(k * 37 + seed) * Math.PI * 2;
+      const dir = norm(add(mul(viewX, Math.cos(ang)), mul(viewY, Math.sin(ang))));
+      const pts: V[] = [];
+      const wLen = (1.6 + 1.8 * hash(k * 47 + seed)) * artBoost;
+      for (let s = 0; s <= 5; s++) {
+        const f = s / 5;
+        pts.push(add(add(p0, mul(dir, f * wLen)), mul(viewY, Math.sin(f * Math.PI + k) * 0.35)));
+      }
+      addTube(pts, 0.08, 0.012, 5, 3, pieceCursor++, true, false);
+      // Ink fling droplet beyond tip
+      addSphere(add(pts[5], mul(dir, 0.35 + 0.4 * hash(k * 61))), 0.07 + 0.08 * hash(k * 73), 3, 0.2, pieceCursor++, 5, 7);
+    }
+
+    // 7c) Iconic Vermilion Japanese Hanko Artist Chop Seal (`ss = 5`) in lower-right corner!
+    const sealPos = add(molCtr, add(mul(viewX, radius * 0.88), mul(viewY, -radius * 0.72)));
+    addPlate(sealPos, viewX, viewY, 0.92, 0.92, 0.10, 5, 0.5, pieceCursor++);
+  }
+
+  // =========================================================================
+  // 8. WASSILY KANDINSKY — ORBITING BAUHAUS RINGS, TRIANGLES & BLACK VECTORS!
+  // =========================================================================
+  else if (kind === 'kandinsky') {
+    // 8a) 5-8 Floating 3D concentric Bauhaus rings & primary-color spheres (`ss = 3` red, `4` blue, `5` yellow)!
+    const nRings = Math.min(8, Math.max(4, Math.round(atoms.length * 0.15)));
+    for (let i = 0; i < nRings; i++) {
+      const a = atoms[Math.floor(hash(i * 47 + seed * 79) * atoms.length)];
+      const p0 = posOf(a.index);
+      const ang = hash(i * 61 + seed) * Math.PI * 2;
+      const ctr = add(
+        add(p0, mul(viewX, Math.cos(ang) * (1.2 + 1.8 * hash(i * 73)))),
+        add(mul(viewY, Math.sin(ang) * (1.2 + 1.8 * hash(i * 73))), mul(viewZ, (i % 2 === 0 ? 1 : -1) * 0.45)),
+      );
+      const rRing = (0.75 + 0.85 * hash(i * 89 + seed)) * artBoost;
+      const ringPts: V[] = [];
+      for (let k = 0; k <= 24; k++) {
+        const th = (k / 24) * Math.PI * 2;
+        ringPts.push(add(ctr, add(mul(viewX, Math.cos(th) * rRing), mul(viewY, Math.sin(th) * rRing))));
+      }
+      const pid = pieceCursor++;
+      addTube(ringPts, 0.085, 0.085, 6, 6, pid, false, false); // crisp black Bauhaus circle!
+      addSphere(ctr, rRing * 0.42, 3 + (i % 3), hash(i * 17), pid, 8, 12); // glowing primary orb inside!
+    }
+
+    // 8b) Floating crisp Bauhaus primary-color triangles & rectangles!
+    for (let i = 0; i < 14; i++) {
+      const ang = (i / 14) * Math.PI * 2 + seed;
+      const dist = radius * (0.65 + 0.55 * hash(i * 41 + seed));
+      const ctr = add(molCtr, add(mul(viewX, Math.cos(ang) * dist), mul(viewY, Math.sin(ang) * dist)));
+      const rot = hash(i * 53 + seed) * Math.PI;
+      addPlate(ctr, add(mul(viewX, Math.cos(rot)), mul(viewY, Math.sin(rot))), viewY, 0.72, 0.48, 0.08, 3 + (i % 3), hash(i * 67), pieceCursor++);
+    }
+
+    // 8c) Dramatic intersecting jet-black Bauhaus vector spears piercing across the whole composition (`ss = 6`)!
+    for (let k = 0; k < 7; k++) {
+      const ang = (k / 7) * Math.PI + 0.28;
+      const dir = norm(add(mul(viewX, Math.cos(ang)), mul(viewY, Math.sin(ang))));
+      const off = add(mul(viewX, (hash(k * 37 + seed) - 0.5) * radius * 0.9), mul(viewY, (hash(k * 59 + seed) - 0.5) * radius * 0.9));
+      const pMid = add(add(molCtr, off), mul(viewZ, (k % 2 === 0 ? 0.5 : -0.5)));
+      addTube([sub(pMid, mul(dir, radius * 1.05)), add(pMid, mul(dir, radius * 1.05))], 0.055, 0.055, 6, 6, pieceCursor++, false, false);
+    }
+  }
+
+  return {
+    positions: new Float32Array(P),
+    normals: new Float32Array(N),
+    surf: new Float32Array(SU),
+    info: new Float32Array(IN),
+    tangents: new Float32Array(TG),
+    phys: new Float32Array(PH),
+    elem: new Float32Array(EL),
+    run: new Float32Array(RN),
+    centers: new Float32Array(CT),
+    indices: new Uint32Array(IDX),
+    vertexCount: P.length / 3,
+  };
+}

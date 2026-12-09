@@ -11,10 +11,11 @@ import { buildWoodMesh } from '../geometry/woodMesh';
 import { buildBalloonMesh } from '../geometry/balloonMesh';
 import { buildTerrariumMesh } from '../geometry/terrariumMesh';
 import { buildBotanicalMesh } from '../geometry/botanicalMesh';
+import { appendPainterArt } from '../geometry/painterArtMesh';
 import { cubistMesh } from '../geometry/cubist';
 import { meltMesh } from '../geometry/dali';
 import { splatterMesh } from '../geometry/splatter';
-import { buildFaceAttribute, planFaces } from '../geometry/faces';
+import { appendToonProps, buildFaceAttribute, planFaces } from '../geometry/faces';
 import { buildSurface, SurfaceOptions } from '../geometry/surface';
 import { principalFrame, ViewFrame } from '../geometry/frame';
 import type { ArtStyle } from '../art/types';
@@ -369,10 +370,12 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       ...(artOn && style.art?.mesh ? style.art.mesh : {}),
     };
 
-    const usesSeed = style.deformable || style.mesh === 'splatter' || useAbstract || useFur || useCoral || useOrigami || useWood || useBalloon || useTerrarium || useBotanical || useFlow || (useSurface && ((surfaceOpts?.irregular ?? 0) > 0 || (surfaceOpts?.budding ?? 0) > 0));
+    const usePainterArt = rep === 'auto' && !!style.painterArt;
+    const usesSeed = style.deformable || style.mesh === 'splatter' || usePainterArt || useAbstract || useFur || useCoral || useOrigami || useWood || useBalloon || useTerrarium || useBotanical || useFlow || (useSurface && ((surfaceOpts?.irregular ?? 0) > 0 || (surfaceOpts?.budding ?? 0) > 0));
     const key = [
       style.mesh,
       useSurface ? (isSurfaceAOStyle ? 'surf' : 'surfPaint') : useFur ? 'fur' : useCoral ? 'coral' : useOrigami ? 'origami' : useWood ? 'wood' : useBalloon ? 'balloon' : useTerrarium ? 'terrarium' : useBotanical ? 'botanical' : useFlow ? 'flow' : useAbstract ? 'abs' : meshRep,
+      usePainterArt ? 'pa:' + style.painterArt : '',
       showH ? 'H' : 'noH',
       withFaces ? 'f' : '',
       isFaceted ? 'flat' : '',
@@ -426,23 +429,25 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     } else if (useFlow) {
       m = buildFlowRibbon(mol, { ...(flowOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
       if (style.faces) {
-        const plan = planFaces(mol, this.frame!.axes[2]);
-        m.face = buildFaceAttribute(m, mol, withFaces ? plan.pickedAtoms : new Set());
+        const plan = planFaces(mol, this.frame!.axes[2], this.params.seed);
+        m.face = buildFaceAttribute(m, mol, withFaces ? plan : new Set(), this.frame!.axes);
       }
     } else if (useAbstract && abstractOpts) {
       m = buildAbstractMesh(mol, { ...abstractOpts, showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
     } else {
-      let pickedFaces = new Set<number>();
+      let plan: ReturnType<typeof planFaces> | null = null;
       if (style.faces) {
-        const plan = planFaces(mol, this.frame!.axes[2]);
+        plan = planFaces(mol, this.frame!.axes[2], this.params.seed);
         if (withFaces) {
-          pickedFaces = plan.pickedAtoms;
           meshOpts.art = { ...(meshOpts.art ?? {}), headAtoms: plan.headAtoms };
         }
       }
       m = buildMoleculeMesh(mol, meshOpts);
-      if (style.faces) {
-        m.face = buildFaceAttribute(m, mol, pickedFaces);
+      if (style.faces && plan) {
+        m.face = buildFaceAttribute(m, mol, withFaces ? plan : new Set(), this.frame!.axes);
+        if (withFaces && rep === 'auto') {
+          m = appendToonProps(m, mol, plan, this.frame!.axes);
+        }
       }
     }
 
@@ -492,6 +497,14 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     if (style.mesh === 'melted' && deform > 0) {
       const up = this.frame!.axes[1];
       m = meltMesh(m, { amount: deform, gravity: [-up[0], -up[1], -up[2]], seed: this.params.seed, scale: this.frame!.radius });
+    }
+    if (usePainterArt) {
+      m = appendPainterArt(m, mol, style.painterArt!, {
+        seed: this.params.seed,
+        art: artOn,
+        radius: this.frame!.radius,
+        frameAxes: this.frame!.axes,
+      });
     }
 
     g = toGeometry(m);

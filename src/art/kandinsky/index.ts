@@ -9,8 +9,9 @@ import { ArtStyle, baseInk } from '../types';
 export const kandinskyStyle: ArtStyle = {
   id: 'kandinsky',
   label: 'Kandinsky',
-  technique: 'Geometric fields in translucent red/yellow/blue/cream/black, concentric circles and fine black lines across rings and heteroatoms.',
+  technique: 'Composition VIII 3D Bauhaus: orbiting concentric rings, floating primary-color spheres & geometric plates pierced by intersecting black architectural vectors.',
   mesh: 'smooth',
+  painterArt: 'kandinsky',
   molecule: { atomScale: 1.08, bondScale: 0.95, aromaticRings: true },
   flow: { width: 0.72, thickness: 0.14, flatness: 12, smooth: 0.25, taperEnds: true, faceCamera: true },
   art: {
@@ -24,6 +25,12 @@ vec3 kcol(float h, bool warm){
 }
 vec3 shadeSurface(Surface s){
   float X = s.phys.x, Y = s.phys.y;
+  // Appended 3D Bauhaus geometric sculptures: crimson (3), cobalt (4), cadmium yellow (5) & jet-black vectors/rings (6)!
+  if (s.ss > 5.5) return lin(vec3(0.05, 0.05, 0.06));
+  if (s.ss > 2.5) {
+    vec3 col = s.ss > 4.5 ? vec3(0.97, 0.78, 0.16) : (s.ss > 3.5 ? vec3(0.12, 0.34, 0.72) : vec3(0.86, 0.18, 0.14));
+    return lin(col) * (0.76 + 0.30 * halfLambert(s.n));
+  }
   // diagonal section boundaries
   float slant = (hash11(floor(X / 4.0) + s.seed) - 0.5) * 0.8;
   float secLen = 4.0 + 8.0 * hash11(floor(X / 7.0) * 1.3 + s.seed);
