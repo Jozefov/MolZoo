@@ -8,6 +8,7 @@ import type { WoodOptions } from '../geometry/woodMesh';
 import type { BalloonOptions } from '../geometry/balloonMesh';
 import type { TerrariumOptions } from '../geometry/terrariumMesh';
 import type { BotanicalOptions } from '../geometry/botanicalMesh';
+import type { IceOptions } from '../geometry/iceMesh';
 import type { PainterArtKind } from '../geometry/painterArtMesh';
 
 /** Ink (contour) parameters consumed by the shared screen-space composite pass. Widths are in
@@ -31,7 +32,7 @@ export interface InkParams {
   dissolveWidth: number;
 }
 
-export type MeshKind = 'smooth' | 'faceted' | 'melted' | 'splatter' | 'surface' | 'abstract' | 'fur' | 'coral' | 'origami' | 'wood' | 'balloon' | 'terrarium' | 'botanical';
+export type MeshKind = 'smooth' | 'faceted' | 'melted' | 'splatter' | 'surface' | 'abstract' | 'fur' | 'coral' | 'origami' | 'wood' | 'balloon' | 'terrarium' | 'botanical' | 'ice';
 
 export interface PaletteConfig {
   /** Default two sRGB colours (0..1) passed to `uColA` and `uColB`. */
@@ -68,6 +69,8 @@ export interface ArtStyle {
   terrarium?: TerrariumOptions;
   /** Real 3D botanical vine, leaves & multi-petal blooming roses options (for `mesh: 'botanical'`). */
   botanical?: BotanicalOptions;
+  /** Real 3D frozen glacier ice, icicles, snowflakes & hoarfrost options (for `mesh: 'ice'`). */
+  ice?: IceOptions;
   /** Fine-art 3D appended sculpture elements activated in `Auto` mode (Dalí watches, Van Gogh starry swirls, Hokusai waves, etc.). */
   painterArt?: PainterArtKind;
   /** Force crisp flat per-triangle normals + facet IDs (e.g. Crystal, Origami). */
@@ -113,6 +116,7 @@ export interface ArtStyle {
     balloon?: BalloonOptions;
     terrarium?: TerrariumOptions;
     botanical?: BotanicalOptions;
+    ice?: IceOptions;
     surface?: import('../geometry/surface').SurfaceOptions;
     faceted?: boolean;
     stretch?: number;
