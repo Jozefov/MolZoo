@@ -191,7 +191,7 @@ export class ZooView {
     this.tooltip = h('div', { class: 'zoo-tooltip hidden' });
     this.countEl = h('span', { class: 'zoo-count' }, '0 molecules');
 
-    const closeBtn = h('button', { type: 'button', class: 'zoo-close', 'aria-label': 'Back to Studio' }, '← Studio');
+    const closeBtn = h('button', { type: 'button', class: 'zoo-close', 'aria-label': 'Open MolArt Studio' }, 'Open Studio →');
     closeBtn.addEventListener('click', () => this.close());
 
     this.rotateBtn = h('button', { type: 'button', 'aria-pressed': 'true', title: 'Toggle automatic 3D rotation' }, 'Pause') as HTMLButtonElement;
@@ -280,7 +280,7 @@ export class ZooView {
     const topBar = h(
       'header',
       { class: 'zoo-top' },
-      h('div', { class: 'zoo-brand' }, closeBtn, h('h2', {}, 'MolArt Zoo'), this.countEl),
+      h('div', { class: 'zoo-brand' }, h('h2', {}, 'MolArt Zoo'), this.countEl, closeBtn),
       h('div', { class: 'zoo-controls' }, modeSwitch, this.rotateBtn, this.labelsBtn, jumpBtn, exportToggle),
     );
 

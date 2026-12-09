@@ -182,13 +182,15 @@ export class App {
 
     const cidParam = params.get('cid') ?? params.get('pubchem');
     const npParam = params.get('np');
+    const directStudio = params.has('empty') || params.has('studio') || params.has('style') || params.has('sample') || !!cidParam || !!npParam;
+    const startInZoo = params.has('zoo') || !directStudio;
     const sample = params.get('sample') ?? (params.has('empty') || cidParam || npParam ? null : 'paclitaxel');
     if (cidParam) void this.fetchPubChem(cidParam);
     else if (npParam) void this.fetchNP(npParam);
     else if (sample) void this.loadSample(sample).then(() => this.safeStartNote && this.showError(this.safeStartNote));
     else if (this.safeStartNote) this.showError(this.safeStartNote);
 
-    if (params.has('zoo')) void this.zoo.open();
+    if (startInZoo) void this.zoo.open();
   }
 
   private buildPanel(): { top: HTMLElement; dock: HTMLElement; drawer: HTMLElement; scrim: HTMLElement } {
