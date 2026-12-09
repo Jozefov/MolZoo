@@ -5,6 +5,7 @@ import { loadMolecule } from '../src/io/load';
 import { coordinateFingerprint } from '../src/model/molecule';
 import { buildMoleculeMesh, flatten } from '../src/geometry/moleculeMesh';
 import { AbstractKind, buildAbstractMesh } from '../src/geometry/abstractMesh';
+import { buildFlowRibbon } from '../src/geometry/flowRibbon';
 import { buildSurface } from '../src/geometry/surface';
 import { meltMesh } from '../src/geometry/dali';
 import { cubistMesh } from '../src/geometry/cubist';
@@ -76,11 +77,13 @@ describe('Geometry builders & coordinate immutability', () => {
     const flat = flatten(cubistMesh(bs, { amount: 0.8, seed: 7 }));
     const melted = meltMesh(bs, { amount: 0.7, gravity: [0, -1, 0], seed: 7, scale: frame.radius });
     const splat = splatterMesh(bs, mol, { seed: 7, layers: 5, drops: 4 }, frame.radius);
+    const flow = buildFlowRibbon(mol, { width: 0.7, thickness: 0.16, frameAxes: frame.axes });
+    const flowArt = buildFlowRibbon(mol, { width: 0.9, thickness: 0.2, flare: 0.8, wave: { amp: 0.5, freq: 0.8 }, frameAxes: frame.axes });
     const abstractMeshes = (['crystal', 'origami', 'balloon', 'totem', 'bubbles', 'ribbon'] as AbstractKind[]).map((kind) =>
       buildAbstractMesh(mol, { kind, seed: 7, frameAxes: frame.axes }),
     );
 
-    for (const mesh of [bs, st, sf, art, surf, flat, melted, splat, ...abstractMeshes]) {
+    for (const mesh of [bs, st, sf, art, surf, flat, melted, splat, flow, flowArt, ...abstractMeshes]) {
       expect(mesh.vertexCount).toBeGreaterThan(100);
       expect(mesh.indices.length).toBeGreaterThan(100);
       expect(mesh.elem.length).toBe(mesh.vertexCount * 4);

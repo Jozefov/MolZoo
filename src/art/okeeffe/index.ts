@@ -13,6 +13,7 @@ export const okeeffeStyle: ArtStyle = {
   technique: 'Luminous botanical oil glazes: velvety rose, cream, ochre and indigo petals with soft sculptural light and delicate edges.',
   mesh: 'smooth',
   molecule: { atomScale: 1.18, bondScale: 1.15, aromaticRings: true },
+  flow: { width: 0.92, thickness: 0.15, flatness: 10, smooth: 0.42, flare: 0.55, taperEnds: true, faceCamera: true },
   art: {
     note: 'botanical abstraction: bonds fuse into a continuous voluptuous flower-petal sculpture.',
     surface: { sigma: 0.92, iso: 0.26, spacing: 0.22, maxPoints: 2.0e6, bondBridges: true, swellHetero: 1.38, irregular: 0.34, softProbe: true },

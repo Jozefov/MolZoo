@@ -1,5 +1,6 @@
 import type { MoleculeMeshOptions } from '../geometry/moleculeMesh';
 import type { AbstractOptions } from '../geometry/abstractMesh';
+import type { FlowRibbonOptions } from '../geometry/flowRibbon';
 
 /** Ink (contour) parameters consumed by the shared screen-space composite pass. Widths are in
  *  reference pixels: 1 unit = 1/1000 of the output image height, so exports match the preview. */
@@ -41,6 +42,8 @@ export interface ArtStyle {
   mesh: MeshKind;
   /** Small-molecule display geometry tweaks for this style. */
   molecule?: MoleculeMeshOptions;
+  /** Continuous Flow-Ribbon options (when present, used by default in Auto mode for seamless brushstroke flow). */
+  flow?: FlowRibbonOptions;
   /** Abstract sculptural mesh options (for `mesh: 'abstract'`). */
   abstract?: AbstractOptions;
   /** Force crisp flat per-triangle normals + facet IDs (e.g. Crystal, Origami). */
@@ -77,6 +80,7 @@ export interface ArtStyle {
   /** Art mode (opt-in, global switch): bold abstract sculptural reshaping. Display only. */
   art?: {
     mesh?: MoleculeMeshOptions;
+    flow?: FlowRibbonOptions;
     abstract?: AbstractOptions;
     surface?: import('../geometry/surface').SurfaceOptions;
     faceted?: boolean;

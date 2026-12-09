@@ -43,7 +43,7 @@ const GLASS_PRESETS: [string, string, string][] = [
   ['Smoke', '#a9b4c4', '#6f7f9a'],
 ];
 
-const SETTINGS_KEY = 'molart.small.settings.v1';
+const SETTINGS_KEY = 'molart.small.settings.v2';
 const PENDING_KEY = 'molart.small.pending.v1';
 const camKey = (id: string) => `molart.small.camera.v1.${id}`;
 
@@ -114,7 +114,7 @@ export class App {
       style: 'normal',
       seed: 7,
       deform: 0,
-      representation: 'ball-stick',
+      representation: 'auto',
       showHydrogens: false,
       exportSize: 2048,
       ...(store.get<Settings>(SETTINGS_KEY) ?? {}),
@@ -132,7 +132,7 @@ export class App {
 
     if (params.get('style')) this.settings.style = params.get('style')!;
     if (params.get('seed')) this.settings.seed = parseInt(params.get('seed')!, 10) || 0;
-    if (params.get('rep') && ['ball-stick', 'sticks', 'spacefill'].includes(params.get('rep')!)) {
+    if (params.get('rep') && ['auto', 'flow', 'blob', 'ball-stick', 'sticks', 'spacefill'].includes(params.get('rep')!)) {
       this.settings.representation = params.get('rep') as Representation;
     }
     if (!allStyles().some((s) => s.id === this.settings.style)) this.settings.style = 'normal';
@@ -305,15 +305,18 @@ export class App {
     const artBox = h('div', { class: 'mode', role: 'group', 'aria-label': 'Mode' }, modeSci, modeArt, art);
     const artWarn = h('span', { class: 'warn hidden', id: 'artWarn', title: 'Art mode: display mesh is reshaped for expression. Atomic coordinates are unchanged.' }, 'Shape altered for art');
 
-    // Representation selector: Ball & Stick | Sticks | Spacefill + H toggle
-    const repBtns = h('div', { class: 'mode', role: 'group', 'aria-label': 'Molecular representation' });
-    const reps: [Representation, string][] = [
-      ['ball-stick', 'Ball & Stick'],
-      ['sticks', 'Sticks'],
-      ['spacefill', 'Spacefill'],
+    // Universal 3D Form selector (works across ALL 33 styles!): Auto | Flow | Blob | Ball & Stick | Sticks | Spacefill
+    const repBtns = h('div', { class: 'mode', role: 'group', 'aria-label': '3D molecular form' });
+    const reps: [Representation, string, string][] = [
+      ['auto', 'Auto', 'Use this style’s signature 3D form'],
+      ['flow', 'Flow', 'Continuous unbroken calligraphic ribbon (zero atom/bond seams)'],
+      ['blob', 'Blob', 'One unified organic metaball sculpture'],
+      ['ball-stick', 'Ball & Stick', 'Classic atoms and multi-order bonds'],
+      ['sticks', 'Sticks', 'Licorice smooth rods'],
+      ['spacefill', 'Spacefill', 'Van der Waals spheres'],
     ];
-    for (const [id, label] of reps) {
-      const b = h('button', { 'data-rep': id, 'aria-pressed': String(this.settings.representation === id) }, label);
+    for (const [id, label, title] of reps) {
+      const b = h('button', { 'data-rep': id, 'aria-pressed': String(this.settings.representation === id), title }, label);
       b.addEventListener('click', () => this.setRepresentation(id));
       repBtns.append(b);
     }
@@ -496,12 +499,8 @@ export class App {
     this.els.modeArt.classList.toggle('none', !hasArt);
     document.getElementById('artWarn')?.classList.toggle('hidden', !anyArt);
 
-    // Representation controls (hidden when style uses an organic surface or abstract sculptural mesh)
-    const isCustomMesh =
-      cap.mesh === 'surface' ||
-      cap.mesh === 'abstract' ||
-      (!!shownArt && !!(cap.art?.surface || cap.art?.abstract));
-    this.els.repBtns.classList.toggle('hidden', isCustomMesh);
+    // Form controls stay ALWAYS visible so Flow, Blob, Ball & Stick, Sticks, Spacefill can be combined with ANY of the 33 styles!
+    this.els.repBtns.classList.remove('hidden');
     this.els.repBtns.querySelectorAll('button').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.rep === this.settings.representation));
     });

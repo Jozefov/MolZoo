@@ -13,6 +13,7 @@ export const warholStyle: ArtStyle = {
   technique: 'Pop-art silkscreen: flat neon magenta, yellow, cyan and violet blocks with halftone shadow plates and off-register screen printing.',
   mesh: 'smooth',
   molecule: { atomScale: 1.14, bondScale: 1.12, aromaticRings: true },
+  flow: { width: 0.76, thickness: 0.16, flatness: 10, smooth: 0.28, taperEnds: true, faceCamera: true },
   art: {
     note: 'inflated Pop-Art screenprint: puffed chubby forms silkscreened in neon halftone blocks.',
     abstract: { kind: 'balloon', intensity: 1.05 },

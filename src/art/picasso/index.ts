@@ -21,6 +21,7 @@ export const picassoStyle: ArtStyle = {
   deformLabel: 'Viewpoints',
   deformHint: 'Off at 0. Move the slider to turn each ring and chemical group as if drawn from a different position.',
   molecule: { atomScale: 1.12, bondScale: 1.15, sphereLat: 5, sphereLon: 6, bondSegs: 4, aromaticRings: false },
+  flow: { width: 0.74, thickness: 0.16, flatness: 16, subdivisions: 3, profileSegments: 4, smooth: 0.08, taperEnds: false, faceCamera: true },
   art: {
     note: 'analytical cubism: jagged faceted crystal shards and fractured planes tilted to independent viewpoints (Viewpoints on).',
     deform: 0.85,

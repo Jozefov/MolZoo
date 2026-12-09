@@ -31,6 +31,11 @@ export interface SurfaceOptions {
   swellHetero?: number;
   /** Seed for deterministic organic irregularity & budding. */
   seed?: number;
+  /** Populate `aPhys` with molecule-anchored 2D canvas coordinates instead of AO probes (for painterly styles rendered as one unified Blob). */
+  painterlyCoords?: boolean;
+  /** Principal frame axes + centre for painterly coordinate projection. */
+  frameAxes?: [[number, number, number], [number, number, number], [number, number, number]];
+  frameCentre?: [number, number, number];
 }
 
 export function buildSurface(mol: Molecule, options: SurfaceOptions = {}): MeshData {
@@ -132,6 +137,9 @@ export function buildSurface(mol: Molecule, options: SurfaceOptions = {}): MeshD
     const W = new Float32Array(nx * ny * nz);
     const W1 = new Float32Array(nx * ny * nz); // smooth ring-role Gaussian weight
     const W2 = new Float32Array(nx * ny * nz); // smooth hetero-role Gaussian weight
+    const ER = new Float32Array(nx * ny * nz); // smooth CPK R
+    const EG = new Float32Array(nx * ny * nz); // smooth CPK G
+    const EB = new Float32Array(nx * ny * nz); // smooth CPK B
     const O = new Int32Array(nx * ny * nz).fill(owner[0]);
     const at = (i: number, j: number, k: number) => i + nx * (j + ny * k);
 
@@ -143,9 +151,11 @@ export function buildSurface(mol: Molecule, options: SurfaceOptions = {}): MeshD
       const rc = Math.ceil(acut / h);
       const ci = Math.round((x - org[0]) / h), cj = Math.round((y - org[1]) / h), ck = Math.round((z - org[2]) / h);
       const wa = o.irregular > 0 ? Math.exp(o.irregular * 1.1 * (rnd(x * 3.1 + y * 5.7 + z * 7.3) * 2 - 1)) : 1;
-      const roleCode = ROLE_CODE[(mol.atoms[owner[a]] ?? mol.atoms[0]).role];
+      const atomObj = mol.atoms[owner[a]] ?? mol.atoms[0];
+      const roleCode = ROLE_CODE[atomObj.role];
       const isRing = roleCode === 1 ? 1 : 0;
       const isHet = roleCode === 2 ? 1 : 0;
+      const cr = atomObj.cpk[0], cg = atomObj.cpk[1], cb = atomObj.cpk[2];
       for (let k = Math.max(0, ck - rc); k <= Math.min(nz - 1, ck + rc); k++) {
         const dz = org[2] + k * h - z;
         for (let j = Math.max(0, cj - rc); j <= Math.min(ny - 1, cj + rc); j++) {
@@ -159,6 +169,7 @@ export function buildSurface(mol: Molecule, options: SurfaceOptions = {}): MeshD
             V[q] += w;
             if (isRing) W1[q] += w;
             if (isHet) W2[q] += w;
+            ER[q] += w * cr; EG[q] += w * cg; EB[q] += w * cb;
             if (w > W[q]) { W[q] = w; O[q] = owner[a]; }
           }
         }
@@ -274,14 +285,29 @@ export function buildSurface(mol: Molecule, options: SurfaceOptions = {}): MeshD
       const vTot = Math.max(1e-5, sample(x, y, z));
       const ringSmooth = Math.min(1, Math.max(0, sampleGrid(W1, x, y, z) / vTot));
       const hetSmooth = Math.min(1, Math.max(0, sampleGrid(W2, x, y, z) / vTot));
+      const smR = Math.min(1, Math.max(0, sampleGrid(ER, x, y, z) / vTot));
+      const smG = Math.min(1, Math.max(0, sampleGrid(EG, x, y, z) / vTot));
+      const smB = Math.min(1, Math.max(0, sampleGrid(EB, x, y, z) / vTot));
       cellVert[cat(i, j, k)] = P.length / 3 - base;
       P.push(x, y, z);
       N.push(gx, gy, gz);
-      SU.push(comp.index * 10, 0, ringSmooth, ROLE_CODE[atom.role]);
-      IN.push(comp.index, atom.index, 1, 0);
-      const wide = Math.min(1, coarse(x + gx * 2.5, y + gy * 2.5, z + gz * 2.5) / cFull);
-      PH.push(Math.min(2, near), Math.min(2, far), wide, hetSmooth);
-      EL.push(atom.cpk[0], atom.cpk[1], atom.cpk[2], atom.atomicNumber / 100);
+      const roleVal = hetSmooth > 0.45 ? 2 : ringSmooth > 0.4 ? 1 : 0;
+      SU.push(comp.index * 10, 0, ringSmooth, roleVal);
+      if (o.painterlyCoords && o.frameAxes && o.frameCentre) {
+        const fx = o.frameAxes[0], fy = o.frameAxes[1], fz = o.frameAxes[2], fc = o.frameCentre;
+        const rx = x - fc[0], ry = y - fc[1], rz = z - fc[2];
+        const cx = rx * fx[0] + ry * fx[1] + rz * fx[2];
+        const cy = rx * fy[0] + ry * fy[1] + rz * fy[2];
+        const cz = rx * fz[0] + ry * fz[1] + rz * fz[2];
+        const facing = gx * fz[0] + gy * fz[1] + gz * fz[2];
+        IN.push(comp.index, atom.index, facing >= 0 ? 0.92 : -0.92, 0);
+        PH.push(cx * 2.1, cy * 2.1, cz * 2.1, (cx + cy) * 1.2);
+      } else {
+        IN.push(comp.index, atom.index, 1, 0);
+        const wide = Math.min(1, coarse(x + gx * 2.5, y + gy * 2.5, z + gz * 2.5) / cFull);
+        PH.push(Math.min(2, near), Math.min(2, far), wide, hetSmooth);
+      }
+      EL.push(smR, smG, smB, atom.atomicNumber / 100);
       RN.push(0, comp.index + 1);
     }
 

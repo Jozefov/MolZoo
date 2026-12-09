@@ -13,6 +13,7 @@ export const matisseStyle: ArtStyle = {
   technique: 'Gouache paper cut-outs: flat saturated cobalt, coral, emerald and canary shapes with soft scissors-cut contours.',
   mesh: 'smooth',
   molecule: { atomScale: 1.15, bondScale: 1.12, aromaticRings: true },
+  flow: { width: 0.84, thickness: 0.12, flatness: 14, smooth: 0.32, flare: 0.5, taperEnds: true, faceCamera: true },
   art: {
     note: 'papier découpé: bold irregular scissors-cut gouache slabs and organic totems.',
     abstract: { kind: 'totem', intensity: 1.18 },

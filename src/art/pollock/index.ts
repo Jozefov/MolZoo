@@ -14,9 +14,10 @@ export const pollockStyle: ArtStyle = {
   mesh: 'splatter',
   splatter: { seed: 0, layers: 5, drops: 9, dropReach: 10, dropSize: 0.45, flickReach: 34, density: 1.3, flickDots: true },
   molecule: { atomScale: 0.92, bondScale: 0.98, aromaticRings: false },
+  flow: { width: 0.48, thickness: 0.22, flatness: 4, smooth: 0.42, flare: 0.7, taperEnds: true, faceCamera: false },
   art: {
-    note: 'poured action gesture: sweeping whiplash paint ribbons tangled in flung enamel skeins.',
-    abstract: { kind: 'ribbon', intensity: 1.1 },
+    note: 'poured action gesture: whiplash undulating enamel ribbons tangled in flung paint skeins.',
+    flow: { width: 0.62, thickness: 0.24, flatness: 4, smooth: 0.5, flare: 1.1, wave: { amp: 0.58, freq: 1.05 }, taperEnds: true, faceCamera: false },
   },
   surfaceGLSL: /* glsl */ `
 vec3 paint(float layer){

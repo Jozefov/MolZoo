@@ -26,7 +26,7 @@ MolArt loads small-molecule structures from **PubChem**, **Natural Products** da
 
 - **PubChem Lookup:** Fetch 3D conformers directly by compound name (`caffeine`, `curcumin`, `paclitaxel`), PubChem CID (`2519`), InChIKey, or SMILES — with automatic NCI Cactus 3D conformer fallback and 2D fallback when no precomputed 3D conformer exists.
 - **Natural Products Gallery & Search:** 15 bundled real 3D natural-product SDFs (*Paclitaxel / Taxol*, *Artemisinin*, *Strychnine*, *Morphine*, *Quinine*, *Penicillin G*, *Erythromycin*, *Heme b*, *Colchicine*, *EGCG*, *Curcumin*, *Capsaicin*, *Psilocybin*, *Resveratrol*, *Caffeine*) plus live natural-product search (ChEMBL Natural Products, NPAtlas, PubChem) with biosynthetic class & organism metadata.
-- **Representations:** Switch freely between **Ball & Stick**, **Sticks (Licorice)**, **Spacefill (van der Waals)**, **Gaussian Molecular Surface**, and toggle hydrogens (`H`).
+- **Universal Form × Style Matrix:** Combine ANY of the 33 styles with ANY 3D form right in the dock — **Auto** (each style's signature geometry), **Flow** (unbroken Catmull-Rom calligraphic ribbons with zero atom/bond seams), **Blob** (one unified organic metaball sculpture), **Ball & Stick**, **Sticks**, or **Spacefill** — plus toggle hydrogens (`H`).
 - **Science | Art Mode:** Science mode keeps faithful molecular geometry; Art mode (opt-in, clearly labelled) reshapes rings into sculpted medallions, discs, or cubist planes without ever mutating coordinates.
 - **Multi-Component Support:** Per-component styling for salts, co-crystals, and host-guest complexes.
 - **Lighting & Export:** 4-light draggable sun pad with cast shadows, same-view 21-style comparison gallery, and PNG export up to 4K (opaque white or transparent background).

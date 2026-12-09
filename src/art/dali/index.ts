@@ -17,11 +17,12 @@ export const daliStyle: ArtStyle = {
   deformable: true,
   deformHint: 'Off at 0. Move the slider to melt the molecule: sag and drips are where this style comes alive.',
   molecule: { atomScale: 1.08, bondScale: 1.08, aromaticRings: true },
+  flow: { width: 0.68, thickness: 0.16, flatness: 8, smooth: 0.34, taperEnds: true, faceCamera: true },
   art: {
-    note: 'the soft watches: oversized sagging surrealist medallions dripping downward in molten gold (Melt on).',
-    stretch: 1.32,
+    note: 'soft watches: wide undulating liquid-gold ribbons sagging and dripping downward (Melt on).',
+    stretch: 1.30,
     deform: 0.80,
-    abstract: { kind: 'totem', intensity: 1.10 },
+    flow: { width: 0.94, thickness: 0.18, flatness: 8, smooth: 0.45, flare: 0.85, wave: { amp: 0.48, freq: 0.6 }, taperEnds: true, faceCamera: true },
   },
   surfaceGLSL: /* glsl */ `
 vec3 ramp3(float w, vec3 dk, vec3 md, vec3 lt){

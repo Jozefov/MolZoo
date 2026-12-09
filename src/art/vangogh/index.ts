@@ -16,9 +16,10 @@ export const vanGoghStyle: ArtStyle = {
   technique: 'Thick impasto brushstrokes in swaying rows and vortices: wheat-yellow and orange rings, starry cobalt heteroatoms and dashed Prussian-blue contour.',
   mesh: 'smooth',
   molecule: { atomScale: 1.12, bondScale: 1.12, aromaticRings: true },
+  flow: { width: 0.68, thickness: 0.19, flatness: 7, smooth: 0.36, taperEnds: true, faceCamera: true },
   art: {
-    note: 'starry turbulence: sweeping twisted impasto paint ribbons and bold swirling medallions.',
-    abstract: { kind: 'ribbon', intensity: 1.15 },
+    note: 'starry turbulence: wide undulating impasto ribbons swirling continuously across the molecule.',
+    flow: { width: 0.94, thickness: 0.24, flatness: 5, smooth: 0.46, flare: 0.85, wave: { amp: 0.55, freq: 0.85 }, twist: 0.32, taperEnds: true, faceCamera: true },
   },
   surfaceGLSL: /* glsl */ `
 vec3 pickN(float k, vec3 a, vec3 b, vec3 c, vec3 d, vec3 e, vec3 f){

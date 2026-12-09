@@ -12,13 +12,13 @@ const USAGE = `MolArt — artist-inspired 3D renderings of small molecules & nat
 
 usage:
   molart render  <file.sdf|.mol|.mol2|.xyz|.pdb | --pubchem <query> | --np <query>>
-                 --style <id> [--rep ball-stick|sticks|spacefill] [--hydrogens]
+                 --style <id> [--rep auto|flow|blob|ball-stick|sticks|spacefill] [--hydrogens]
                  [--width 2400] [--height 2400] [--seed 42] [--deform 0..1]
                  [--colors '#f25cbd,#7861f2'] [--camera cam.json] [--art] [--transparent]
                  [--output out.png]
   molart gallery <file | --pubchem <query> | --np <query>>
-                 [--styles normal,klimt,vangogh,glass,surface,frosted]
-                 [--rep ball-stick|sticks|spacefill] [--size 1024] [--output-dir outputs/]
+                 [--styles normal,gummy,silicone,vangogh,hokusai,klimt,glass]
+                 [--rep auto|flow|ball-stick|sticks|spacefill] [--size 1024] [--output-dir outputs/]
   molart styles
 `;
 

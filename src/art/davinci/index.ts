@@ -13,6 +13,7 @@ export const davinciStyle: ArtStyle = {
   mesh: 'splatter',
   splatter: { seed: 0, skeins: false, flicks: false, drops: 0, sketch: { passes: 3, overshoot: 2.8, jitter: 0.22, radius: 0.045 } },
   molecule: { atomScale: 0.96, bondScale: 0.92, aromaticRings: true },
+  flow: { width: 0.62, thickness: 0.14, flatness: 10, smooth: 0.22, taperEnds: true, faceCamera: true },
   art: {
     note: 'codex mechanical study: faceted angular drafting prisms and carved codex plates.',
     faceted: true,

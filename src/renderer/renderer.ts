@@ -3,11 +3,12 @@ import { TrackballControls } from 'three/examples/jsm/controls/TrackballControls
 import type { Molecule } from '../model/molecule';
 import { buildMoleculeMesh, flatten, MeshData, MoleculeMeshOptions, Representation } from '../geometry/moleculeMesh';
 import { buildAbstractMesh } from '../geometry/abstractMesh';
+import { buildFlowRibbon } from '../geometry/flowRibbon';
 import { cubistMesh } from '../geometry/cubist';
 import { meltMesh } from '../geometry/dali';
 import { splatterMesh } from '../geometry/splatter';
 import { buildFaceAttribute, planFaces } from '../geometry/faces';
-import { buildSurface } from '../geometry/surface';
+import { buildSurface, SurfaceOptions } from '../geometry/surface';
 import { principalFrame, ViewFrame } from '../geometry/frame';
 import type { ArtStyle } from '../art/types';
 import { buildGlyphAtlas, GLYPH_ASPECT, GLYPH_RANGE } from '../art/asciifold/glyphs';
@@ -107,7 +108,7 @@ export class MolartRenderer {
   molecule: Molecule | null = null;
   frame: ViewFrame | null = null;
   style: ArtStyle | null = null;
-  params: RenderParams = { seed: 1, deform: 0, representation: 'ball-stick', showHydrogens: false };
+  params: RenderParams = { seed: 1, deform: 0, representation: 'auto', showHydrogens: false };
   inkOverride: Partial<import('../art/types').InkParams> = {};
   private dirty = true;
   private lastMove = -1e9;
@@ -319,32 +320,44 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     const deform = style.deformable ? Math.round(Math.max(this.params.deform, artDeform) * 100) / 100 : 0;
     const withFaces = !!style.faces && this.params.faces !== false;
     const artOn = art && !!style.art;
-    const rep: Representation = this.params.representation ?? 'ball-stick';
+    const rep: Representation = this.params.representation ?? 'auto';
     const showH = this.params.showHydrogens ?? (mol.heavyAtomCount <= 2);
 
-    const useSurface = (artOn && !!style.art?.surface) || style.mesh === 'surface';
-    const useAbstract = !useSurface && ((artOn && !!style.art?.abstract) || style.mesh === 'abstract');
+    // Universal Form × Style matrix:
+    // - When `rep === 'auto'`, each style uses its signature form (Surface, Abstract, Flow Ribbon, or Ball & Stick)
+    // - When the user explicitly picks `flow`, `blob`, `ball-stick`, `sticks`, or `spacefill`, EVERY style obeys it!
+    const useSurface = rep === 'blob' || (rep === 'auto' && ((artOn && !!style.art?.surface) || style.mesh === 'surface'));
+    const useFlow = !useSurface && (rep === 'flow' || (rep === 'auto' && ((artOn && !!style.art?.flow) || !!style.flow)));
+    const useAbstract = !useSurface && !useFlow && rep === 'auto' && ((artOn && !!style.art?.abstract) || style.mesh === 'abstract');
     const abstractOpts = artOn && style.art?.abstract ? style.art.abstract : style.abstract;
-    const surfaceOpts = artOn && style.art?.surface ? style.art.surface : style.surface;
+    const flowOpts = artOn && style.art?.flow ? { ...(style.flow ?? {}), ...style.art.flow } : style.flow;
+    const defaultBlobOpts: SurfaceOptions = { sigma: 0.80, iso: 0.26, spacing: 0.21, bondBridges: true, swellHetero: 1.16, softProbe: true };
+    const surfaceOpts =
+      artOn && style.art?.surface
+        ? style.art.surface
+        : style.surface ?? defaultBlobOpts;
     const isFaceted = style.mesh === 'faceted' || !!style.faceted || (artOn && !!style.art?.faceted);
+    const isSurfaceAOStyle = style.mesh === 'surface';
 
+    const meshRep: Representation = rep === 'auto' || rep === 'flow' || rep === 'blob' ? 'ball-stick' : rep;
     const meshOpts: MoleculeMeshOptions = {
-      representation: rep,
+      representation: meshRep,
       showHydrogens: showH,
       frameAxes: this.frame!.axes,
       ...(style.molecule ?? {}),
       ...(artOn && style.art?.mesh ? style.art.mesh : {}),
     };
 
-    const usesSeed = style.deformable || style.mesh === 'splatter' || useAbstract || (useSurface && ((surfaceOpts?.irregular ?? 0) > 0 || (surfaceOpts?.budding ?? 0) > 0));
+    const usesSeed = style.deformable || style.mesh === 'splatter' || useAbstract || useFlow || (useSurface && ((surfaceOpts?.irregular ?? 0) > 0 || (surfaceOpts?.budding ?? 0) > 0));
     const key = [
       style.mesh,
-      useSurface ? 'surf' : useAbstract ? 'abs' : rep,
+      useSurface ? (isSurfaceAOStyle ? 'surf' : 'surfPaint') : useFlow ? 'flow' : useAbstract ? 'abs' : meshRep,
       showH ? 'H' : 'noH',
       withFaces ? 'f' : '',
       isFaceted ? 'flat' : '',
       artOn ? 'art' + (style.art!.stretch ?? 1) : '',
       JSON.stringify({ ...meshOpts, frameAxes: undefined }),
+      JSON.stringify(flowOpts ?? {}),
       JSON.stringify(abstractOpts ?? {}),
       JSON.stringify(surfaceOpts ?? {}),
       deform,
@@ -360,7 +373,20 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
 
     let m: MeshData;
     if (useSurface) {
-      m = buildSurface(mol, { ...(surfaceOpts ?? {}), showHydrogens: showH, seed: this.params.seed });
+      m = buildSurface(mol, {
+        ...(surfaceOpts ?? {}),
+        showHydrogens: showH,
+        seed: this.params.seed,
+        painterlyCoords: !isSurfaceAOStyle,
+        frameAxes: this.frame!.axes,
+        frameCentre: this.frame!.centre,
+      });
+    } else if (useFlow) {
+      m = buildFlowRibbon(mol, { ...(flowOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
+      if (style.faces) {
+        const plan = planFaces(mol, this.frame!.axes[2]);
+        m.face = buildFaceAttribute(m, mol, withFaces ? plan.pickedAtoms : new Set());
+      }
     } else if (useAbstract && abstractOpts) {
       m = buildAbstractMesh(mol, { ...abstractOpts, showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
     } else {
@@ -376,6 +402,25 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       if (style.faces) {
         m.face = buildFaceAttribute(m, mol, pickedFaces);
       }
+    }
+
+    // When a surface-AO style (Gummy, Silicone, Chrome, Porcelain, Coral, Clay, Velvet, Frosted, Surface)
+    // is explicitly rendered in Flow / Ball & Stick / Sticks / Spacefill mode, normalize `aPhys` and `aSurf.z`
+    // so its translucency, crevices, and smooth role blends look luminous and crisp on ANY 3D form!
+    if (isSurfaceAOStyle && !useSurface) {
+      const PH = new Float32Array(m.vertexCount * 4);
+      const SU = new Float32Array(m.surf);
+      for (let i = 0; i < m.vertexCount; i++) {
+        const ss = m.surf[4 * i + 3];
+        const hetSmooth = Math.max(0, Math.min(1, ss - 1));
+        const ringSmooth = ss <= 1 ? Math.max(0, ss) : Math.max(0, 2 - ss);
+        PH[4 * i] = 0.16;     // subtle near-crevice AO
+        PH[4 * i + 1] = 0.14; // subtle far-crevice AO
+        PH[4 * i + 2] = 0.10; // open exposure
+        PH[4 * i + 3] = hetSmooth;
+        SU[4 * i + 2] = ringSmooth;
+      }
+      m = { ...m, phys: PH, surf: SU };
     }
 
     if (artOn && style.art!.stretch && style.art!.stretch !== 1) {

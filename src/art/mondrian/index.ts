@@ -13,6 +13,7 @@ export const mondrianStyle: ArtStyle = {
   technique: 'Neoplasticist primary blocks (red, yellow, blue, white) partitioned by crisp black orthogonal rules across the molecular scaffold.',
   mesh: 'smooth',
   molecule: { atomScale: 1.05, bondScale: 1.08, sphereLat: 6, sphereLon: 8, bondSegs: 4, aromaticRings: true },
+  flow: { width: 0.68, thickness: 0.18, flatness: 16, smooth: 0.0, profileSegments: 4, taperEnds: false, faceCamera: true },
   art: {
     note: 'architectural neoplasticism: sharp folded geometric planes partitioned by black rules.',
     faceted: true,

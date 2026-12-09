@@ -18,6 +18,7 @@ export const schieleStyle: ArtStyle = {
   mesh: 'splatter',
   splatter: { seed: 0, skeins: false, flicks: false, drops: 0, sketch: { passes: 2, overshoot: 3.2, jitter: 0.26, radius: 0.035 } },
   molecule: { atomScale: 0.95, bondScale: 0.88, aromaticRings: true },
+  flow: { width: 0.58, thickness: 0.12, flatness: 12, smooth: 0.18, flare: 0.45, taperEnds: true, faceCamera: true },
   art: {
     note: 'gaunt and angular: elongated skeletal origami shards and searching graphite overshoots.',
     stretch: 1.30,

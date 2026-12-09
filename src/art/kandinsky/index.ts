@@ -12,6 +12,7 @@ export const kandinskyStyle: ArtStyle = {
   technique: 'Geometric fields in translucent red/yellow/blue/cream/black, concentric circles and fine black lines across rings and heteroatoms.',
   mesh: 'smooth',
   molecule: { atomScale: 1.08, bondScale: 0.95, aromaticRings: true },
+  flow: { width: 0.72, thickness: 0.14, flatness: 12, smooth: 0.25, taperEnds: true, faceCamera: true },
   art: {
     note: 'point, line and plane: giant floating Bauhaus orbs, translucent discs and orbital spheres.',
     abstract: { kind: 'bubbles', intensity: 1.05 },

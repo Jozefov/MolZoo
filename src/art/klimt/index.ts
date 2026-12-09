@@ -18,10 +18,11 @@ export const klimtStyle: ArtStyle = {
   technique: 'Hammered gold leaf with crackle seams; crimson, cobalt, black and cream jewel mosaics on rings; emerald enamel with gold vines and white flowers on heteroatoms.',
   mesh: 'smooth',
   molecule: { atomScale: 1.08, bondScale: 1.05, aromaticRings: true },
+  flow: { width: 0.76, thickness: 0.15, flatness: 10, smooth: 0.26, taperEnds: true, faceCamera: true },
   art: {
-    note: 'ornament over anatomy: irregular hammered-gold mosaic medallions, oversized enamelled totems and elongated Byzantine silhouette.',
+    note: 'gilded Byzantine robes: extra-wide continuous hammered-gold mosaic ribbons draped over an elongated silhouette.',
     stretch: 1.16,
-    abstract: { kind: 'totem', intensity: 1.15 },
+    flow: { width: 1.06, thickness: 0.16, flatness: 12, smooth: 0.36, flare: 0.6, taperEnds: true, faceCamera: true },
   },
   surfaceGLSL: /* glsl */ `
 // hammered gold leaf: irregular leaf cells (voronoi) with dark seams and per-cell tone
