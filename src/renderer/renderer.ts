@@ -12,6 +12,8 @@ import { buildBalloonMesh } from '../geometry/balloonMesh';
 import { buildTerrariumMesh } from '../geometry/terrariumMesh';
 import { buildBotanicalMesh } from '../geometry/botanicalMesh';
 import { buildIceMesh } from '../geometry/iceMesh';
+import { buildSlovakFolkMesh } from '../geometry/slovakFolkMesh';
+import { buildCicmanyMesh } from '../geometry/cicmanyMesh';
 import { appendPainterArt } from '../geometry/painterArtMesh';
 import { cubistMesh } from '../geometry/cubist';
 import { meltMesh } from '../geometry/dali';
@@ -344,8 +346,10 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     const useTerrarium = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && rep === 'auto' && (style.mesh === 'terrarium' || (artOn && !!style.art?.terrarium));
     const useBotanical = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && rep === 'auto' && (style.mesh === 'botanical' || (artOn && !!style.art?.botanical));
     const useIce = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && rep === 'auto' && (style.mesh === 'ice' || (artOn && !!style.art?.ice));
-    const useFlow = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && (rep === 'flow' || (rep === 'auto' && ((artOn && !!style.art?.flow) || !!style.flow)));
-    const useAbstract = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && !useFlow && rep === 'auto' && ((artOn && !!style.art?.abstract) || style.mesh === 'abstract');
+    const useSlovakFolk = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && rep === 'auto' && (style.mesh === 'slovakfolk' || (artOn && !!style.art?.slovakfolk));
+    const useCicmany = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && !useSlovakFolk && rep === 'auto' && (style.mesh === 'cicmany' || (artOn && !!style.art?.cicmany));
+    const useFlow = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && !useSlovakFolk && !useCicmany && (rep === 'flow' || (rep === 'auto' && ((artOn && !!style.art?.flow) || !!style.flow)));
+    const useAbstract = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && !useSlovakFolk && !useCicmany && !useFlow && rep === 'auto' && ((artOn && !!style.art?.abstract) || style.mesh === 'abstract');
     const abstractOpts = artOn && style.art?.abstract ? style.art.abstract : style.abstract;
     const furOpts = artOn && style.art?.fur ? { ...(style.fur ?? {}), ...style.art.fur } : style.fur;
     const coralOpts = artOn && style.art?.coral ? { ...(style.coral ?? {}), ...style.art.coral } : style.coral;
@@ -355,6 +359,8 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     const terrariumOpts = artOn && style.art?.terrarium ? { ...(style.terrarium ?? {}), ...style.art.terrarium } : style.terrarium;
     const botanicalOpts = artOn && style.art?.botanical ? { ...(style.botanical ?? {}), ...style.art.botanical } : style.botanical;
     const iceOpts = artOn && style.art?.ice ? { ...(style.ice ?? {}), ...style.art.ice } : style.ice;
+    const slovakFolkOpts = artOn && style.art?.slovakfolk ? { ...(style.slovakfolk ?? {}), ...style.art.slovakfolk } : style.slovakfolk;
+    const cicmanyOpts = artOn && style.art?.cicmany ? { ...(style.cicmany ?? {}), ...style.art.cicmany } : style.cicmany;
     const flowOpts = artOn && style.art?.flow ? { ...(style.flow ?? {}), ...style.art.flow } : style.flow;
     const defaultBlobOpts: SurfaceOptions = { sigma: 0.80, iso: 0.26, spacing: 0.21, bondBridges: true, swellHetero: 1.16, softProbe: true };
     const surfaceOpts =
@@ -374,10 +380,10 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     };
 
     const usePainterArt = rep === 'auto' && !!style.painterArt;
-    const usesSeed = style.deformable || style.mesh === 'splatter' || usePainterArt || useAbstract || useFur || useCoral || useOrigami || useWood || useBalloon || useTerrarium || useBotanical || useIce || useFlow || (useSurface && ((surfaceOpts?.irregular ?? 0) > 0 || (surfaceOpts?.budding ?? 0) > 0));
+    const usesSeed = style.deformable || style.mesh === 'splatter' || usePainterArt || useAbstract || useFur || useCoral || useOrigami || useWood || useBalloon || useTerrarium || useBotanical || useIce || useSlovakFolk || useCicmany || useFlow || (useSurface && ((surfaceOpts?.irregular ?? 0) > 0 || (surfaceOpts?.budding ?? 0) > 0));
     const key = [
       style.mesh,
-      useSurface ? (isSurfaceAOStyle ? 'surf' : 'surfPaint') : useFur ? 'fur' : useCoral ? 'coral' : useOrigami ? 'origami' : useWood ? 'wood' : useBalloon ? 'balloon' : useTerrarium ? 'terrarium' : useBotanical ? 'botanical' : useIce ? 'ice' : useFlow ? 'flow' : useAbstract ? 'abs' : meshRep,
+      useSurface ? (isSurfaceAOStyle ? 'surf' : 'surfPaint') : useFur ? 'fur' : useCoral ? 'coral' : useOrigami ? 'origami' : useWood ? 'wood' : useBalloon ? 'balloon' : useTerrarium ? 'terrarium' : useBotanical ? 'botanical' : useIce ? 'ice' : useSlovakFolk ? 'slovakfolk' : useCicmany ? 'cicmany' : useFlow ? 'flow' : useAbstract ? 'abs' : meshRep,
       usePainterArt ? 'pa:' + style.painterArt : '',
       showH ? 'H' : 'noH',
       withFaces ? 'f' : '',
@@ -392,6 +398,8 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       JSON.stringify(terrariumOpts ?? {}),
       JSON.stringify(botanicalOpts ?? {}),
       JSON.stringify(iceOpts ?? {}),
+      JSON.stringify(slovakFolkOpts ?? {}),
+      JSON.stringify(cicmanyOpts ?? {}),
       JSON.stringify(flowOpts ?? {}),
       JSON.stringify(abstractOpts ?? {}),
       JSON.stringify(surfaceOpts ?? {}),
@@ -432,6 +440,10 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       m = buildBotanicalMesh(mol, { ...(botanicalOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
     } else if (useIce) {
       m = buildIceMesh(mol, { ...(iceOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
+    } else if (useSlovakFolk) {
+      m = buildSlovakFolkMesh(mol, { ...(slovakFolkOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
+    } else if (useCicmany) {
+      m = buildCicmanyMesh(mol, { ...(cicmanyOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
     } else if (useFlow) {
       m = buildFlowRibbon(mol, { ...(flowOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
       if (style.faces) {

@@ -14,6 +14,8 @@ import { buildBalloonMesh } from '../src/geometry/balloonMesh';
 import { buildTerrariumMesh } from '../src/geometry/terrariumMesh';
 import { buildBotanicalMesh } from '../src/geometry/botanicalMesh';
 import { buildIceMesh } from '../src/geometry/iceMesh';
+import { buildSlovakFolkMesh } from '../src/geometry/slovakFolkMesh';
+import { buildCicmanyMesh } from '../src/geometry/cicmanyMesh';
 import { appendPainterArt, PainterArtKind } from '../src/geometry/painterArtMesh';
 import { appendToonProps, buildFaceAttribute, planFaces } from '../src/geometry/faces';
 import { buildSurface } from '../src/geometry/surface';
@@ -225,6 +227,8 @@ describe('Geometry builders & coordinate immutability', () => {
     const terrarium = buildTerrariumMesh(mol, { grassCount: 1000, stumps: 2, mushrooms: 3, flowers: 5, seed: 7, frameAxes: frame.axes });
     const botanical = buildBotanicalMesh(mol, { roses: 4, seed: 7, frameAxes: frame.axes });
     const ice = buildIceMesh(mol, { icicles: 8, snowflakes: 4, frostSpikes: 6, seed: 7, frameAxes: frame.axes });
+    const slovakFolk = buildSlovakFolkMesh(mol, { seed: 7, frameAxes: frame.axes });
+    const cicmany = buildCicmanyMesh(mol, { seed: 7, frameAxes: frame.axes });
     const painterMeshes = (['dali', 'vangogh', 'hokusai', 'klimt', 'monet', 'picasso', 'sumie', 'kandinsky'] as PainterArtKind[]).map(
       (kind) => appendPainterArt(flow, mol, kind, { seed: 7, radius: frame.radius, frameAxes: frame.axes }),
     );
@@ -233,7 +237,7 @@ describe('Geometry builders & coordinate immutability', () => {
     toonBase.face = buildFaceAttribute(toonBase, mol, facePlan, frame.axes);
     const toonWithProps = appendToonProps(toonBase, mol, facePlan, frame.axes);
 
-    for (const mesh of [bs, st, sf, art, surf, flat, melted, splat, flow, flowArt, ...abstractMeshes, fur, coral, origami, wood, balloon, terrarium, botanical, ice, ...painterMeshes, toonWithProps]) {
+    for (const mesh of [bs, st, sf, art, surf, flat, melted, splat, flow, flowArt, ...abstractMeshes, fur, coral, origami, wood, balloon, terrarium, botanical, ice, slovakFolk, cicmany, ...painterMeshes, toonWithProps]) {
       expect(mesh.vertexCount).toBeGreaterThan(100);
       expect(mesh.indices.length).toBeGreaterThan(100);
       expect(mesh.elem.length).toBe(mesh.vertexCount * 4);
@@ -241,10 +245,10 @@ describe('Geometry builders & coordinate immutability', () => {
     expect(coordinateFingerprint(mol)).toBe(before);
   });
 
-  it('registers all 35 styles with unique ids', () => {
+  it('registers all 37 styles with unique ids', () => {
     const styles = allStyles();
-    expect(styles.length).toBe(35);
+    expect(styles.length).toBe(37);
     const ids = new Set(styles.map((s) => s.id));
-    expect(ids.size).toBe(35);
+    expect(ids.size).toBe(37);
   });
 });
