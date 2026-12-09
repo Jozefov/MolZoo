@@ -15,6 +15,7 @@ import type { KompotOptions } from '../geometry/kompotMesh';
 import type { BorneoOptions } from '../geometry/borneoMesh';
 import type { DimSumOptions } from '../geometry/dimsumMesh';
 import type { SpaghettiOptions } from '../geometry/spaghettiMesh';
+import type { ChildrenOptions } from '../geometry/childrenMesh';
 import type { PainterArtKind } from '../geometry/painterArtMesh';
 
 /** Ink (contour) parameters consumed by the shared screen-space composite pass. Widths are in
@@ -38,7 +39,7 @@ export interface InkParams {
   dissolveWidth: number;
 }
 
-export type MeshKind = 'smooth' | 'faceted' | 'melted' | 'splatter' | 'surface' | 'abstract' | 'fur' | 'coral' | 'origami' | 'wood' | 'balloon' | 'terrarium' | 'botanical' | 'ice' | 'slovakfolk' | 'cicmany' | 'kompot' | 'borneo' | 'dimsum' | 'spaghetti';
+export type MeshKind = 'smooth' | 'faceted' | 'melted' | 'splatter' | 'surface' | 'abstract' | 'fur' | 'coral' | 'origami' | 'wood' | 'balloon' | 'terrarium' | 'botanical' | 'ice' | 'slovakfolk' | 'cicmany' | 'kompot' | 'borneo' | 'dimsum' | 'spaghetti' | 'children';
 
 export interface PaletteConfig {
   /** Default two sRGB colours (0..1) passed to `uColA` and `uColB`. */
@@ -91,6 +92,8 @@ export interface ArtStyle {
   dimsum?: DimSumOptions;
   /** Italian spaghetti, meatballs, dripping marinara sauce & basil (for `mesh: 'spaghetti'`). */
   spaghetti?: SpaghettiOptions;
+  /** Hand-drawn colored-pencil and marker children's drawing illustration (for `mesh: 'children'`). */
+  children?: ChildrenOptions;
   /** Fine-art 3D appended sculpture elements activated in `Auto` mode (Dalí watches, Van Gogh starry swirls, Hokusai waves, etc.). */
   painterArt?: PainterArtKind;
   /** Force crisp flat per-triangle normals + facet IDs (e.g. Crystal, Origami). */
@@ -143,6 +146,7 @@ export interface ArtStyle {
     borneo?: BorneoOptions;
     dimsum?: DimSumOptions;
     spaghetti?: SpaghettiOptions;
+    children?: ChildrenOptions;
     surface?: import('../geometry/surface').SurfaceOptions;
     faceted?: boolean;
     stretch?: number;

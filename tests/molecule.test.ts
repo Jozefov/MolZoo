@@ -20,6 +20,7 @@ import { buildKompotMesh } from '../src/geometry/kompotMesh';
 import { buildBorneoMesh } from '../src/geometry/borneoMesh';
 import { buildDimSumMesh } from '../src/geometry/dimsumMesh';
 import { buildSpaghettiMesh } from '../src/geometry/spaghettiMesh';
+import { buildChildrenMesh } from '../src/geometry/childrenMesh';
 import { appendPainterArt, PainterArtKind } from '../src/geometry/painterArtMesh';
 import { appendToonProps, buildFaceAttribute, planFaces } from '../src/geometry/faces';
 import { buildSurface } from '../src/geometry/surface';
@@ -237,6 +238,7 @@ describe('Geometry builders & coordinate immutability', () => {
     const borneo = buildBorneoMesh(mol, { furStrands: 600, seed: 7, frameAxes: frame.axes });
     const dimsum = buildDimSumMesh(mol, { seed: 7, frameAxes: frame.axes });
     const spaghetti = buildSpaghettiMesh(mol, { strands: 3, seed: 7, frameAxes: frame.axes });
+    const children = buildChildrenMesh(mol, { seed: 7, frameAxes: frame.axes });
     const painterMeshes = (['dali', 'vangogh', 'hokusai', 'klimt', 'monet', 'picasso', 'sumie', 'kandinsky', 'okeeffe', 'schiele', 'davinci', 'warhol', 'mondrian', 'matisse', 'basquiat'] as PainterArtKind[]).map(
       (kind) => appendPainterArt(flow, mol, kind, { seed: 7, radius: frame.radius, frameAxes: frame.axes }),
     );
@@ -245,7 +247,7 @@ describe('Geometry builders & coordinate immutability', () => {
     toonBase.face = buildFaceAttribute(toonBase, mol, facePlan, frame.axes);
     const toonWithProps = appendToonProps(toonBase, mol, facePlan, frame.axes);
 
-    for (const mesh of [bs, st, sf, art, surf, flat, melted, splat, flow, flowArt, ...abstractMeshes, fur, coral, origami, wood, balloon, terrarium, botanical, ice, slovakFolk, cicmany, kompot, borneo, dimsum, spaghetti, ...painterMeshes, toonWithProps]) {
+    for (const mesh of [bs, st, sf, art, surf, flat, melted, splat, flow, flowArt, ...abstractMeshes, fur, coral, origami, wood, balloon, terrarium, botanical, ice, slovakFolk, cicmany, kompot, borneo, dimsum, spaghetti, children, ...painterMeshes, toonWithProps]) {
       expect(mesh.vertexCount).toBeGreaterThan(100);
       expect(mesh.indices.length).toBeGreaterThan(100);
       expect(mesh.elem.length).toBe(mesh.vertexCount * 4);
@@ -253,10 +255,10 @@ describe('Geometry builders & coordinate immutability', () => {
     expect(coordinateFingerprint(mol)).toBe(before);
   });
 
-  it('registers all 42 styles with unique ids', () => {
+  it('registers all 43 styles with unique ids', () => {
     const styles = allStyles();
-    expect(styles.length).toBe(42);
+    expect(styles.length).toBe(43);
     const ids = new Set(styles.map((s) => s.id));
-    expect(ids.size).toBe(42);
+    expect(ids.size).toBe(43);
   });
 });

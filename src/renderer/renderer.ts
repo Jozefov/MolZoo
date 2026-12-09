@@ -18,6 +18,7 @@ import { buildKompotMesh } from '../geometry/kompotMesh';
 import { buildBorneoMesh } from '../geometry/borneoMesh';
 import { buildDimSumMesh } from '../geometry/dimsumMesh';
 import { buildSpaghettiMesh } from '../geometry/spaghettiMesh';
+import { buildChildrenMesh } from '../geometry/childrenMesh';
 import { appendPainterArt } from '../geometry/painterArtMesh';
 import { cubistMesh } from '../geometry/cubist';
 import { meltMesh } from '../geometry/dali';
@@ -356,8 +357,9 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     const useBorneo = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && !useSlovakFolk && !useCicmany && !useKompot && rep === 'auto' && (style.mesh === 'borneo' || (artOn && !!style.art?.borneo));
     const useDimSum = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && !useSlovakFolk && !useCicmany && !useKompot && !useBorneo && rep === 'auto' && (style.mesh === 'dimsum' || (artOn && !!style.art?.dimsum));
     const useSpaghetti = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && !useSlovakFolk && !useCicmany && !useKompot && !useBorneo && !useDimSum && rep === 'auto' && (style.mesh === 'spaghetti' || (artOn && !!style.art?.spaghetti));
-    const useFlow = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && !useSlovakFolk && !useCicmany && !useKompot && !useBorneo && !useDimSum && !useSpaghetti && (rep === 'flow' || (rep === 'auto' && ((artOn && !!style.art?.flow) || !!style.flow)));
-    const useAbstract = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && !useSlovakFolk && !useCicmany && !useKompot && !useBorneo && !useDimSum && !useSpaghetti && !useFlow && rep === 'auto' && ((artOn && !!style.art?.abstract) || style.mesh === 'abstract');
+    const useChildren = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && !useSlovakFolk && !useCicmany && !useKompot && !useBorneo && !useDimSum && !useSpaghetti && rep === 'auto' && (style.mesh === 'children' || (artOn && !!style.art?.children));
+    const useFlow = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && !useSlovakFolk && !useCicmany && !useKompot && !useBorneo && !useDimSum && !useSpaghetti && !useChildren && (rep === 'flow' || (rep === 'auto' && ((artOn && !!style.art?.flow) || !!style.flow)));
+    const useAbstract = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && !useSlovakFolk && !useCicmany && !useKompot && !useBorneo && !useDimSum && !useSpaghetti && !useChildren && !useFlow && rep === 'auto' && ((artOn && !!style.art?.abstract) || style.mesh === 'abstract');
     const abstractOpts = artOn && style.art?.abstract ? style.art.abstract : style.abstract;
     const furOpts = artOn && style.art?.fur ? { ...(style.fur ?? {}), ...style.art.fur } : style.fur;
     const coralOpts = artOn && style.art?.coral ? { ...(style.coral ?? {}), ...style.art.coral } : style.coral;
@@ -373,6 +375,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     const borneoOpts = artOn && style.art?.borneo ? { ...(style.borneo ?? {}), ...style.art.borneo } : style.borneo;
     const dimsumOpts = artOn && style.art?.dimsum ? { ...(style.dimsum ?? {}), ...style.art.dimsum } : style.dimsum;
     const spaghettiOpts = artOn && style.art?.spaghetti ? { ...(style.spaghetti ?? {}), ...style.art.spaghetti } : style.spaghetti;
+    const childrenOpts = artOn && style.art?.children ? { ...(style.children ?? {}), ...style.art.children } : style.children;
     const flowOpts = artOn && style.art?.flow ? { ...(style.flow ?? {}), ...style.art.flow } : style.flow;
     const defaultBlobOpts: SurfaceOptions = { sigma: 0.80, iso: 0.26, spacing: 0.21, bondBridges: true, swellHetero: 1.16, softProbe: true };
     const surfaceOpts =
@@ -392,10 +395,10 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     };
 
     const usePainterArt = rep === 'auto' && !!style.painterArt;
-    const usesSeed = style.deformable || style.mesh === 'splatter' || usePainterArt || useAbstract || useFur || useCoral || useOrigami || useWood || useBalloon || useTerrarium || useBotanical || useIce || useSlovakFolk || useCicmany || useKompot || useBorneo || useDimSum || useSpaghetti || useFlow || (useSurface && ((surfaceOpts?.irregular ?? 0) > 0 || (surfaceOpts?.budding ?? 0) > 0));
+    const usesSeed = style.deformable || style.mesh === 'splatter' || usePainterArt || useAbstract || useFur || useCoral || useOrigami || useWood || useBalloon || useTerrarium || useBotanical || useIce || useSlovakFolk || useCicmany || useKompot || useBorneo || useDimSum || useSpaghetti || useChildren || useFlow || (useSurface && ((surfaceOpts?.irregular ?? 0) > 0 || (surfaceOpts?.budding ?? 0) > 0));
     const key = [
       style.mesh,
-      useSurface ? (isSurfaceAOStyle ? 'surf' : 'surfPaint') : useFur ? 'fur' : useCoral ? 'coral' : useOrigami ? 'origami' : useWood ? 'wood' : useBalloon ? 'balloon' : useTerrarium ? 'terrarium' : useBotanical ? 'botanical' : useIce ? 'ice' : useSlovakFolk ? 'slovakfolk' : useCicmany ? 'cicmany' : useKompot ? 'kompot' : useBorneo ? 'borneo' : useDimSum ? 'dimsum' : useSpaghetti ? 'spaghetti' : useFlow ? 'flow' : useAbstract ? 'abs' : meshRep,
+      useSurface ? (isSurfaceAOStyle ? 'surf' : 'surfPaint') : useFur ? 'fur' : useCoral ? 'coral' : useOrigami ? 'origami' : useWood ? 'wood' : useBalloon ? 'balloon' : useTerrarium ? 'terrarium' : useBotanical ? 'botanical' : useIce ? 'ice' : useSlovakFolk ? 'slovakfolk' : useCicmany ? 'cicmany' : useKompot ? 'kompot' : useBorneo ? 'borneo' : useDimSum ? 'dimsum' : useSpaghetti ? 'spaghetti' : useChildren ? 'children' : useFlow ? 'flow' : useAbstract ? 'abs' : meshRep,
       usePainterArt ? 'pa:' + style.painterArt : '',
       showH ? 'H' : 'noH',
       withFaces ? 'f' : '',
@@ -416,6 +419,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       JSON.stringify(borneoOpts ?? {}),
       JSON.stringify(dimsumOpts ?? {}),
       JSON.stringify(spaghettiOpts ?? {}),
+      JSON.stringify(childrenOpts ?? {}),
       JSON.stringify(flowOpts ?? {}),
       JSON.stringify(abstractOpts ?? {}),
       JSON.stringify(surfaceOpts ?? {}),
@@ -468,6 +472,8 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       m = buildDimSumMesh(mol, { ...(dimsumOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
     } else if (useSpaghetti) {
       m = buildSpaghettiMesh(mol, { ...(spaghettiOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
+    } else if (useChildren) {
+      m = buildChildrenMesh(mol, { ...(childrenOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
     } else if (useFlow) {
       m = buildFlowRibbon(mol, { ...(flowOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
       if (style.faces) {
