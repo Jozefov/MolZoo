@@ -1,4 +1,4 @@
-import { loadMolecule, LoadMetadata } from '../io/load';
+import { loadMolecule, LoadMetadata, serializeSdf } from '../io/load';
 import { fetchFromPubChem, fetchNaturalProduct, suggestCompounds } from '../io/databases';
 import { CURATED_SAMPLES, DEFAULT_EXEMPLAR_IDS, EXTRA_NATURAL_PRODUCTS } from '../io/naturalProducts';
 import { coordinateFingerprint, Molecule } from '../model/molecule';
@@ -149,7 +149,7 @@ export class App {
     this.settings.asciiAmount = num(this.settings.asciiAmount, 0.5, 0, 1);
 
     const canvas = h('canvas', { id: 'view', tabindex: '0', 'aria-label': 'Molecule view. Drag to rotate, scroll to zoom, right-drag to pan.' }) as HTMLCanvasElement;
-    const main = h('main', {}, canvas, h('div', { class: 'drop hidden', id: 'drop' }, 'Drop an .sdf / .mol / .mol2 / .xyz / .pdb file'));
+    const main = h('main', {}, canvas, h('div', { class: 'drop hidden', id: 'drop' }, 'Drop .sdf / .mol / .mol2 / .cif / .xyz / .pdb / .smi'));
     const ui = this.buildPanel();
     main.append(ui.top, this.els.status, this.els.error);
     root.append(main, ui.dock, ui.scrim, ui.drawer);
@@ -180,10 +180,10 @@ export class App {
 
   private buildPanel(): { top: HTMLElement; dock: HTMLElement; drawer: HTMLElement; scrim: HTMLElement } {
     const els = this.els;
-    const file = h('input', { type: 'file', accept: '.sdf,.mol,.mol2,.xyz,.pdb', class: 'hidden', id: 'file' }) as HTMLInputElement;
+    const file = h('input', { type: 'file', accept: '.sdf,.mol,.mol2,.xyz,.pdb,.cif,.mmcif,.smi,.smiles', class: 'hidden', id: 'file' }) as HTMLInputElement;
     file.addEventListener('change', async () => {
       const f = file.files?.[0];
-      if (f) await this.loadText(await f.text(), f.name).catch(() => undefined);
+      if (f) await this.loadUploadedFile(f);
       file.value = '';
     });
 
@@ -409,6 +409,8 @@ export class App {
     els.hint.addEventListener('click', () => file.click());
 
     const openBtn = h('button', {}, 'Open file…');
+    const downloadSdfBtn = h('button', { type: 'button', title: 'Download the loaded 3D molecule structure as standard .sdf' }, 'Download .sdf');
+    downloadSdfBtn.addEventListener('click', () => this.downloadSDF());
     openBtn.addEventListener('click', () => file.click());
     const searchBtn = h('button', {}, 'Search');
     const moreBtn = h('button', { id: 'moreBtn', class: 'round', 'aria-label': 'More', 'aria-expanded': 'false', title: 'More' }, '···');
@@ -432,7 +434,7 @@ export class App {
         h('div', { class: 'row nowrap' }, npInput, npBtn),
         npQuick,
         sampleSel,
-        h('div', { class: 'row' }, openBtn, file),
+        h('div', { class: 'row' }, openBtn, downloadSdfBtn, file),
       ),
       h('section', {}, h('h2', {}, 'Picture'), h('div', { class: 'row' }, h('label', {}, 'Seed ', seed), size), h('div', { class: 'row' }, clearBox), h('div', { class: 'row' }, resetBtn, camBtn, galleryBtn)),
       h('section', {}, h('h2', {}, 'Light'), h('div', { class: 'row light' }, lightPad, h('div', { class: 'lightside' }, lightOn, h('div', { class: 'row' }, lightAdd, lightDel, lightColor)))),
@@ -728,7 +730,7 @@ export class App {
     if (!m) return;
     this.els.info.innerHTML = '';
     const formulaPretty = formatSubscripts(m.formula);
-    this.els.name.textContent = `${m.id} · ${formulaPretty}`;
+    this.els.name.textContent = `${m.id} · ${formulaPretty} · ${Math.round(m.molecularWeight)} Da`;
     const line = (k: string, v: string | Node) => this.els.info.append(h('div', {}, h('b', {}, k + ': '), v));
     line('Name', `${m.id}${this.fileName ? ` (${this.fileName})` : ''}`);
     if (m.title && m.title !== m.id) line('IUPAC / Title', m.title);
@@ -952,6 +954,35 @@ export class App {
     this.saveSettings();
   }
 
+  async loadUploadedFile(f: File) {
+    const text = await f.text();
+    const lower = f.name.toLowerCase();
+    if (lower.endsWith('.smi') || lower.endsWith('.smiles')) {
+      const firstLine = text.replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim()).find((l) => l && !l.startsWith('#'));
+      const smiles = firstLine?.split(/\s+/)[0];
+      if (!smiles) {
+        this.showError('SMILES file is empty.');
+        return;
+      }
+      await this.fetchPubChem(smiles);
+      return;
+    }
+    await this.loadText(text, f.name).catch(() => undefined);
+  }
+
+  downloadSDF() {
+    if (!this.molecule) return;
+    const sdf = serializeSdf(this.molecule);
+    const blob = new Blob([sdf], { type: 'chemical/x-mdl-sdfile;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const slug = this.molecule.id.replace(/[^A-Za-z0-9._-]+/g, '-');
+    const a = h('a', { href: url, download: `${slug}.sdf` }) as HTMLAnchorElement;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   async downloadPNG() {
     if (!this.molecule) return;
     const n = this.settings.exportSize;
@@ -1148,7 +1179,7 @@ export class App {
       e.preventDefault();
       drop.classList.add('hidden');
       const f = e.dataTransfer?.files?.[0];
-      if (f) await this.loadText(await f.text(), f.name).catch(() => undefined);
+      if (f) await this.loadUploadedFile(f);
     });
   }
 

@@ -48,23 +48,42 @@ vec3 shadeSurface(Surface s){
 
   vec3 c;
   if (s.ss > 4.5) {
-    // ss = 5: Perched 3D colorful butterfly! Painted-lady / monarch iridescent orange, turquoise & dark veins!
+    // ss = 5: Three exquisite multi-species 3D butterflies (Blue Morpho, Sunset Monarch, Orchid Swallowtail)!
     if (vTone < 0.02) {
-      // Dark velvety butterfly body & antennae
-      c = lin(vec3(0.10, 0.08, 0.07)) * (0.4 + 0.7 * L);
+      c = lin(vec3(0.08, 0.06, 0.06)) * (0.4 + 0.7 * L);
     } else {
+      float sp = mod(floor(s.run.y + 0.5), 3.0);
       float rad = uVal;
-      float vein = abs(sin(vTone * 18.0 + rad * 4.0));
-      vec3 wingOrange = lin(vec3(0.95, 0.36, 0.14));
-      vec3 wingTeal   = lin(vec3(0.18, 0.78, 0.82));
-      vec3 wingCream  = lin(vec3(0.98, 0.94, 0.84));
-      vec3 wingBlack  = lin(vec3(0.06, 0.05, 0.06));
-      vec3 col = mix(wingTeal, wingOrange, smoothstep(0.18, 0.72, vTone));
-      col = mix(col, wingCream, smoothstep(0.76, 0.92, rad) * (1.0 - smoothstep(0.92, 0.99, rad)));
-      // Dark wing margin border & delicate veins
-      float border = smoothstep(0.84, 0.96, rad) + (1.0 - smoothstep(0.0, 0.14, vein)) * 0.55;
-      col = mix(col, wingBlack, clamp(border, 0.0, 0.92));
-      c = col * (0.55 + 0.65 * L) + col * fres * 0.32;
+      float vein = abs(sin(vTone * 22.0 + rad * 3.5));
+      float pearlDots = (1.0 - smoothstep(0.03, 0.06, length(vec2((rad - 0.90) * 1.4, fract(vTone * 9.0) - 0.5) * 0.35))) * step(0.84, rad);
+      vec3 wingBlack = lin(vec3(0.05, 0.04, 0.06));
+      vec3 wingPearl = lin(vec3(0.98, 0.96, 0.90));
+      vec3 col;
+      if (sp < 0.5) {
+        // 0: Electric Blue Morpho — luminous sapphire-cyan iridescent wings!
+        vec3 deepBlue = lin(vec3(0.06, 0.34, 0.92));
+        vec3 cyanGlow = lin(vec3(0.16, 0.86, 0.98));
+        col = mix(deepBlue, cyanGlow, smoothstep(0.15, 0.75, rad) * (0.55 + 0.45 * fres));
+      } else if (sp < 1.5) {
+        // 1: Sunset Monarch — glowing fiery tangerine & gold with teal accents!
+        vec3 amber  = lin(vec3(0.99, 0.64, 0.10));
+        vec3 orange = lin(vec3(0.96, 0.28, 0.08));
+        col = mix(amber, orange, smoothstep(0.18, 0.78, vTone));
+      } else {
+        // 2: Orchid Swallowtail — luminous magenta-violet & sunny lemon-gold with shimmering teal eye-spot!
+        vec3 orchid = lin(vec3(0.88, 0.26, 0.76));
+        vec3 lemon  = lin(vec3(0.98, 0.88, 0.24));
+        vec3 tealEye = lin(vec3(0.14, 0.88, 0.82));
+        col = mix(orchid, lemon, smoothstep(0.20, 0.78, vTone));
+        float ocellus = 1.0 - smoothstep(0.08, 0.13, length(vec2(rad - 0.62, vTone - 0.30)));
+        col = mix(col, tealEye, ocellus * 0.9);
+      }
+      // Crisp dark scalloped wing border + delicate translucent veins + pearly margin spots!
+      float border = smoothstep(0.80, 0.93, rad);
+      float veinMask = (1.0 - smoothstep(0.0, 0.11, vein)) * 0.45 * (1.0 - border);
+      col = mix(col, wingBlack, clamp(border + veinMask, 0.0, 0.94));
+      col = mix(col, wingPearl, pearlDots * 0.92);
+      c = col * (0.56 + 0.64 * L) + col * fres * 0.42;
     }
   } else if (s.ss > 3.5) {
     // ss = 4: Pastel pink/lavender heather wildflower spikes & tiny crisp white star blooms!

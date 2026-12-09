@@ -26,10 +26,13 @@ export interface CoralOptions {
   plates?: number;
   /** Number of waving sea-anemone tentacle bouquets (default 20). */
   anemones?: number;
+  /** Number of 3D Nemo clownfish swimming around the reef (default 3). */
+  fish?: number;
   /** Scale multiplier for reef outgrowths (default 1.05). */
   growth?: number;
   showHydrogens?: boolean;
   seed?: number;
+  frameAxes?: [[number, number, number], [number, number, number], [number, number, number]];
 }
 
 type V = [number, number, number];
@@ -42,6 +45,7 @@ const cross = (a: V, b: V): V => [
   a[2] * b[0] - a[0] * b[2],
   a[0] * b[1] - a[1] * b[0],
 ];
+const len = (a: V) => Math.hypot(a[0], a[1], a[2]);
 const norm = (a: V): V => {
   const l = Math.hypot(a[0], a[1], a[2]) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
@@ -494,6 +498,147 @@ export function buildCoralMesh(mol: Molecule, options: CoralOptions = {}): MeshD
       }
       addOrganicTube(tPts, 0.082 * growth, 0.044 * growth, 7, 2, sp.comp, sp.atomId, pid, 1.0, true);
     }
+  }
+
+  // 6) Playful 3D Pixar "Nemo" Clownfish swimming gracefully in side-profile across the living coral reef (`ss = 3`)!
+  const viewX: V = norm(options.frameAxes?.[0] ?? [1, 0, 0]);
+  const viewY: V = norm(options.frameAxes?.[1] ?? [0, 1, 0]);
+  const viewZ: V = norm(options.frameAxes?.[2] ?? [0, 0, 1]);
+
+  const addClownfish = (center: V, swimDir: V, scale: number, pid: number) => {
+    const fwd = norm(swimDir);
+    let up = sub(viewY, mul(fwd, dot(viewY, fwd)));
+    if (len(up) < 0.12) up = sub(viewZ, mul(fwd, dot(viewZ, fwd)));
+    up = norm(up);
+    const side = norm(cross(fwd, up));
+    up = norm(cross(side, fwd));
+
+    const bodyLen = 1.65 * scale;
+    const bodyH = 0.46 * scale;
+    const bodyW = 0.25 * scale;
+
+    // 6a) Plump, gently swimming S-curved clownfish body + flared caudal tail fin!
+    // u = 0 (snout nose) -> 0.78 (tail peduncle) -> 1.0 (flared rounded tail fin edge!)
+    const NU = 16;
+    const NV = 16;
+    const base = P.length / 3;
+    for (let iu = 0; iu <= NU; iu++) {
+      const u = iu / NU;
+      // Cute tail wag S-curve!
+      const wag = Math.sin(u * Math.PI * 1.65 + pid) * 0.14 * scale * u * u;
+      let hProf: number;
+      let wProf: number;
+      if (u <= 0.78) {
+        // Plump teardrop clownfish torso (nose u=0 -> fat belly u=0.35 -> narrow tail wrist u=0.78)
+        const t = u / 0.78;
+        hProf = Math.sin(Math.pow(t, 0.65) * Math.PI) * 0.92 + (t > 0.85 ? 0.16 : 0);
+        wProf = Math.sin(Math.pow(t, 0.72) * Math.PI) * 0.95;
+      } else {
+        // Broad rounded clownfish fan tail fin (u = 0.78..1.0)!
+        const tf = (u - 0.78) / 0.22;
+        hProf = 0.24 + 0.68 * Math.sin(tf * Math.PI * 0.72);
+        wProf = 0.16 * (1 - 0.72 * tf);
+      }
+      if (iu === 0) { hProf = 0.02; wProf = 0.02; }
+      if (iu === NU) { wProf = 0.012; }
+
+      const spine = add(add(center, mul(fwd, (0.45 - u) * bodyLen)), mul(side, wag));
+      for (let iv = 0; iv <= NV; iv++) {
+        const v = iv / NV; // 0 = top dorsal spine, 0.25 = right flank, 0.5 = belly, 0.75 = left flank
+        const ang = v * Math.PI * 2;
+        const cy = Math.cos(ang); // +1 top, -1 belly
+        const cx = Math.sin(ang); // +1 right flank, -1 left flank
+        const pos = add(add(spine, mul(up, cy * bodyH * hProf)), mul(side, cx * bodyW * wProf));
+        const nrm = norm(add(add(mul(up, cy / Math.max(0.15, hProf)), mul(side, cx / Math.max(0.12, wProf))), mul(fwd, iu === 0 ? 1.5 : 0)));
+        // Pack `cy` in `hetW` (`s.phys.w`) and `u` (nose=0..tail=1) in `run.x` so shader paints Nemo's exact stripes & shiny eyes!
+        pushVert(pos, nrm, fwd, 0, 0, 3, u, pid, 0.08, cy, spine);
+      }
+    }
+    const stride = NV + 1;
+    for (let iu = 0; iu < NU; iu++) {
+      for (let iv = 0; iv < NV; iv++) {
+        const a0 = base + iu * stride + iv;
+        IDX.push(a0, a0 + stride, a0 + 1, a0 + 1, a0 + stride, a0 + stride + 1);
+      }
+    }
+
+    // 6b) Sculpted double-sided Dorsal Crest Fin + Ventral Fin + Cute Flapping Pectoral Fins!
+    const addFin = (pts: [V, number][], nHint: V, finTag: number) => {
+      for (const sgn of [1, -1]) {
+        const fn = mul(norm(nHint), sgn);
+        const fBase = P.length / 3;
+        for (const [pt, edgeDist] of pts) {
+          // Encode `finTag` (> 1.5) in hetW (`s.phys.w`) & `edgeDist` (0=root..1=black fin tip) in `run.x`!
+          pushVert(add(pt, mul(fn, 0.012 * scale)), fn, fwd, 0, 0, 3, edgeDist, pid, 0.05, finTag, center);
+        }
+        for (let k = 1; k < pts.length - 1; k++) {
+          if (sgn > 0) IDX.push(fBase, fBase + k, fBase + k + 1);
+          else IDX.push(fBase, fBase + k + 1, fBase + k);
+        }
+      }
+    };
+
+    // Rounded clownfish twin-lobed dorsal crest fin on top back!
+    addFin(
+      [
+        [add(add(center, mul(fwd, 0.14 * bodyLen)), mul(up, bodyH * 0.62)), 0.0],
+        [add(add(center, mul(fwd, 0.06 * bodyLen)), mul(up, bodyH * 1.24)), 1.0],
+        [add(add(center, mul(fwd, -0.10 * bodyLen)), mul(up, bodyH * 1.15)), 0.95],
+        [add(add(center, mul(fwd, -0.24 * bodyLen)), mul(up, bodyH * 1.08)), 1.0],
+        [add(add(center, mul(fwd, -0.32 * bodyLen)), mul(up, bodyH * 0.42)), 0.0],
+      ],
+      side,
+      2.5,
+    );
+    // Cute rounded pectoral side fins (slightly asymmetric like Nemo's lucky fin!)
+    for (const fSide of [-1, 1]) {
+      const lucky = fSide < 0 ? 0.78 : 1.08;
+      const root = add(add(center, mul(fwd, 0.08 * bodyLen)), add(mul(side, fSide * bodyW * 0.72), mul(up, -bodyH * 0.16)));
+      const out = norm(add(add(mul(side, fSide * 0.78), mul(fwd, -0.45)), mul(up, -0.25)));
+      const finUp = norm(cross(out, mul(fwd, fSide)));
+      addFin(
+        [
+          [root, 0.0],
+          [add(add(root, mul(out, 0.36 * scale * lucky)), mul(up, 0.16 * scale * lucky)), 0.92],
+          [add(root, mul(out, 0.46 * scale * lucky)), 1.0],
+          [add(add(root, mul(out, 0.34 * scale * lucky)), mul(up, -0.18 * scale * lucky)), 0.94],
+        ],
+        finUp,
+        2.5,
+      );
+    }
+  };
+
+  // Place 3 playful Nemo clownfish swimming right outside the reef around exposed lobes & anemones!
+  const nFish = options.fish ?? 3;
+  // Compute reef bounding center & radius so clownfish swim clearly in open water right beside the coral!
+  let cMinX = Infinity, cMaxX = -Infinity, cMinY = Infinity, cMaxY = -Infinity, cMinZ = Infinity, cMaxZ = -Infinity;
+  for (let i = 0; i < nCoreVerts; i++) {
+    const x = P[3 * i], y = P[3 * i + 1], z = P[3 * i + 2];
+    if (x < cMinX) cMinX = x; if (x > cMaxX) cMaxX = x;
+    if (y < cMinY) cMinY = y; if (y > cMaxY) cMaxY = y;
+    if (z < cMinZ) cMinZ = z; if (z > cMaxZ) cMaxZ = z;
+  }
+  const reefCtr: V = [(cMinX + cMaxX) * 0.5, (cMinY + cMaxY) * 0.5, (cMinZ + cMaxZ) * 0.5];
+  const reefRad = Math.max(3.5, Math.hypot(cMaxX - cMinX, cMaxY - cMinY, cMaxZ - cMinZ) * 0.48);
+
+  const fishSlots: { ang: number; elev: number; zOff: number; sc: number; dirSign: number }[] = [
+    { ang: 0.72, elev: 0.62, zOff: 0.35, sc: 1.12, dirSign: -1 }, // Hero Nemo swimming playfully across upper-right!
+    { ang: 2.55, elev: 0.42, zOff: 0.28, sc: 0.86, dirSign: 1 },  // Companion clownfish near upper-left!
+    { ang: -0.95, elev: -0.35, zOff: 0.38, sc: 0.78, dirSign: -1 }, // Little Marlin/Nemo gliding near lower-right!
+  ];
+  for (let fi = 0; fi < Math.min(nFish, fishSlots.length); fi++) {
+    const sl = fishSlots[fi];
+    const dist = reefRad * (0.96 + 0.14 * hash(fi * 29 + seed));
+    const fPos = add(
+      reefCtr,
+      add(
+        add(mul(viewX, Math.cos(sl.ang) * dist), mul(viewY, sl.elev * reefRad * 0.85)),
+        mul(viewZ, sl.zOff * reefRad * 0.65),
+      ),
+    );
+    const swimDir = norm(add(add(mul(viewX, sl.dirSign * 0.94), mul(viewY, 0.24 * (fi % 2 === 0 ? 1 : -1))), mul(viewZ, 0.18)));
+    addClownfish(fPos, swimDir, sl.sc * growth, pieceCursor++);
   }
 
   return {

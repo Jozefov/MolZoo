@@ -36,11 +36,21 @@ export function parseSdf(text: string, fileName = 'molecule.sdf'): RawMolecule {
     let inAtoms = false;
     let inBonds = false;
     const idToIdx = new Map<number, number>();
+    let cont = '';
     for (; cursor < lines.length; cursor++) {
       const line = lines[cursor];
       if (line.startsWith('M  END')) { cursor++; break; }
       if (!line.startsWith('M  V30')) continue;
-      const body = line.slice(6).trim();
+      let body = line.slice(6).trim();
+      // Official V3000 line continuation: trailing '-' merges with the next M  V30 line
+      if (body.endsWith('-')) {
+        cont += body.slice(0, -1);
+        continue;
+      }
+      if (cont) {
+        body = cont + body;
+        cont = '';
+      }
       if (body === 'BEGIN ATOM') { inAtoms = true; continue; }
       if (body === 'END ATOM') { inAtoms = false; continue; }
       if (body === 'BEGIN BOND') { inBonds = true; continue; }
@@ -52,6 +62,7 @@ export function parseSdf(text: string, fileName = 'molecule.sdf'): RawMolecule {
         const x = parseFloat(parts[2]);
         const y = parseFloat(parts[3]);
         const z = parseFloat(parts[4]);
+        if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
         let charge = 0;
         for (const p of parts.slice(5)) {
           const m = /^CHG=(-?\d+)$/.exec(p);
@@ -82,6 +93,9 @@ export function parseSdf(text: string, fileName = 'molecule.sdf'): RawMolecule {
       const x = parseFloat(l.slice(0, 10));
       const y = parseFloat(l.slice(10, 20));
       const z = parseFloat(l.slice(20, 30));
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+        throw new MoleculeParseError(`Invalid atom coordinates at line ${cursor}: "${l}"`);
+      }
       const element = l.slice(31, 34).trim() || l.trim().split(/\s+/)[3] || 'C';
       const chgCode = parseInt(l.slice(36, 39).trim(), 10) || 0;
       atoms.push({ element, x, y, z, charge: parseV2000Charge(chgCode) });

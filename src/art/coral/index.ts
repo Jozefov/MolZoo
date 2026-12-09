@@ -10,9 +10,9 @@ export const coralStyle: ArtStyle = {
   id: 'coral',
   label: 'Coral Reef',
   category: 'sculptural',
-  technique: 'Living 3D coral reef ecosystem: 3D-sculpted brain-coral ridges, branching staghorn coral, ruffled plating shelves, clustered polyp chimneys and blooming sea anemones.',
+  technique: 'Living 3D coral reef ecosystem: 3D-sculpted brain-coral ridges, branching staghorn coral, ruffled plating shelves, clustered polyp chimneys, blooming sea anemones and swimming 3D Nemo clownfish!',
   mesh: 'coral',
-  coral: { antlers: 42, corallites: 28, plates: 14, anemones: 22, growth: 1.12 },
+  coral: { antlers: 42, corallites: 28, plates: 14, anemones: 22, fish: 3, growth: 1.12 },
   palette: {
     colors: [[0.94, 0.36, 0.28], [0.98, 0.76, 0.34]],
     presets: [
@@ -52,7 +52,44 @@ vec3 shadeSurface(Surface s){
   float micro = 0.88 + 0.22 * mineral;
 
   vec3 c;
-  if (s.ss > 1.5) {
+  if (s.ss > 2.5) {
+    // ss = 3: Playful 3D Pixar "Nemo" Clownfish! Bright tangerine-orange, 3 white bands with crisp black borders, black fin tips & shiny eyes!
+    vec3 nemoOrange = lin(vec3(1.0, 0.36, 0.06));
+    vec3 nemoWhite  = lin(vec3(0.99, 0.98, 0.95));
+    vec3 nemoBlack  = lin(vec3(0.04, 0.04, 0.05));
+    float tag = s.phys.w;
+    if (tag > 1.5) {
+      // Dorsal & pectoral fins: bright orange fading cleanly to crisp jet-black Nemo fin borders!
+      vec3 finCol = mix(nemoOrange, nemoBlack, smoothstep(0.62, 0.90, uVal));
+      c = finCol * (0.58 + 0.56 * L) + vec3(0.95) * blinn(s.n, s.v, 48.0) * 0.28;
+    } else {
+      // Clownfish torso & tail fin (uVal = 0 nose -> 1 tail tip, tag = vertical height -1 belly..+1 top)
+      float band1 = 1.0 - smoothstep(0.050, 0.064, abs(uVal - 0.25));
+      float band2 = 1.0 - smoothstep(0.058, 0.072, abs(uVal - 0.51));
+      float band3 = 1.0 - smoothstep(0.036, 0.048, abs(uVal - 0.75));
+      float whiteBand = clamp(band1 + band2 + band3, 0.0, 1.0);
+      // Thin crisp black outline bordering every white Nemo stripe + black tail fin edge!
+      float blk1 = (1.0 - smoothstep(0.064, 0.084, abs(uVal - 0.25))) * (1.0 - band1);
+      float blk2 = (1.0 - smoothstep(0.072, 0.094, abs(uVal - 0.51))) * (1.0 - band2);
+      float blk3 = (1.0 - smoothstep(0.048, 0.068, abs(uVal - 0.75))) * (1.0 - band3);
+      float tailBlk = smoothstep(0.90, 0.98, uVal);
+      float blackEdge = clamp(blk1 + blk2 + blk3 + tailBlk, 0.0, 1.0);
+
+      vec3 col = mix(nemoOrange, nemoWhite, whiteBand);
+      col = mix(col, nemoBlack, blackEdge);
+
+      // Cute shiny clownfish eyes on both flanks near the snout (uVal ~ 0.13, tag ~ 0.22)!
+      float eyeDist = length(vec2((uVal - 0.13) * 1.8, (tag - 0.22) * 0.55));
+      float eyeIris = 1.0 - smoothstep(0.055, 0.072, eyeDist);
+      float eyePupil = 1.0 - smoothstep(0.032, 0.044, eyeDist);
+      float eyeGlint = 1.0 - smoothstep(0.012, 0.022, length(vec2((uVal - 0.12) * 1.8, (tag - 0.27) * 0.55)));
+      col = mix(col, lin(vec3(0.98, 0.76, 0.22)), eyeIris);
+      col = mix(col, nemoBlack, eyePupil);
+      col = mix(col, nemoWhite, eyeGlint);
+
+      c = col * (0.55 + 0.58 * L + 0.16 * rimL) + vec3(1.0, 0.96, 0.92) * blinn(s.n, s.v, 64.0) * 0.42;
+    }
+  } else if (s.ss > 1.5) {
     // Sea-anemone waving tentacles: soft glowing marine flesh with luminous backlit bulb tips!
     vec3 tentBase = mix(reefCol, anemCol, 0.62);
     vec3 tentTip = mix(anemCol * 1.45, vec3(1.0, 0.97, 0.90), 0.42);

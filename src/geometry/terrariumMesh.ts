@@ -550,69 +550,139 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
   }
 
   // =========================================================================
-  // 6. SIGNATURE 3D PERCHED BUTTERFLY ON HIGHEST WOOD PEAK (`ss = 5`)
+  // 6. THREE EXQUISITE SCULPTED MULTI-SPECIES 3D BUTTERFLIES (`ss = 5`)
+  //    (Blue Morpho, Sunset Monarch & Orchid Swallowtail — perched & fluttering!)
   // =========================================================================
-  if (options.butterfly !== false && highestPeakPos) {
-    const pid = pieceCursor++;
-    // Rest butterfly right ON the splintered peak tip (zero floating gap!)
-    const perch = add(highestPeakPos, mul(viewY, 0.02));
-    // Face slightly toward the camera & right, perched delicately with wings V-angled upward!
-    const bFwd = norm(add(mul(viewX, 0.72), mul(viewZ, 0.42)));
+  const addBeautifulButterfly = (
+    perchPos: V,
+    fwdHint: V,
+    scale: number,
+    speciesIdx: number,
+    wingSpread: number,
+  ) => {
+    // Encode species (0=Morpho, 1=Monarch, 2=Orchid Swallowtail) directly in pid % 3!
+    const pid = pieceCursor + (3 - (pieceCursor % 3)) + (speciesIdx % 3);
+    pieceCursor = pid + 3;
+
+    const bFwd = norm(fwdHint);
     const bUp = norm(sub(viewY, mul(bFwd, dot(viewY, bFwd))));
     const bSide = norm(cross(bFwd, bUp));
-    const bScale = 1.05;
 
-    // Tiny slender butterfly body
-    const bodyBack = add(perch, mul(bFwd, -0.32 * bScale));
-    const bodyHead = add(perch, mul(bFwd, 0.28 * bScale));
-    emitBlade(bodyBack, bFwd, mul(bUp, -0.05), 0.62 * bScale, 0.055 * bScale, 5, 0.0, pid, 0, 0);
+    // Slender dark butterfly thorax & abdomen + tiny head
+    const bodyBack = add(perchPos, mul(bFwd, -0.34 * scale));
+    const bodyHead = add(perchPos, mul(bFwd, 0.28 * scale));
+    emitBlade(bodyBack, bFwd, mul(bUp, -0.04), 0.64 * scale, 0.048 * scale, 5, 0.0, pid, 0, 0);
 
-    // Build graceful multi-facet sculpted butterfly wings (forewing + scalloped hindwing on left & right!)
+    // Smoothly sculpted organic 10-point scalloped forewing & 9-point rounded teardrop hindwing!
     for (const wingSign of [-1, 1]) {
-      // V-dihedral upward poise (left wing slightly higher than right for lifelike animation!)
-      const wingPitch = wingSign > 0 ? 0.62 : 0.85;
-      const wOut = norm(add(mul(bSide, wingSign * Math.cos(wingPitch)), mul(bUp, Math.sin(wingPitch))));
+      const pitch = wingSpread + (wingSign > 0 ? 0.08 : 0.22);
+      const wOut = norm(add(mul(bSide, wingSign * Math.cos(pitch)), mul(bUp, Math.sin(pitch))));
       const wNorm = norm(cross(bFwd, mul(wOut, wingSign)));
 
-      // Forewing polygon fan (5 scalloped control points around wing root)
-      const rootF = add(perch, mul(bFwd, 0.08 * bScale));
-      const forePts: [V, number, number][] = [
-        [add(add(rootF, mul(bFwd, 0.42 * bScale)), mul(wOut, 0.32 * bScale)), 0.4, 0.9],
-        [add(add(rootF, mul(bFwd, 0.56 * bScale)), mul(wOut, 0.98 * bScale)), 1.0, 0.95], // dramatic forewing apex!
-        [add(add(rootF, mul(bFwd, 0.18 * bScale)), mul(wOut, 0.92 * bScale)), 0.95, 0.55],
-        [add(add(rootF, mul(bFwd, -0.14 * bScale)), mul(wOut, 0.64 * bScale)), 0.65, 0.25],
-        [add(add(rootF, mul(bFwd, -0.16 * bScale)), mul(wOut, 0.16 * bScale)), 0.2, 0.1],
-      ];
-      // Hindwing polygon fan
-      const rootH = add(perch, mul(bFwd, -0.06 * bScale));
-      const hindPts: [V, number, number][] = [
-        [add(add(rootH, mul(bFwd, 0.02 * bScale)), mul(wOut, 0.62 * bScale)), 0.65, 0.55],
-        [add(add(rootH, mul(bFwd, -0.26 * bScale)), mul(wOut, 0.72 * bScale)), 0.85, 0.30],
-        [add(add(rootH, mul(bFwd, -0.52 * bScale)), mul(wOut, 0.46 * bScale)), 0.70, 0.12],
-        [add(add(rootH, mul(bFwd, -0.44 * bScale)), mul(wOut, 0.12 * bScale)), 0.30, 0.05],
+      // Smooth curved butterfly wing contour helper: evaluates (fwd, out, camber) + (uRad, vSpan)
+      const rootF = add(perchPos, mul(bFwd, 0.09 * scale));
+      const foreCurve: [number, number, number, number][] = [
+        // [fwdOff, outOff, uRad, vSpan] — smooth graceful sweeping arch to rounded apex & scalloped outer margin!
+        [0.24, 0.14, 0.30, 0.96],
+        [0.44, 0.42, 0.56, 0.98],
+        [0.58, 0.78, 0.86, 0.96],
+        [0.54, 1.06, 1.00, 0.86], // silky rounded forewing apex!
+        [0.34, 1.08, 0.98, 0.70],
+        [0.14, 0.96, 0.94, 0.56],
+        [-0.04, 0.82, 0.86, 0.42],
+        [-0.16, 0.60, 0.70, 0.28],
+        [-0.18, 0.30, 0.40, 0.16],
+        [-0.14, 0.08, 0.16, 0.08],
       ];
 
-      const emitWingFan = (origin: V, rim: [V, number, number][]) => {
+      const rootH = add(perchPos, mul(bFwd, -0.06 * scale));
+      const hindCurve: [number, number, number, number][] = [
+        // Rounded scalloped hindwing with delicate swallowtail curve!
+        [0.04, 0.48, 0.56, 0.52],
+        [-0.08, 0.76, 0.86, 0.42],
+        [-0.26, 0.82, 0.96, 0.30],
+        [-0.44, 0.72, 0.98, 0.20],
+        [-0.58, 0.54, 0.96, 0.14], // graceful scalloped hindwing tip!
+        [-0.62, 0.34, 0.84, 0.10],
+        [-0.50, 0.18, 0.62, 0.06],
+        [-0.32, 0.08, 0.34, 0.04],
+      ];
+
+      const emitCurvedWing = (origin: V, contour: [number, number, number, number][]) => {
         for (const sideS of [1, -1]) {
-          const nrm = mul(wNorm, sideS);
-          for (let i = 0; i < rim.length - 1; i++) {
-            const [pA, uA, vA] = rim[i];
-            const [pB, uB, vB] = rim[i + 1];
-            const i0 = pushV(origin, nrm, bFwd, 5, 0.05, 0.5, pid, 0.15, 0, 0);
-            const i1 = pushV(pA, nrm, bFwd, 5, uA, vA, pid, 0.02, 0, 0);
-            const i2 = pushV(pB, nrm, bFwd, 5, uB, vB, pid, 0.02, 0, 0);
-            if (sideS * wingSign > 0) IDX.push(i0, i1, i2);
-            else IDX.push(i0, i2, i1);
+          const nBase = mul(wNorm, sideS);
+          const midPts: [V, number, number][] = contour.map(([fO, oO, uR, vS]) => {
+            const camber = 0.08 * scale * Math.sin(uR * Math.PI);
+            const pt = add(
+              add(add(origin, mul(bFwd, fO * scale * 0.52)), mul(wOut, oO * scale * 0.52)),
+              mul(wNorm, camber * wingSign),
+            );
+            return [pt, uR * 0.52, vS];
+          });
+          const rimPts: [V, number, number][] = contour.map(([fO, oO, uR, vS]) => {
+            const pt = add(add(origin, mul(bFwd, fO * scale)), mul(wOut, oO * scale));
+            return [pt, uR, vS];
+          });
+          for (let i = 0; i < contour.length - 1; i++) {
+            const [mA, muA, mvA] = midPts[i];
+            const [mB, muB, mvB] = midPts[i + 1];
+            const [rA, ruA, rvA] = rimPts[i];
+            const [rB, ruB, rvB] = rimPts[i + 1];
+            const i0 = pushV(origin, nBase, bFwd, 5, 0.04, 0.5, pid, 0.14, 0, 0);
+            const imA = pushV(mA, nBase, bFwd, 5, muA, mvA, pid, 0.06, 0, 0);
+            const imB = pushV(mB, nBase, bFwd, 5, muB, mvB, pid, 0.06, 0, 0);
+            const irA = pushV(rA, nBase, bFwd, 5, ruA, rvA, pid, 0.02, 0, 0);
+            const irB = pushV(rB, nBase, bFwd, 5, ruB, rvB, pid, 0.02, 0, 0);
+            if (sideS * wingSign > 0) {
+              IDX.push(i0, imA, imB, imA, irA, irB, imA, irB, imB);
+            } else {
+              IDX.push(i0, imB, imA, imA, irB, irA, imA, imB, irB);
+            }
           }
         }
       };
-      emitWingFan(rootF, forePts);
-      emitWingFan(rootH, hindPts);
+
+      emitCurvedWing(rootF, foreCurve);
+      emitCurvedWing(rootH, hindCurve);
     }
-    // Delicate curled antennae
+
+    // Delicate curled butterfly antennae
     for (const aSign of [-1, 1]) {
-      const antDir = norm(add(add(mul(bFwd, 0.75), mul(bUp, 0.55)), mul(bSide, aSign * 0.35)));
-      emitBlade(bodyHead, antDir, mul(bUp, 0.2), 0.28 * bScale, 0.012 * bScale, 5, 0.0, pid, 0, 0);
+      const antDir = norm(add(add(mul(bFwd, 0.76), mul(bUp, 0.54)), mul(bSide, aSign * 0.34)));
+      emitBlade(bodyHead, antDir, mul(bUp, 0.18), 0.30 * scale, 0.011 * scale, 5, 0.0, pid, 0, 0);
+    }
+  };
+
+  if (options.butterfly !== false && highestPeakPos) {
+    // Butterfly 1 (Sunset Monarch): perched right on top of the tallest splintered deadwood stump!
+    addBeautifulButterfly(
+      add(highestPeakPos, mul(viewY, 0.02)),
+      add(mul(viewX, 0.72), mul(viewZ, 0.42)),
+      1.18,
+      1,
+      0.55,
+    );
+    // Butterfly 2 (Electric Blue Morpho): fluttering gracefully above the opposite upper-left mossy ridge!
+    const leftAnchor = candidates.find((c) => dot(sub(c.p, highestPeakPos!), viewX) < -2.2) ?? candidates[Math.min(2, candidates.length - 1)];
+    if (leftAnchor) {
+      addBeautifulButterfly(
+        add(add(leftAnchor.p, mul(viewY, 2.35)), mul(viewZ, 0.55)),
+        add(add(mul(viewX, -0.68), mul(viewY, 0.28)), mul(viewZ, 0.48)),
+        1.05,
+        0,
+        0.38,
+      );
+    }
+    // Butterfly 3 (Orchid Swallowtail): delicate smaller butterfly fluttering near the lower-right meadow!
+    const rightAnchor = candidates.find((c) => len(sub(c.p, highestPeakPos!)) > 3.2 && c !== leftAnchor);
+    if (rightAnchor) {
+      addBeautifulButterfly(
+        add(add(rightAnchor.p, mul(viewY, 1.55)), add(mul(viewX, 0.9), mul(viewZ, 0.65))),
+        add(add(mul(viewX, 0.55), mul(viewY, -0.22)), mul(viewZ, 0.62)),
+        0.92,
+        2,
+        0.46,
+      );
     }
   }
 

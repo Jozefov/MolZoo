@@ -415,7 +415,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     } else if (useFur) {
       m = buildFurMesh(mol, { ...(furOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
     } else if (useCoral) {
-      m = buildCoralMesh(mol, { ...(coralOpts ?? {}), showHydrogens: showH, seed: this.params.seed });
+      m = buildCoralMesh(mol, { ...(coralOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
     } else if (useOrigami) {
       m = buildOrigamiMesh(mol, { ...(origamiOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
     } else if (useWood) {

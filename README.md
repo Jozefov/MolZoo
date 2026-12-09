@@ -2,15 +2,15 @@
 
 Artist-inspired 3D renderings of small molecules and natural products in the browser, adapted from [martin-steinegger/molart](https://github.com/martin-steinegger/molart) (MIT).
 
-MolArt loads small-molecule structures from **PubChem**, **Natural Products** databases (curated natural-product gallery, ChEMBL Natural Products, NPAtlas, plus NCI Cactus 3D conformer generation), or local files (`.sdf`, `.mol`, `.mol2`, `.xyz`, `.pdb`), and renders them across **35 artist-inspired & 3D sculptural styles** — keeping atomic coordinates strictly immutable.
+MolArt loads small-molecule structures from **PubChem**, **Natural Products** databases (20 bundled 3D natural products + ChEMBL Natural Products, NPAtlas, and NCI Cactus 3D conformer generation), or local files (`.sdf`/`.mol` V2000 & V3000, `.mol2`, `.cif`/`.mmcif` Cartesian & fractional, `.xyz` incl. QM atomic numbers & trajectories, `.pdb`, `.smi`), exports high-res PNGs (up to 4K) and `.sdf` structures, and renders across **35 artist-inspired & 3D sculptural styles** — keeping atomic coordinates strictly immutable.
 
 ## 35 Sculptural 3D Worlds, Tactile & Artistic Styles
 
 - **14 Sculptural 3D Worlds & Tactile Objects (real appended 3D micro-architecture, not flat wallpaper):**
   - **Plush Fur** (18,500+ Cinema4D-grade hair-thin curved 3D velvet fibers radiating off sinuous molecular tubes with Kajiya-Kay sheen & backlit halos)
-  - **Forest Moss** (overgrown floating botanical ruin: weathered stone beams blanketed in 19,500+ 3D grass & moss blades, splintered deadwood stumps, red-cap mushrooms, pink heather flowers & a perched 3D butterfly)
+  - **Forest Moss** (overgrown floating botanical ruin: weathered stone beams blanketed in 19,500+ 3D grass & moss blades, splintered deadwood stumps, red-cap mushrooms, pink heather flowers & 3 multi-species 3D butterflies: Blue Morpho, Sunset Monarch & Orchid Swallowtail)
   - **Floral Vine** (slender twisting botanical stems wrapped in curved 3D pointed leaves and multi-layered blooming 3D roses with coiled crimson hearts)
-  - **Coral Reef** (living marine ecosystem: 3D-sculpted brain-coral ridges, branching staghorn coral with rounded ivory buds, ruffled plating shelves, clustered hollow polyp chimneys & blooming sea anemones)
+  - **Coral Reef** (living marine ecosystem: 3D-sculpted brain-coral ridges, branching staghorn coral with rounded ivory buds, ruffled plating shelves, clustered hollow polyp chimneys, blooming sea anemones & swimming 3D Nemo clownfish)
   - **Origami** (watertight folded Japanese *kami* paper sculpture: continuous V-pleated ribbons, pinwheel ring rosettes & swept crane wings with crisp white undersides)
   - **Carved Wood** (gnarled 3D driftwood & bonsai timber: deeply furrowed bark limbs, protruding forked twigs & splinters, exposed saw-cut log rings, curling blond wood shavings & woody bracket fungi)
   - **Balloon** (continuous Jeff Koons twisted sausage chambers with pinched twist-knots, radiating 3D latex pleats & tied balloon tails)
