@@ -36,8 +36,10 @@ export interface ZooItem {
   colors?: [string, string] | null;
   /** Relative asset path (`zoo/thumbs/...png`) or data URL (`data:image/png;base64,...`). */
   thumb: string;
-  /** Optional custom unit-sphere position `[x, y, z]` set by user dragging in Arrange mode. */
+  /** Optional custom unit-sphere position `[x, y, z]` set by user dragging in Arrange mode (Orbit). */
   pos?: [number, number, number];
+  /** Optional custom 2D flat disc position `[x, y]` set by user dragging in Arrange mode (Circle). */
+  circlePos?: [number, number];
   /** Optional size multiplier (default 1.0). */
   scale?: number;
 }
@@ -124,6 +126,110 @@ function emojiSpring(t: number): number {
   return 1 - Math.exp(-6.2 * t) * Math.cos(11.5 * t);
 }
 
+interface CircleLayout {
+  /** Normalized 2D positions inside the unit disc (y-up). */
+  points: [number, number][];
+  /** Single-cell diameter in normalized disc-radius units (guaranteed non-overlapping). */
+  cellDiam: number;
+}
+
+/**
+ * Single-layer concentric circular grid packing.
+ * Places every molecule side-by-side on one flat layer inside a balanced circular silhouette
+ * with zero front/back overlap for any count n >= 1.
+ */
+function concentricCircleLayout(n: number): CircleLayout {
+  if (n <= 0) return { points: [], cellDiam: 1 };
+  if (n === 1) return { points: [[0, 0]], cellDiam: 1.0 };
+
+  let rings: number[];
+  if (n <= 5) {
+    rings = [n];
+  } else if (n <= 9) {
+    rings = [1, n - 1];
+  } else {
+    let R = 2;
+    while (1 + 3 * R * (R + 1) < n) R++;
+    const rem = n - 1;
+    const sumWeights = (R * (R + 1)) / 2;
+    const counts: number[] = [];
+    let assigned = 0;
+    for (let k = 1; k <= R; k++) {
+      const ideal = (rem * k) / sumWeights;
+      const c = Math.max(k === 1 ? 3 : 6, Math.floor(ideal));
+      counts.push(c);
+      assigned += c;
+    }
+    let diff = rem - assigned;
+    while (diff > 0) {
+      let best = R - 1;
+      let bestDeficit = -Infinity;
+      for (let k = 1; k <= R; k++) {
+        const deficit = (rem * k) / sumWeights - counts[k - 1] + k * 0.01;
+        if (deficit > bestDeficit) {
+          bestDeficit = deficit;
+          best = k - 1;
+        }
+      }
+      counts[best]++;
+      diff--;
+    }
+    while (diff < 0) {
+      let best = 0;
+      let bestExcess = -Infinity;
+      for (let k = 1; k <= R; k++) {
+        const minC = k === 1 ? 3 : 6;
+        if (counts[k - 1] <= minC) continue;
+        const excess = counts[k - 1] - (rem * k) / sumWeights;
+        if (excess > bestExcess) {
+          bestExcess = excess;
+          best = k - 1;
+        }
+      }
+      counts[best]--;
+      diff++;
+    }
+    rings = [1, ...counts];
+  }
+
+  const radii: number[] = [];
+  for (let rIdx = 0; rIdx < rings.length; rIdx++) {
+    const m = rings[rIdx];
+    if (rIdx === 0 && m === 1) {
+      radii.push(0);
+    } else {
+      const rTan = m <= 1 ? 0 : 0.5 / Math.sin(Math.PI / m);
+      const rRad = rIdx === 0 ? 0 : radii[rIdx - 1] + 1.04;
+      radii.push(Math.max(rRad, rTan));
+    }
+  }
+
+  const maxCenterR = radii[radii.length - 1] || 0;
+  const outerBound = maxCenterR + 0.52;
+  const scale = 1 / outerBound;
+
+  const points: [number, number][] = [];
+  for (let rIdx = 0; rIdx < rings.length; rIdx++) {
+    const m = rings[rIdx];
+    const r = radii[rIdx] * scale;
+    if (m === 1 && r === 0) {
+      points.push([0, 0]);
+      continue;
+    }
+    const phase = Math.PI * 0.5 + (rIdx % 2 === 0 ? Math.PI / m : 0);
+    for (let j = 0; j < m; j++) {
+      const a = phase - (j / m) * Math.PI * 2;
+      points.push([Math.cos(a) * r, Math.sin(a) * r]);
+    }
+  }
+
+  return { points, cellDiam: scale };
+}
+
+function wrapAngle(a: number): number {
+  return Math.atan2(Math.sin(a), Math.cos(a));
+}
+
 interface ProjectedItem {
   item: ZooItem;
   index: number;
@@ -146,9 +252,12 @@ export class ZooView {
   private tooltip: HTMLElement;
   private countEl: HTMLElement;
   private rotateBtn: HTMLButtonElement;
-  private modeOrbitBtn: HTMLButtonElement;
-  private modeArrangeBtn: HTMLButtonElement;
+  private layoutOrbitBtn: HTMLButtonElement;
+  private layoutCircleBtn: HTMLButtonElement;
+  private arrangeBtn: HTMLButtonElement;
   private labelsBtn: HTMLButtonElement;
+  private hintEl: HTMLElement;
+  private topBarEl!: HTMLElement;
   private inspector: HTMLElement;
   private exportPopover: HTMLElement;
   private titleInput: HTMLInputElement;
@@ -162,6 +271,8 @@ export class ZooView {
   private selectedId: string | null = null;
 
   private openState = false;
+  private layout: 'orbit' | 'circle' = 'orbit';
+  private layoutBlend = 0; // 0 = 3D Orbit sphere, 1 = single-layer Circle grid
   private rotating = true;
   private arrangeMode = false;
   private showLabels = false;
@@ -169,8 +280,12 @@ export class ZooView {
   private pitch = -0.10;
   private velYaw = 0;
   private velPitch = 0;
+  private panX = 0;
+  private panY = 0;
   private zoom = 1.0;
 
+  private indivSpinTime = 0;
+  private itemAngles = new Map<string, number>();
   private jumpStart = 0;
   private hoverId: string | null = null;
   private hoverBoost = new Map<string, number>();
@@ -194,22 +309,25 @@ export class ZooView {
     const closeBtn = h('button', { type: 'button', class: 'zoo-close', 'aria-label': 'Open MolArt Studio' }, 'Open Studio →');
     closeBtn.addEventListener('click', () => this.close());
 
-    this.rotateBtn = h('button', { type: 'button', 'aria-pressed': 'true', title: 'Toggle automatic 3D rotation' }, 'Pause') as HTMLButtonElement;
+    this.rotateBtn = h('button', { type: 'button', 'aria-pressed': 'true', title: 'Toggle automatic rotation' }, 'Pause') as HTMLButtonElement;
     this.rotateBtn.addEventListener('click', () => this.setRotating(!this.rotating));
 
     const jumpBtn = h('button', { type: 'button', title: 'Replay spring jump animation' }, 'Jump');
     jumpBtn.addEventListener('click', () => this.triggerJump());
 
-    const resetViewBtn = h('button', { type: 'button', title: 'Reset sphere view, zoom, and all rearranged molecule positions & sizes' }, 'Reset');
+    const resetViewBtn = h('button', { type: 'button', title: 'Reset view, zoom, and all rearranged molecule positions & sizes' }, 'Reset');
     resetViewBtn.addEventListener('click', () => this.resetLayout());
 
-    this.modeOrbitBtn = h('button', { type: 'button', 'aria-pressed': 'true', title: 'Drag to orbit the 3D ball; click any molecule to inspect in 3D' }, 'Orbit') as HTMLButtonElement;
-    this.modeArrangeBtn = h('button', { type: 'button', 'aria-pressed': 'false', title: 'Drag individual molecules directly on the sphere' }, 'Arrange') as HTMLButtonElement;
-    this.modeOrbitBtn.addEventListener('click', () => this.setArrangeMode(false));
-    this.modeArrangeBtn.addEventListener('click', () => this.setArrangeMode(true));
-    const modeSwitch = h('div', { class: 'mode', role: 'group', 'aria-label': 'Interaction mode' }, this.modeOrbitBtn, this.modeArrangeBtn);
+    this.layoutOrbitBtn = h('button', { type: 'button', 'aria-pressed': 'true', title: '3D spherical Orbit ball; drag to orbit in 3D' }, 'Orbit') as HTMLButtonElement;
+    this.layoutCircleBtn = h('button', { type: 'button', 'aria-pressed': 'false', title: 'Single-layer circular grid: all molecules side-by-side, rotating individually' }, 'Circle') as HTMLButtonElement;
+    this.layoutOrbitBtn.addEventListener('click', () => this.setLayout('orbit'));
+    this.layoutCircleBtn.addEventListener('click', () => this.setLayout('circle'));
+    const layoutSwitch = h('div', { class: 'mode', role: 'group', 'aria-label': 'Zoo layout' }, this.layoutOrbitBtn, this.layoutCircleBtn);
 
-    this.labelsBtn = h('button', { type: 'button', 'aria-pressed': 'false', title: 'Show molecule names on the sphere' }, 'Labels') as HTMLButtonElement;
+    this.arrangeBtn = h('button', { type: 'button', 'aria-pressed': 'false', title: 'Drag individual molecules directly to reposition them' }, 'Arrange') as HTMLButtonElement;
+    this.arrangeBtn.addEventListener('click', () => this.setArrangeMode(!this.arrangeMode));
+
+    this.labelsBtn = h('button', { type: 'button', 'aria-pressed': 'false', title: 'Show molecule names in the Zoo' }, 'Labels') as HTMLButtonElement;
     this.labelsBtn.addEventListener('click', () => {
       this.showLabels = !this.showLabels;
       this.labelsBtn.setAttribute('aria-pressed', String(this.showLabels));
@@ -284,13 +402,14 @@ export class ZooView {
       'header',
       { class: 'zoo-top' },
       h('div', { class: 'zoo-brand' }, h('h2', {}, 'MolArt Zoo'), this.countEl, closeBtn),
-      h('div', { class: 'zoo-controls' }, modeSwitch, this.rotateBtn, this.labelsBtn, jumpBtn, resetViewBtn, exportToggle),
+      h('div', { class: 'zoo-controls' }, layoutSwitch, this.arrangeBtn, this.rotateBtn, this.labelsBtn, jumpBtn, resetViewBtn, exportToggle),
     );
+    this.topBarEl = topBar;
 
-    const hint = h(
+    this.hintEl = h(
       'div',
       { class: 'zoo-hint' },
-      'Drag to orbit the 3D sphere · Scroll to zoom · Click any molecule to manipulate it in live 3D · Switch to Arrange to reposition specimens',
+      'Drag to orbit the 3D sphere · Scroll to zoom · Click any molecule to manipulate in live 3D · Toggle Arrange to reposition',
     );
 
     this.el = h(
@@ -301,7 +420,7 @@ export class ZooView {
       topBar,
       this.exportPopover,
       this.inspector,
-      hint,
+      this.hintEl,
     );
 
     this.bindPointerEvents();
@@ -344,19 +463,43 @@ export class ZooView {
     }
   }
 
-  /** Reset sphere orientation, zoom, and all manually moved/resized molecules back to a clean golden-sphere layout. */
+  /** Reset orientation, pan, zoom, and all manually moved/resized molecules back to a clean layout. */
   resetLayout(): void {
     for (const item of this.items) {
       delete item.pos;
+      delete item.circlePos;
       delete item.scale;
     }
     this.yaw = 0.28;
     this.pitch = -0.10;
     this.velYaw = 0;
     this.velPitch = 0;
+    this.panX = 0;
+    this.panY = 0;
     this.zoom = 1.0;
     this.persist();
     this.triggerJump();
+  }
+
+  setLayout(mode: 'orbit' | 'circle'): void {
+    if (this.layout === mode) return;
+    this.layout = mode;
+    this.layoutOrbitBtn.setAttribute('aria-pressed', String(mode === 'orbit'));
+    this.layoutCircleBtn.setAttribute('aria-pressed', String(mode === 'circle'));
+    this.hintEl.textContent = mode === 'circle'
+      ? 'Single-layer circular grid · Each molecule rotates individually · Drag to pan · Scroll to zoom · Click any molecule for live 3D'
+      : 'Drag to orbit the 3D sphere · Scroll to zoom · Click any molecule to manipulate in live 3D · Toggle Arrange to reposition';
+    if (mode === 'orbit') {
+      // Wrap accumulated individual angles so returning to Orbit settles smoothly without spinning back many turns
+      for (const [id, a] of this.itemAngles) {
+        this.itemAngles.set(id, wrapAngle(a));
+      }
+      this.panX = 0;
+      this.panY = 0;
+    } else {
+      this.velYaw = 0;
+      this.velPitch = 0;
+    }
   }
 
   async resetToDefault(): Promise<void> {
@@ -365,6 +508,8 @@ export class ZooView {
     await this.loadDefaultManifest();
     this.yaw = 0.28;
     this.pitch = -0.10;
+    this.panX = 0;
+    this.panY = 0;
     this.zoom = 1.0;
     this.triggerJump();
   }
@@ -419,9 +564,8 @@ export class ZooView {
 
   setArrangeMode(on: boolean): void {
     this.arrangeMode = on;
-    this.modeOrbitBtn.setAttribute('aria-pressed', String(!on));
-    this.modeArrangeBtn.setAttribute('aria-pressed', String(on));
-    this.canvas.style.cursor = on ? 'grab' : 'grab';
+    this.arrangeBtn.setAttribute('aria-pressed', String(on));
+    this.canvas.style.cursor = 'grab';
   }
 
   triggerJump(): void {
@@ -482,18 +626,52 @@ export class ZooView {
     return item.pos ? norm3(item.pos) : fibonacciSpherePoint(index, total);
   }
 
+  private itemCirclePos(item: ZooItem, index: number, layout: CircleLayout): [number, number] {
+    return item.circlePos ?? layout.points[index] ?? [0, 0];
+  }
+
+  /** Compute safe vertical center and radius for the Circle grid so it clears the top bar and bottom hint on any viewport. */
+  private circleMetrics(w: number, hPx: number, forExport: boolean): { cx: number; cy: number; discR: number } {
+    const zoomFactor = forExport ? 1.0 : this.zoom;
+    if (forExport) {
+      const minDim = Math.min(w, hPx);
+      return { cx: w * 0.5, cy: hPx * 0.525, discR: minDim * 0.415 };
+    }
+    const dpr = this.canvas.width / Math.max(1, this.el.clientWidth || window.innerWidth);
+    const topSafe = (this.topBarEl ? this.topBarEl.getBoundingClientRect().height : 64) * dpr + 14 * dpr;
+    const bottomSafe = 54 * dpr;
+    const availH = Math.max(200, hPx - topSafe - bottomSafe);
+    const availW = Math.max(200, w - 36 * dpr);
+    const discR = Math.min(availW, availH) * 0.465 * zoomFactor;
+    return {
+      cx: w * 0.5 + this.panX,
+      cy: topSafe + availH * 0.5 + this.panY,
+      discR,
+    };
+  }
+
   private projectAll(w: number, hPx: number, now: number, forExport = false): ProjectedItem[] {
     const n = this.items.length;
     if (n === 0) return [];
     const minDim = Math.min(w, hPx);
-    const sphereR = minDim * 0.325 * (forExport ? 1.0 : this.zoom);
-    const cx = w * 0.5;
-    const cy = hPx * (forExport ? 0.52 : 0.51);
+    const zoomFactor = forExport ? 1.0 : this.zoom;
+    const blend = forExport ? (this.layout === 'circle' ? 1 : 0) : this.layoutBlend;
+    // Smooth cubic Hermite ease for crisp morph between 3D Orbit sphere and single-layer Circle grid
+    const ease = blend * blend * (3 - 2 * blend);
+
+    const sphereR = minDim * 0.325 * zoomFactor;
+    const cm = this.circleMetrics(w, hPx, forExport);
+    const discR = cm.discR;
+    const cx = cm.cx;
+    const cy = cm.cy;
     const camDist = 3.15;
     const focal = 2.65;
     // Scale each specimen gracefully with count so the spherical orb feels lush & publication-ready
-    const baseItemPx = minDim * Math.max(0.16, Math.min(0.32, 0.84 / Math.sqrt(Math.max(3, n)))) * (forExport ? 1.0 : this.zoom);
-    const tSec = now * 0.001;
+    const baseOrbitPx = minDim * Math.max(0.16, Math.min(0.32, 0.84 / Math.sqrt(Math.max(3, n)))) * zoomFactor;
+    const circleLayout = concentricCircleLayout(n);
+    const baseCirclePx = discR * circleLayout.cellDiam * 1.14;
+
+    const tSec = this.indivSpinTime;
     const jumpElapsed = forExport ? 10 : (now - this.jumpStart) * 0.001;
 
     const out: ProjectedItem[] = [];
@@ -501,24 +679,30 @@ export class ZooView {
       const item = this.items[i];
       const baseP = this.itemSpherePos(item, i, n);
       const rp = rotatePoint(baseP, this.yaw, this.pitch);
+      const cp = this.itemCirclePos(item, i, circleLayout);
 
-      // Apple Messages "Emoji Jump" staggered spring entrance (front-center pops first, rippling outward!)
-      const radialDist = Math.hypot(rp[0], rp[1]);
+      // Orbit 3D perspective projection
+      const depth = camDist - rp[2];
+      const persp = focal / Math.max(0.8, depth);
+      const orbitSx = w * 0.5 + rp[0] * sphereR * persp;
+      const orbitSy = hPx * (forExport ? 0.52 : 0.51) - rp[1] * sphereR * persp;
+
+      // Single-layer Circle flat projection (all molecules on one crisp plane, zero occlusion!)
+      const circleSx = cx + cp[0] * discR;
+      const circleSy = cy - cp[1] * discR;
+
+      const sx = orbitSx + (circleSx - orbitSx) * ease;
+      const sy = orbitSy + (circleSy - orbitSy) * ease;
+
+      // Apple Messages "Emoji Jump" staggered spring entrance (center pops first, rippling outward!)
+      const orbitRad = Math.hypot(rp[0], rp[1]);
+      const circleRad = Math.hypot(cp[0], cp[1]);
+      const radialDist = orbitRad + (circleRad - orbitRad) * ease;
       const delay = forExport ? 0 : Math.min(0.55, radialDist * 0.34 + i * 0.022);
       const jt = Math.max(0, Math.min(1, (jumpElapsed - delay) / 0.72));
       const spring = forExport ? 1 : emojiSpring(jt);
       const hopY = forExport || jt >= 1 ? 0 : -Math.sin(jt * Math.PI) * minDim * 0.055 * (1 - jt * 0.5);
       const jumpTilt = forExport || jt >= 1 ? 0 : Math.sin(jt * Math.PI * 2.5) * (1 - jt) * 0.24 * (i % 2 === 0 ? 1 : -1);
-
-      const depth = camDist - rp[2];
-      const persp = focal / Math.max(0.8, depth);
-      const sx = cx + rp[0] * sphereR * persp;
-      const sy = cy - rp[1] * sphereR * persp;
-
-      // Subtle individual specimen breathing / gentle turntable sway when rotation is active
-      const phase = i * 1.618;
-      const liveWobble = !forExport && this.rotating ? Math.sin(tSec * 0.95 + phase) * 0.09 : 0;
-      const liveSpin = !forExport && this.rotating ? 0.94 + 0.06 * Math.cos(tSec * 0.85 + phase) : 1.0;
 
       // Smooth hover spring boost
       const targetHover = !forExport && (this.hoverId === item.id || this.selectedId === item.id) ? 1 : 0;
@@ -526,26 +710,43 @@ export class ZooView {
       const nextHover = forExport ? 0 : curHover + (targetHover - curHover) * 0.18;
       if (!forExport) this.hoverBoost.set(item.id, nextHover);
 
+      // Motion: gentle sway in Orbit, continuous individual 360-degree rotation per molecule in Circle!
+      const phase = i * 1.618;
+      const orbitWobble = !forExport && this.rotating ? Math.sin(tSec * 0.95 + phase) * 0.09 : 0;
+      const orbitSquash = !forExport && this.rotating ? 0.94 + 0.06 * Math.cos(tSec * 0.85 + phase) : 1.0;
+      const circleAngle = forExport ? 0 : (this.itemAngles.get(item.id) ?? 0);
+      const circleSquash = !forExport && this.rotating ? 0.96 + 0.04 * Math.cos(tSec * 1.15 + phase) : 1.0;
+      const circleFloatY = !forExport && this.rotating ? Math.sin(tSec * 1.1 + phase) * minDim * 0.004 * ease : 0;
+
       const itemScale = (item.scale ?? 1.0) * (1 + 0.14 * nextHover);
-      const drawSize = baseItemPx * persp * itemScale * Math.max(0, spring);
+      const orbitSize = baseOrbitPx * persp * itemScale * Math.max(0, spring);
+      const circleSize = baseCirclePx * itemScale * Math.max(0, spring);
+      const drawSize = orbitSize + (circleSize - orbitSize) * ease;
+
       const depthNorm = (rp[2] + 1) * 0.5; // 0 = far back, 1 = front
-      const alpha = Math.max(0.28, Math.min(1.0, (forExport ? 0.45 + 0.55 * depthNorm : 0.36 + 0.64 * depthNorm) * Math.min(1, jt * 3.5)));
+      const orbitAlpha = Math.max(0.28, Math.min(1.0, (forExport ? 0.45 + 0.55 * depthNorm : 0.36 + 0.64 * depthNorm) * Math.min(1, jt * 3.5)));
+      const circleAlpha = Math.max(0.0, Math.min(1.0, Math.min(1, jt * 3.5)));
+      const alpha = orbitAlpha + (circleAlpha - orbitAlpha) * ease;
+
+      // In Circle mode every molecule sits on the single front layer (hovered/selected pops cleanly to top)
+      const circleZ = 0.5 + nextHover * 0.5;
+      const z = rp[2] + (circleZ - rp[2]) * ease;
 
       out.push({
         item,
         index: i,
         sx,
-        sy,
-        z: rp[2],
+        sy: sy + circleFloatY,
+        z,
         drawSize,
         alpha,
-        wobbleRot: liveWobble + jumpTilt,
-        squashX: liveSpin,
+        wobbleRot: orbitWobble * (1 - ease) + circleAngle * ease + jumpTilt,
+        squashX: orbitSquash + (circleSquash - orbitSquash) * ease,
         hopY,
       });
     }
 
-    // Painter's sort: back-to-front so front specimens naturally overlap back specimens!
+    // Painter's sort: back-to-front in Orbit, hovered/selected on top in Circle
     out.sort((a, b) => a.z - b.z);
     return out;
   }
@@ -574,26 +775,46 @@ export class ZooView {
       ctx.fillRect(0, 0, w, hPx);
     }
 
-    // Subtle spherical orbital halo behind the molecular ball so the "orb" form feels unmistakable!
+    // Subtle orbital halo (Orbit) or refined circular plate backdrop (Circle)
     const minDim = Math.min(w, hPx);
-    const haloR = minDim * 0.375 * (opts.forExport ? 1.0 : this.zoom);
-    const cx = w * 0.5;
-    const cy = hPx * (opts.forExport ? 0.52 : 0.51);
-    const halo = ctx.createRadialGradient(cx, cy, haloR * 0.15, cx, cy, haloR * 1.15);
+    const blend = opts.forExport ? (this.layout === 'circle' ? 1 : 0) : this.layoutBlend;
+    const ease = blend * blend * (3 - 2 * blend);
+    const zoomFactor = opts.forExport ? 1.0 : this.zoom;
+    const cm = this.circleMetrics(w, hPx, !!opts.forExport);
+    const orbitCx = w * 0.5;
+    const orbitCy = hPx * (opts.forExport ? 0.52 : 0.51);
+    const cx = orbitCx + (cm.cx - orbitCx) * ease;
+    const cy = orbitCy + (cm.cy - orbitCy) * ease;
+    const orbitHaloR = minDim * 0.375 * zoomFactor;
+    const circleHaloR = cm.discR * 1.035;
+    const haloR = orbitHaloR + (circleHaloR - orbitHaloR) * ease;
+    const halo = ctx.createRadialGradient(cx, cy, haloR * 0.15, cx, cy, haloR * 1.12);
     if (opts.bg === 'obsidian') {
       halo.addColorStop(0, 'rgba(255, 255, 255, 0.06)');
       halo.addColorStop(0.75, 'rgba(180, 195, 230, 0.03)');
       halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
     } else if (opts.bg === 'white') {
-      halo.addColorStop(0, 'rgba(0, 0, 0, 0.032)');
-      halo.addColorStop(0.72, 'rgba(0, 0, 0, 0.014)');
+      halo.addColorStop(0, 'rgba(0, 0, 0, 0.028)');
+      halo.addColorStop(0.76, 'rgba(0, 0, 0, 0.012)');
       halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
     }
     if (opts.bg !== 'transparent') {
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(cx, cy, haloR * 1.15, 0, Math.PI * 2);
+      ctx.arc(cx, cy, haloR * 1.12, 0, Math.PI * 2);
       ctx.fill();
+
+      // Delicate editorial hairline circle frame in Circle mode
+      if (ease > 0.05) {
+        ctx.save();
+        ctx.globalAlpha = ease;
+        ctx.strokeStyle = opts.bg === 'obsidian' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(20, 24, 32, 0.055)';
+        ctx.lineWidth = Math.max(1, minDim * 0.0014);
+        ctx.beginPath();
+        ctx.arc(cx, cy, haloR * 1.01, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // Empty state message
@@ -702,14 +923,44 @@ export class ZooView {
     const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrame) * 0.001));
     this.lastFrame = now;
 
-    if (!this.draggingBall && !this.draggingItemId) {
+    // Smooth morph blend between Orbit (0) and Circle (1)
+    const targetBlend = this.layout === 'circle' ? 1 : 0;
+    const blendStep = 1 - Math.exp(-7.5 * dt);
+    this.layoutBlend += (targetBlend - this.layoutBlend) * blendStep;
+    if (Math.abs(targetBlend - this.layoutBlend) < 0.001) this.layoutBlend = targetBlend;
+
+    if (this.rotating) {
+      this.indivSpinTime += dt;
+    }
+
+    if (this.layout === 'circle') {
+      // Advance each molecule's own independent rotation angle in Circle mode!
       if (this.rotating) {
-        this.yaw += dt * 0.24;
+        for (let i = 0; i < this.items.length; i++) {
+          const item = this.items[i];
+          const dir = i % 2 === 0 ? 1 : -1;
+          const baseSpeed = 0.30 + ((i * 7) % 5) * 0.055; // varied 0.30..0.52 rad/s
+          const hoverSlow = this.hoverId === item.id || this.selectedId === item.id ? 0.25 : 1.0;
+          const prev = this.itemAngles.get(item.id) ?? 0;
+          this.itemAngles.set(item.id, prev + dt * baseSpeed * dir * hoverSlow);
+        }
       }
-      this.yaw += this.velYaw * dt;
-      this.pitch = Math.max(-1.25, Math.min(1.25, this.pitch + this.velPitch * dt));
-      this.velYaw *= Math.pow(0.06, dt);
-      this.velPitch *= Math.pow(0.06, dt);
+    } else {
+      // Smoothly settle individual spin angles back toward upright in Orbit mode
+      for (const [id, a] of this.itemAngles) {
+        const next = a * Math.pow(0.003, dt);
+        if (Math.abs(next) < 0.001) this.itemAngles.delete(id);
+        else this.itemAngles.set(id, next);
+      }
+      if (!this.draggingBall && !this.draggingItemId) {
+        if (this.rotating) {
+          this.yaw += dt * 0.24;
+        }
+        this.yaw += this.velYaw * dt;
+        this.pitch = Math.max(-1.25, Math.min(1.25, this.pitch + this.velPitch * dt));
+        this.velYaw *= Math.pow(0.06, dt);
+        this.velPitch *= Math.pow(0.06, dt);
+      }
     }
 
     this.resizeCanvas();
@@ -770,22 +1021,40 @@ export class ZooView {
           const item = this.items[idx];
           const rect = this.canvas.getBoundingClientRect();
           const minDim = Math.min(rect.width, rect.height);
-          const sphereR = minDim * 0.30 * this.zoom;
-          const curWorld = rotatePoint(this.itemSpherePos(item, idx, this.items.length), this.yaw, this.pitch);
-          const nx = Math.max(-0.98, Math.min(0.98, curWorld[0] + dx / Math.max(60, sphereR)));
-          const ny = Math.max(-0.98, Math.min(0.98, curWorld[1] - dy / Math.max(60, sphereR)));
-          const nz = Math.sign(curWorld[2] || 1) * Math.sqrt(Math.max(0.02, 1 - nx * nx - ny * ny));
-          item.pos = norm3(invRotatePoint([nx, ny, nz], this.yaw, this.pitch));
+          if (this.layout === 'circle') {
+            const dpr = this.canvas.width / Math.max(1, rect.width);
+            const discR = this.circleMetrics(this.canvas.width, this.canvas.height, false).discR / Math.max(1, dpr);
+            const layout = concentricCircleLayout(this.items.length);
+            const cur = this.itemCirclePos(item, idx, layout);
+            const nx = Math.max(-1.6, Math.min(1.6, cur[0] + dx / Math.max(60, discR)));
+            const ny = Math.max(-1.6, Math.min(1.6, cur[1] - dy / Math.max(60, discR)));
+            item.circlePos = [nx, ny];
+          } else {
+            const sphereR = minDim * 0.30 * this.zoom;
+            const curWorld = rotatePoint(this.itemSpherePos(item, idx, this.items.length), this.yaw, this.pitch);
+            const nx = Math.max(-0.98, Math.min(0.98, curWorld[0] + dx / Math.max(60, sphereR)));
+            const ny = Math.max(-0.98, Math.min(0.98, curWorld[1] - dy / Math.max(60, sphereR)));
+            const nz = Math.sign(curWorld[2] || 1) * Math.sqrt(Math.max(0.02, 1 - nx * nx - ny * ny));
+            item.pos = norm3(invRotatePoint([nx, ny, nz], this.yaw, this.pitch));
+          }
         }
         return;
       }
 
       if (this.draggingBall) {
-        const scale = 0.0062;
-        this.yaw += dx * scale;
-        this.pitch = Math.max(-1.25, Math.min(1.25, this.pitch + dy * scale));
-        this.velYaw = dx * 0.08;
-        this.velPitch = dy * 0.08;
+        if (this.layout === 'circle') {
+          const rect = this.canvas.getBoundingClientRect();
+          const dpr = this.canvas.width / Math.max(1, rect.width);
+          const maxPan = Math.min(this.canvas.width, this.canvas.height) * 0.48;
+          this.panX = Math.max(-maxPan, Math.min(maxPan, this.panX + dx * dpr));
+          this.panY = Math.max(-maxPan, Math.min(maxPan, this.panY + dy * dpr));
+        } else {
+          const scale = 0.0062;
+          this.yaw += dx * scale;
+          this.pitch = Math.max(-1.25, Math.min(1.25, this.pitch + dy * scale));
+          this.velYaw = dx * 0.08;
+          this.velPitch = dy * 0.08;
+        }
         return;
       }
 
@@ -903,7 +1172,7 @@ export class ZooView {
       ),
       h('div', { class: 'zoo-mini-stage' }, miniCanvas, statusLine),
       h('p', { class: 'zoo-ins-tip' }, 'Drag inside the preview to rotate this molecule in real 3D, then save its angle back to the Zoo.'),
-      h('label', { class: 'zoo-field' }, h('span', {}, 'Size in Ball'), sizeRange),
+      h('label', { class: 'zoo-field' }, h('span', {}, 'Size in Zoo'), sizeRange),
       h('div', { class: 'row' }, updateAngleBtn, openStudioBtn),
       h('div', { class: 'row zoo-danger-row' }, removeBtn),
     );
