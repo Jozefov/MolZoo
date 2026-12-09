@@ -1,62 +1,120 @@
 import { ArtStyle, baseInk } from '../types';
 
 /**
- * Leonardo da Vinci — sepia pen-and-wash study (on white; no parchment, no notes).
- * Iron-gall/sepia ink: parallel hatching that follows the form (lines run across the ribbon,
- * slanting with the band), a second crossing layer and a third in the deepest shadows; a pale
- * bistre wash; lit faces left as paper; thin sketchy pen contour with searching doubled lines.
+ * Leonardo da Vinci: Codex Atlanticus Renaissance pen-and-ink & red-chalk study.
+ * In Auto mode, stages the molecule on an aged Florentine rag-parchment folio with analytical
+ * Vitruvian compass circles, inscribed square, mirror-script marginalia, wooden cogwheels,
+ * and ornithopter flying-machine wing ribs.
  */
 export const davinciStyle: ArtStyle = {
   id: 'davinci',
   label: 'da Vinci',
-  technique: 'Sepia pen study: form-following parallel hatching with cross-hatching in the shadows, pale bistre wash, lit faces left as paper, thin searching doubled contour and overshot construction lines.',
-  mesh: 'splatter',
-  splatter: { seed: 0, skeins: false, flicks: false, drops: 0, sketch: { passes: 3, overshoot: 2.8, jitter: 0.22, radius: 0.045 } },
-  molecule: { atomScale: 0.96, bondScale: 0.92, aromaticRings: true },
-  flow: { width: 0.62, thickness: 0.14, flatness: 10, smooth: 0.22, taperEnds: true, faceCamera: true },
+  technique: 'Codex Atlanticus folio: aged Florentine parchment with Vitruvian compass geometry, mirror-script marginalia, mechanical cogwheels, ornithopter wing ribs, and left-handed iron-gall pen hatching.',
+  mesh: 'smooth',
+  painterArt: 'davinci',
+  molecule: { atomScale: 0.96, bondScale: 0.90, aromaticRings: true },
+  flow: { width: 0.64, thickness: 0.15, flatness: 10, smooth: 0.24, taperEnds: true, faceCamera: true },
+  palette: {
+    colors: [[0.92, 0.84, 0.68], [0.24, 0.13, 0.06]],
+    presets: [
+      ['Codex Atlanticus', '#ebd6ad', '#3d210f'],
+      ['Sanguigna Chalk', '#f0dec0', '#8c2c1c'],
+      ['Vitruvian Sepia', '#e8d0a2', '#2e1a0c'],
+      ['Silverpoint Azure', '#dce4eb', '#26364a'],
+    ],
+  },
   art: {
-    note: 'codex mechanical study: faceted angular drafting prisms and carved codex plates.',
+    note: 'codex mechanical study: faceted drafting prisms with expanded gears and wing ribs.',
     faceted: true,
-    abstract: { kind: 'crystal', intensity: 0.95 },
+    abstract: { kind: 'crystal', intensity: 0.90 },
   },
   surfaceGLSL: /* glsl */ `
-float hatch(vec2 p, float angle, float spacing, float width, float seed){
-  // hand-drawn hatching: per-patch angle drift, uneven spacing, strokes of varying length with pen lifts
-  vec2 patch_ = floor(p / vec2(1.6, 0.9));
-  float a = angle + (hash12(patch_ + seed) - 0.5) * 0.35;
-  float u = cos(a) * p.x + sin(a) * p.y;
-  float w = -sin(a) * p.x + cos(a) * p.y;
+float leoHatch(vec2 p, float angle, float spacing, float width, float seed){
+  float u = cos(angle) * p.x + sin(angle) * p.y;
+  float w = -sin(angle) * p.x + cos(angle) * p.y;
   float k = floor(u / spacing);
-  float jit = (hash11(k * 1.37 + seed) - 0.5) * 0.45;                  // uneven line spacing
-  float f = fract(u / spacing + jit + 0.08 * sin(mod(w * 1.3 + k, 6.2831853)));
-  float l = abs(f - 0.5) * spacing;
-  float wid = width * (0.6 + 0.8 * hash11(k * 2.11 + seed));           // pressure per stroke
-  float seg = fract(w / (1.4 + 1.6 * hash11(k * 3.7 + seed)) + hash11(k * 5.3));
-  float lift = step(0.05 + 0.08 * hash11(k * 9.1 + seed), seg);         // gaps where the pen lifts
-  return (1.0 - sstep(wid * 0.5, wid * 0.5 + 0.015, l)) * lift;
+  float jit = (hash11(k * 1.37 + seed) - 0.5) * 0.35;
+  float f = fract(u / spacing + jit + 0.04 * sin(w * 1.4 + k));
+  float d = abs(f - 0.5) * spacing;
+  float seg = fract(w / (1.8 + 1.5 * hash11(k * 3.7 + seed)) + hash11(k * 5.3));
+  float lift = step(0.06, seg);
+  return (1.0 - smoothstep(width * 0.45, width * 0.5 + 0.015, d)) * lift;
 }
+
 vec3 shadeSurface(Surface s){
+  vec3 parchCol = uColA; // Warm aged Florentine rag parchment
+  vec3 inkCol   = uColB; // Iron-gall sepia ink / Sanguigna red chalk
   float X = s.phys.x, Y = s.phys.y;
-  vec3 sepiaInk = vec3(0.17, 0.09, 0.04);   // dark iron-gall ink
-  if (s.ss > 2.5) return lin(sepiaInk);                             // sketch construction lines
   float L = halfLambert(s.n);
   float graze = 1.0 - abs(dot(s.n, s.v));
-  float shade = clamp(1.0 - L + 0.55 * graze * graze + step(s.faceY, 0.0) * 0.15, 0.0, 1.2);
-  // warm toned paper-and-wash: light ochre on the lit face, bistre/sepia wash in shade
-  vec3 lt = vec3(0.95, 0.89, 0.74), md = vec3(0.78, 0.60, 0.38), dk = vec3(0.45, 0.29, 0.14);
-  vec3 c = mix(lt, md, sstep(0.25, 0.65, shade));
-  c = mix(c, dk, sstep(0.7, 1.05, shade));
-  c *= 0.95 + 0.1 * fbm2(vec2(X * 0.25, Y * 1.4) + s.seed);          // uneven wash
-  vec2 p = vec2(X, Y);
-  // fine, dense parallel hatching (left-handed diagonal) building up with shade, cross-hatch only in the deepest shadow
-  // hatching follows the form: strokes run across the ribbon, curving with it, and cover most of the surface
-  float h1 = hatch(p, 1.35, 0.18, 0.065, s.seed) * sstep(0.12, 0.35, shade);
-  float h3 = hatch(p, 0.9, 0.15, 0.05, s.seed + 7.0) * sstep(0.55, 0.75, shade);
-  float h2 = hatch(p, -0.6, 0.2, 0.055, s.seed + 3.0) * sstep(0.78, 0.98, shade);
-  float ink = max(max(h1 * 0.85, h3), h2 * 0.9);
-  ink *= 0.75 + 0.25 * vnoise1(X * 0.5 + Y + s.seed);               // pen pressure varies
-  c = mix(c, sepiaInk, ink * 0.92);
+
+  if (s.ss > 4.5) {
+    // ss = 5: Aged Florentine Codex Rag-Parchment Folio with Vitruvian geometry & mirror-script marginalia!
+    vec2 uv = clamp(s.phys.xy, 0.0, 1.0);
+    vec2 q = (uv - 0.5) * 2.0; // -1..1 across folio
+    float stain = fbm2(uv * 5.2 + s.seed);
+    float fine  = fbm2(uv * 28.0 + s.seed * 2.1);
+    float border = max(abs(q.x), abs(q.y));
+    float ageEdge = smoothstep(0.76, 1.0, border);
+    vec3 paper = mix(parchCol * 1.05, parchCol * 0.80, stain * 0.45 + ageEdge * 0.58) * (0.95 + 0.10 * fine);
+
+    // 1. Subtle outer manuscript frame & golden-ratio Vitruvian circle + inscribed square!
+    float frame = 1.0 - smoothstep(0.002, 0.008, abs(border - 0.91));
+    float rCirc = length(q * vec2(1.06, 1.0));
+    float vitCircle = 1.0 - smoothstep(0.002, 0.007, abs(rCirc - 0.72));
+    float vitInner  = 1.0 - smoothstep(0.002, 0.006, abs(rCirc - 0.46));
+    float sqDist = max(abs(q.x * 1.06), abs(q.y + 0.05));
+    float vitSquare = 1.0 - smoothstep(0.002, 0.007, abs(sqDist - 0.60));
+    float diagCross = (1.0 - smoothstep(0.001, 0.005, abs(q.x))) * step(border, 0.86)
+                    + (1.0 - smoothstep(0.001, 0.005, abs(q.y))) * step(border, 0.86);
+
+    // 2. Delicate authentic Leonardo mirror-script calligraphic marginalia lines in top-left & bottom-right!
+    float rowIdx = floor(uv.y * 86.0);
+    float rowFrac = fract(uv.y * 86.0);
+    float lineLen = 0.16 + 0.12 * hash11(rowIdx * 3.17 + s.seed);
+    float inTopNotes = step(0.08, uv.x) * step(uv.x, 0.08 + lineLen) * step(0.75, uv.y) * step(uv.y, 0.89);
+    float inBotNotes = step(0.91 - lineLen, uv.x) * step(uv.x, 0.91) * step(0.09, uv.y) * step(uv.y, 0.23);
+    float noteMask = max(inTopNotes, inBotNotes);
+    float wordGap = step(0.26, fbm2(vec2(uv.x * 38.0, rowIdx * 2.3 + s.seed)));
+    float quill = sin(uv.x * 420.0 + rowIdx * 1.9) * cos(uv.x * 175.0 - rowIdx * 3.1);
+    float scriptInk = noteMask * wordGap * (1.0 - smoothstep(0.05, 0.16, abs(rowFrac - 0.5 + quill * 0.12)));
+
+    float inkLine = clamp(frame * 0.36 + vitCircle * 0.44 + vitInner * 0.24 + vitSquare * 0.34 + diagCross * 0.16 + scriptInk * 0.44, 0.0, 0.72);
+    vec3 c = mix(paper, inkCol, inkLine);
+    return lin(c);
+  }
+  if (s.ss > 3.5) {
+    // ss = 4: Da Vinci carved wooden cogwheels & ornithopter wing struts in warm bistre wash + diagonal hatching
+    float shade = clamp(1.0 - L + 0.35 * graze, 0.0, 1.0);
+    vec3 woodLit = mix(parchCol * 0.92, vec3(0.84, 0.66, 0.40), 0.55);
+    vec3 woodDk  = mix(inkCol, vec3(0.42, 0.24, 0.10), 0.5);
+    vec3 c = mix(woodLit, woodDk, smoothstep(0.15, 0.88, shade));
+    float h = leoHatch(vObjPos.xy * 3.8, 0.82, 0.22, 0.06, s.seed);
+    c = mix(c, inkCol, h * smoothstep(0.25, 0.75, shade) * 0.75);
+    return lin(c);
+  }
+  if (s.ss > 2.5) {
+    // ss = 3: Fine dark iron-gall ink compass circles, protractor arcs & plumb lines
+    return lin(inkCol * 1.05);
+  }
+
+  // Main molecule: luminous parchment-toned highlights -> warm bistre/chalk midtones -> left-handed 45-deg pen hatching!
+  float shade = clamp(1.0 - L + 0.48 * graze * graze, 0.0, 1.15);
+  vec3 litCol = mix(parchCol * 1.06, vec3(0.98, 0.94, 0.84), 0.45);
+  vec3 midCol = mix(parchCol * 0.72, inkCol * 1.65, 0.42);
+  vec3 dkCol  = mix(inkCol, midCol * 0.55, 0.35);
+  vec3 c = mix(litCol, midCol, smoothstep(0.20, 0.62, shade));
+  c = mix(c, dkCol, smoothstep(0.65, 1.05, shade));
+  c *= 0.94 + 0.10 * fbm2(vec2(X * 0.25, Y * 1.2) + s.seed);
+
+  // Leonardo's signature left-handed diagonal parallel hatching (top-left to bottom-right!)
+  vec2 hp = vObjPos.xy * 2.6;
+  float h1 = leoHatch(hp, 0.80, 0.20, 0.058, s.seed) * smoothstep(0.16, 0.42, shade);
+  float h2 = leoHatch(hp, 0.92, 0.16, 0.048, s.seed + 5.0) * smoothstep(0.50, 0.74, shade);
+  float h3 = leoHatch(hp, -0.58, 0.22, 0.050, s.seed + 9.0) * smoothstep(0.76, 0.96, shade);
+  float ink = max(max(h1 * 0.80, h2 * 0.90), h3 * 0.85);
+  c = mix(c, inkCol, ink * 0.86);
   return lin(c);
 }`,
-  ink: { ...baseInk, color: [0.14, 0.08, 0.04], color2: [0.24, 0.14, 0.06], width: 1.15, widthVar: 0.55, breaks: 0.08, double: 0.85, wobble: 1.4, softness: 0.28, frequency: 2.0 },
+  ink: { ...baseInk, color: [0.19, 0.11, 0.05], color2: [0.32, 0.18, 0.08], width: 0.72, widthVar: 0.45, breaks: 0.08, double: 0.55, wobble: 1.1, softness: 0.26, frequency: 2.0 },
 };

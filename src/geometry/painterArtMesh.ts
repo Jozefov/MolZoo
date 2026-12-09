@@ -34,7 +34,11 @@ export type PainterArtKind =
   | 'monet'
   | 'picasso'
   | 'sumie'
-  | 'kandinsky';
+  | 'kandinsky'
+  | 'okeeffe'
+  | 'schiele'
+  | 'davinci'
+  | 'warhol';
 
 export interface PainterArtOptions {
   seed?: number;
@@ -822,6 +826,314 @@ export function appendPainterArt(
       const pMid = add(add(molCtr, off), mul(viewZ, (k % 2 === 0 ? 0.5 : -0.5)));
       addTube([sub(pMid, mul(dir, radius * 1.05)), add(pMid, mul(dir, radius * 1.05))], 0.055, 0.055, 6, 6, pieceCursor++, false, false);
     }
+  }
+
+  // =========================================================================
+  // 9. GEORGIA O'KEEFFE — MAGNIFIED SILKY 3D CALLA LILY & POPPY PETALS,
+  //    GOLDEN SPADIX STAMENS & GHOST RANCH DESERT SKY ARCS!
+  // =========================================================================
+  else if (kind === 'okeeffe') {
+    const addOKeeffePetal = (
+      baseP: V, outDir: V, camHint: V, pLen: number, pWid: number, cupDepth: number, tone: number, pid: number,
+    ) => {
+      const wL = norm(outDir);
+      let uL = cross(camHint, wL);
+      if (len(uL) < 0.08) uL = cross(viewY, wL);
+      uL = norm(uL);
+      const vL = norm(cross(wL, uL));
+      const NU = 12, NV = 10;
+      const stride = NV + 1;
+      for (const faceS of [1, -1]) {
+        const bStart = P.length / 3;
+        for (let i = 0; i <= NU; i++) {
+          const uf = i / NU; // 0 = deep velvet throat, 1 = ruffled silky sunlit lip
+          // Voluptuous broad O'Keeffe poppy/calla petal silhouette!
+          const wEnv = Math.pow(Math.sin(Math.pow(uf, 0.72) * Math.PI), 0.78) * (0.28 + 0.88 * Math.sin(uf * Math.PI * 0.82));
+          const sweep = Math.sin(uf * Math.PI * 0.85) * pLen * 0.24 - uf * uf * pLen * 0.14;
+          for (let j = 0; j <= NV; j++) {
+            const vf = j / NV;
+            const s = vf * 2 - 1; // -1..1 across petal width
+            const lx = s * pWid * 0.5 * wEnv;
+            // Silky cupped fold + graceful undulating ruffled rim along the outer margin
+            const cup = (1 - s * s) * (-cupDepth * wEnv) + s * s * cupDepth * 0.45 * wEnv;
+            const ruffle = Math.pow(uf, 1.8) * Math.sin(s * Math.PI * 2.2 + tone * 6.0) * pWid * 0.095;
+            const offset = faceS * 0.018;
+            const pos = add(baseP, add(add(mul(wL, uf * pLen), mul(uL, lx)), mul(vL, sweep + cup + ruffle + offset)));
+            const nApprox = mul(norm(add(vL, add(mul(uL, -s * 0.45), mul(wL, -0.25 * uf)))), faceS);
+            pushV(pos, nApprox, wL, 3, uf, tone, pid, uf, s, faceS);
+          }
+        }
+        for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
+          const a0 = bStart + i * stride + j;
+          if (faceS > 0) IDX.push(a0, a0 + 1, a0 + stride, a0 + 1, a0 + stride + 1, a0 + stride);
+          else IDX.push(a0, a0 + stride, a0 + 1, a0 + 1, a0 + stride, a0 + stride + 1);
+        }
+      }
+    };
+
+    // Pick 4-6 well-spaced ring centers / hubs for magnified O'Keeffe blossoms!
+    const bloomHubs: V[] = [];
+    for (const r of mol.rings) {
+      const c: V = [r.center[0], r.center[1], r.center[2]];
+      if (bloomHubs.some((q) => len(sub(q, c)) < 2.3)) continue;
+      bloomHubs.push(c);
+      if (bloomHubs.length >= 6) break;
+    }
+    if (bloomHubs.length < 3) {
+      for (let k = 0; k < atoms.length && bloomHubs.length < 4; k += Math.max(1, Math.floor(atoms.length / 4))) {
+        const p = posOf(atoms[k].index);
+        if (!bloomHubs.some((q) => len(sub(q, p)) < 2.2)) bloomHubs.push(p);
+      }
+    }
+
+    bloomHubs.forEach((ctr, bi) => {
+      const nPetals = 6;
+      const rot0 = hash(bi * 41 + seed) * Math.PI * 2;
+      const bScale = (1.95 + 0.55 * hash(bi * 59 + seed)) * artBoost;
+      const toneBase = hash(bi * 73 + seed);
+      // 9a) Layered silky ruffled O'Keeffe petals unfurling broadly from each ring throat (`ss = 3`)!
+      for (let p = 0; p < nPetals; p++) {
+        const ang = rot0 + (p / nPetals) * Math.PI * 2 + (hash(bi * 17 + p * 31) - 0.5) * 0.22;
+        const dir = norm(add(add(mul(viewX, Math.cos(ang)), mul(viewY, Math.sin(ang))), mul(viewZ, 0.24 - (p % 2) * 0.26)));
+        const pLen = bScale * (1.28 + 0.34 * (p % 2));
+        const pWid = bScale * (1.16 + 0.26 * hash(bi * 29 + p));
+        addOKeeffePetal(
+          add(ctr, mul(viewZ, -0.18 - (p % 2) * 0.14)),
+          dir,
+          viewZ,
+          pLen,
+          pWid,
+          bScale * 0.28,
+          (toneBase + p * 0.13) % 1,
+          pieceCursor++,
+        );
+      }
+      // 9b) Sculpted golden Calla Lily spadix & delicate stamen filaments rising from the deep velvet throat (`ss = 4`)!
+      const spadixPts: V[] = [];
+      const spDir = norm(add(add(mul(viewZ, 0.72), mul(viewY, 0.55)), mul(viewX, (hash(bi * 83) - 0.5) * 0.45)));
+      for (let s = 0; s <= 5; s++) {
+        const f = s / 5;
+        spadixPts.push(add(ctr, add(mul(spDir, f * bScale * 0.85), mul(viewY, Math.sin(f * Math.PI) * 0.14))));
+      }
+      addTube(spadixPts, 0.15 * artBoost, 0.075 * artBoost, 8, 4, pieceCursor++, true, false);
+      for (let st = 0; st < 4; st++) {
+        const sa = rot0 + (st / 4) * Math.PI * 2 + 0.4;
+        const sDir = norm(add(add(mul(viewX, Math.cos(sa) * 0.65), mul(viewY, Math.sin(sa) * 0.65)), mul(viewZ, 0.65)));
+        const tip = add(ctr, mul(sDir, bScale * 0.72));
+        addTube([ctr, add(ctr, mul(sDir, bScale * 0.38)), tip], 0.030, 0.016, 5, 4, pieceCursor++, false, false);
+        addSphere(tip, 0.068 * artBoost, 4, 0.9, pieceCursor++, 5, 8);
+      }
+    });
+  }
+
+  // =========================================================================
+  // 10. EGON SCHIELE — BOND-FOLLOWING NERVOUS CHARCOAL SEARCHING CONTOURS,
+  //     MISREGISTERED WATERCOLOUR BRUSH WASHES & FLAME-ORANGE PHYSALIS PODS!
+  // =========================================================================
+  else if (kind === 'schiele') {
+    // 10a) Nervous overshot charcoal searching contours tracing ACTUAL molecular bonds with jagged expressive flicks (`ss = 3`)!
+    const heavyBonds = mol.bonds.filter((b) => mol.atoms[b.a].isHeavy && mol.atoms[b.b].isHeavy);
+    const stepB = Math.max(1, Math.floor(heavyBonds.length / 28));
+    for (let bi = 0; bi < heavyBonds.length; bi += stepB) {
+      const b = heavyBonds[bi];
+      const pa = posOf(b.a);
+      const pb = posOf(b.b);
+      const dir = norm(sub(pb, pa));
+      const perp = norm(cross(dir, viewZ));
+      const over = (0.55 + 0.85 * hash(bi * 73 + seed)) * artBoost;
+      const kink = (hash(bi * 89 + seed) - 0.5) * 0.34;
+      const mid = add(mul(add(pa, pb), 0.5), mul(perp, kink));
+      const pStart = sub(pa, add(mul(dir, over * 0.65), mul(perp, kink * 0.25)));
+      const pEnd = add(pb, add(mul(dir, over), mul(perp, -kink * 0.20)));
+      addTube([pStart, pa, mid, pb, pEnd], 0.034, 0.012, 5, 3, pieceCursor++, true, false);
+      if (bi % 2 === 0) {
+        const shift = add(mul(perp, 0.11), mul(viewZ, 0.05));
+        addTube([add(pStart, shift), add(mid, shift), add(pEnd, shift)], 0.020, 0.008, 4, 3, pieceCursor++, true, false);
+      }
+    }
+
+    // 10b) Off-register expressive Viennese watercolour & gouache brush strokes (`ss = 4`)!
+    const nWash = Math.min(26, Math.max(12, Math.round(atoms.length * 0.45)));
+    for (let i = 0; i < nWash; i++) {
+      const a = atoms[Math.floor(hash(i * 37 + seed * 53) * atoms.length)];
+      const p = posOf(a.index);
+      const ang = hash(i * 67 + seed) * Math.PI * 2;
+      const dir = norm(add(mul(viewX, Math.cos(ang)), mul(viewY, Math.sin(ang))));
+      const misreg = add(
+        add(mul(viewX, (hash(i * 19 + seed) - 0.5) * 0.95), mul(viewY, (hash(i * 23 + seed) - 0.5) * 0.95)),
+        mul(viewZ, -0.30 - 0.20 * hash(i * 31)),
+      );
+      const lW = (1.35 + 1.25 * hash(i * 79 + seed)) * artBoost;
+      const wW = (0.58 + 0.52 * hash(i * 97 + seed)) * artBoost;
+      addPaintDab(add(p, misreg), dir, viewZ, lW, wW, 0.025, 4, hash(i * 113 + seed), pieceCursor++, 0.06);
+    }
+
+    // 10c) Signature Schiele Physalis (Chinese Lantern) angular flame-orange calyx pods on gnarled twigs (`ss = 5`)!
+    const outerAtoms = [...atoms].sort((x, y) => len(sub(posOf(y.index), molCtr)) - len(sub(posOf(x.index), molCtr)));
+    const podPts: V[] = [];
+    for (const a of outerAtoms) {
+      if (podPts.length >= 6) break;
+      const p = posOf(a.index);
+      if (podPts.some((q) => len(sub(q, p)) < 2.4)) continue;
+      podPts.push(p);
+      const out = norm(sub(p, molCtr));
+      const stemTip = add(p, add(mul(out, 1.15 * artBoost), mul(viewY, 0.45 * artBoost)));
+      const podCtr = add(stemTip, mul(viewY, -0.58 * artBoost));
+      // Gnarled charcoal twig (`ss = 3`)
+      addTube([p, add(p, mul(out, 0.65)), stemTip, podCtr], 0.045, 0.022, 5, 3, pieceCursor++, false, false);
+      // Angular 4-ribbed crimson-orange Physalis lantern pod (`ss = 5`)!
+      const pid = pieceCursor++;
+      const rPod = 0.44 * artBoost;
+      const top = add(podCtr, mul(viewY, rPod * 0.95));
+      const bot = add(podCtr, mul(viewY, -rPod * 1.25));
+      const midPts: V[] = [];
+      for (let k = 0; k < 4; k++) {
+        const ka = (k / 4) * Math.PI * 2 + 0.4;
+        midPts.push(add(podCtr, add(mul(viewX, Math.cos(ka) * rPod * 0.92), mul(viewZ, Math.sin(ka) * rPod * 0.92))));
+      }
+      for (let k = 0; k < 4; k++) {
+        const m0 = midPts[k], m1 = midPts[(k + 1) % 4];
+        const nUp = norm(cross(sub(m0, top), sub(m1, top)));
+        const nDn = norm(cross(sub(m1, bot), sub(m0, bot)));
+        const iT = pushV(top, nUp, viewX, 5, 0.0, k / 4, pid, 0, 0, 1);
+        const i0 = pushV(m0, nUp, viewX, 5, 0.5, k / 4, pid, 0.5, 0, 1);
+        const i1 = pushV(m1, nUp, viewX, 5, 0.5, (k + 1) / 4, pid, 0.5, 1, 1);
+        IDX.push(iT, i0, i1);
+        const j0 = pushV(m0, nDn, viewX, 5, 0.5, k / 4, pid, 0.5, 0, 1);
+        const j1 = pushV(m1, nDn, viewX, 5, 0.5, (k + 1) / 4, pid, 0.5, 1, 1);
+        const jB = pushV(bot, nDn, viewX, 5, 1.0, k / 4, pid, 1.0, 0.5, 1);
+        IDX.push(j0, jB, j1);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 11. LEONARDO DA VINCI — CODEX ATLANTICUS FLORENTINE PARCHMENT FOLIO,
+  //     VITRUVIAN COMPASS RINGS, TOOTHED GEARS & ORNITHOPTER WING RIBS!
+  // =========================================================================
+  else if (kind === 'davinci') {
+    // 11a) Aged Florentine rag-parchment Codex folio backdrop (`ss = 5`, PH.xy = 0..1 for Vitruvian diagram & mirror script!)
+    const folioW = radius * 2.45;
+    const folioH = radius * 2.15;
+    const folioCtr = add(molCtr, mul(viewZ, -radius * 0.62));
+    addPlate(folioCtr, viewX, viewY, folioW, folioH, 0.04, 5, 0.5, pieceCursor++);
+
+    // 11b) Precision 3D Vitruvian compass circles, protractor arcs & tangent construction rays (`ss = 3`)!
+    const ringHubs = mol.rings.slice(0, 5);
+    ringHubs.forEach((r, ri) => {
+      const ctr: V = [r.center[0], r.center[1], r.center[2]];
+      const cRad = Math.max(1.25, r.radius * 1.45) * artBoost;
+      const pts: V[] = [];
+      for (let k = 0; k <= 36; k++) {
+        const th = (k / 36) * Math.PI * 2;
+        pts.push(add(ctr, add(add(mul(viewX, Math.cos(th) * cRad), mul(viewY, Math.sin(th) * cRad)), mul(viewZ, -0.18))));
+      }
+      addTube(pts, 0.026, 0.026, 5, 3, pieceCursor++, false, false);
+      // Delicate Renaissance compass crosshair axes
+      addTube([add(ctr, mul(viewX, -cRad * 1.18)), add(ctr, mul(viewX, cRad * 1.18))], 0.016, 0.016, 4, 3, pieceCursor++, false, false);
+      addTube([add(ctr, mul(viewY, -cRad * 1.18)), add(ctr, mul(viewY, cRad * 1.18))], 0.016, 0.016, 4, 3, pieceCursor++, false, false);
+
+      // 11c) Da Vinci Renaissance toothed wooden cogwheel nestled into the first 3 chemical rings (`ss = 4`)!
+      if (ri < 3) {
+        const gearR = Math.max(0.72, r.radius * 0.78) * artBoost;
+        const gPts: V[] = [];
+        const nTeeth = 12;
+        for (let k = 0; k <= nTeeth * 4; k++) {
+          const th = (k / (nTeeth * 4)) * Math.PI * 2;
+          const tooth = (k % 4 === 1 || k % 4 === 2) ? 1.24 : 0.94;
+          gPts.push(add(ctr, add(add(mul(viewX, Math.cos(th) * gearR * tooth), mul(viewY, Math.sin(th) * gearR * tooth)), mul(viewZ, -0.12))));
+        }
+        addTube(gPts, 0.068, 0.068, 6, 4, pieceCursor++, false, false);
+        // 4 radial wooden gear spokes + center axle hub
+        for (let sp = 0; sp < 4; sp++) {
+          const sa = (sp / 4) * Math.PI * 2 + 0.3;
+          const spokeEnd = add(ctr, add(mul(viewX, Math.cos(sa) * gearR * 0.92), mul(viewY, Math.sin(sa) * gearR * 0.92)));
+          addTube([add(ctr, mul(viewZ, -0.12)), add(spokeEnd, mul(viewZ, -0.12))], 0.048, 0.048, 5, 4, pieceCursor++, false, false);
+        }
+        addSphere(add(ctr, mul(viewZ, -0.10)), 0.16 * artBoost, 4, 0.5, pieceCursor++, 6, 10);
+      }
+    });
+
+    // 11d) Articulated Da Vinci Ornithopter flying-machine wing ribs fanning gracefully off 2 outer branches (`ss = 4` + `ss = 3`)!
+    const wingAnchors = [...atoms]
+      .sort((a, b) => dot(posOf(b.index), viewX) - dot(posOf(a.index), viewX));
+    const wingPair = [wingAnchors[0], wingAnchors[wingAnchors.length - 1]].filter(Boolean);
+    wingPair.forEach((wa, wi) => {
+      const p0 = posOf(wa.index);
+      const sideSign = wi === 0 ? 1 : -1;
+      for (let rib = 0; rib < 4; rib++) {
+        const ang = (rib * 0.24 - 0.15) * sideSign;
+        const rLen = (2.1 - rib * 0.24) * artBoost;
+        const dir = norm(add(add(mul(viewX, sideSign * Math.cos(ang)), mul(viewY, Math.sin(ang) + 0.35 - rib * 0.18)), mul(viewZ, -0.15)));
+        const mid = add(p0, add(mul(dir, rLen * 0.55), mul(viewY, 0.22)));
+        const tip = add(p0, add(mul(dir, rLen), mul(viewY, -0.10)));
+        addTube([p0, mid, tip], 0.055, 0.022, 5, 4, pieceCursor++, true, false);
+        if (rib > 0) {
+          // Fine drafting tension rigging chord connecting adjacent wing ribs (`ss = 3`)
+          const prevTip = add(p0, mul(norm(add(mul(viewX, sideSign * 0.9), mul(viewY, 0.45 - (rib - 1) * 0.18))), (2.1 - (rib - 1) * 0.24) * artBoost));
+          addTube([mid, prevTip], 0.018, 0.018, 4, 3, pieceCursor++, false, false);
+        }
+      }
+    });
+  }
+
+  // =========================================================================
+  // 12. ANDY WARHOL — 2×2 FACTORY POP-ART SILKSCREEN PANELS, OFF-REGISTER
+  //     3D GHOST PRINT PLATE & BOLD 1964 POP HIBISCUS FLOWERS!
+  // =========================================================================
+  else if (kind === 'warhol') {
+    // 12a) Iconic 2×2 Warhol Factory Silkscreen Backdrop Grid (`ss = 5`, tone = 0,1,2,3 for 4 neon pop quadrants!)
+    const panelSize = radius * 1.12;
+    const gutter = radius * 0.07;
+    const stepOff = panelSize * 0.5 + gutter * 0.5;
+    const backZ = mul(viewZ, -radius * 0.65);
+    const quads: [number, number, number][] = [
+      [-stepOff,  stepOff, 0.12], // Top-Left: Electric Hot Magenta
+      [ stepOff,  stepOff, 0.38], // Top-Right: Acid Canary Yellow
+      [-stepOff, -stepOff, 0.64], // Bottom-Left: Electric Pop Cyan
+      [ stepOff, -stepOff, 0.90], // Bottom-Right: Fluorescent Lime / Tangerine
+    ];
+    for (const [qx, qy, qTone] of quads) {
+      const qCtr = add(add(molCtr, backZ), add(mul(viewX, qx), mul(viewY, qy)));
+      addPlate(qCtr, viewX, viewY, panelSize, panelSize, 0.04, 5, qTone, pieceCursor++);
+    }
+
+    // 12b) Clean subtle off-register black silkscreen shadow bonds behind the molecule (`ss = 3`)!
+    const misOff = add(add(mul(viewX, 0.32 * artBoost), mul(viewY, -0.28 * artBoost)), mul(viewZ, -0.46));
+    for (const b of mol.bonds) {
+      if (!mol.atoms[b.a].isHeavy || !mol.atoms[b.b].isHeavy) continue;
+      const pa = add(posOf(b.a), misOff);
+      const pb = add(posOf(b.b), misOff);
+      addTube([pa, pb], 0.16, 0.16, 6, 3, pieceCursor++, false, false);
+    }
+
+    // 12c) Iconic 1964 Warhol Pop-Art 4-Petal Graphic Hibiscus Flowers printed boldly in all 4 quadrants & molecular hubs (`ss = 4`)!
+    const addPopFlower = (fCtr: V, fScale: number, fRot: number, fTone: number) => {
+      for (let p = 0; p < 4; p++) {
+        const a = fRot + (p / 4) * Math.PI * 2;
+        const dir = norm(add(mul(viewX, Math.cos(a)), mul(viewY, Math.sin(a))));
+        const pCtr = add(fCtr, mul(dir, fScale * 0.56));
+        addPaintDab(pCtr, dir, viewZ, fScale * 1.18, fScale * 0.96, 0.03, 4, fTone, pieceCursor++, 0.02);
+      }
+      addSphere(add(fCtr, mul(viewZ, 0.08)), fScale * 0.22, 3, 0, pieceCursor++, 6, 10);
+    };
+    // 4 graphic Pop Flowers anchoring the 4 Factory quadrants (contrasting with each quadrant's colour!)
+    const cornerFlowers: [number, number, number, number][] = [
+      [-stepOff * 1.28,  stepOff * 1.22, 0.38, 0.4], // Canary Yellow flower on Magenta panel
+      [ stepOff * 1.26,  stepOff * 1.24, 0.12, 0.9], // Hot Magenta flower on Yellow panel
+      [-stepOff * 1.26, -stepOff * 1.22, 0.64, 1.3], // Tangerine flower on Cyan panel
+      [ stepOff * 1.28, -stepOff * 1.20, 0.88, 0.2], // Electric Cyan flower on Lime panel
+    ];
+    for (const [fx, fy, ft, fr] of cornerFlowers) {
+      const fPos = add(add(molCtr, mul(viewZ, -radius * 0.54)), add(mul(viewX, fx), mul(viewY, fy)));
+      addPopFlower(fPos, radius * 0.22 * artBoost, fr, ft);
+    }
+    // Plus 2-3 bold Pop Flowers nestled directly inside major molecular rings!
+    const ringFlowers = mol.rings.slice(0, 3);
+    ringFlowers.forEach((r, fi) => {
+      const fCtr = add([r.center[0], r.center[1], r.center[2]], mul(viewZ, -0.22));
+      addPopFlower(fCtr, (0.95 + 0.25 * hash(fi * 67 + seed)) * artBoost, hash(fi * 43 + seed) * Math.PI, (fi % 4) / 4 + 0.12);
+    });
   }
 
   return {

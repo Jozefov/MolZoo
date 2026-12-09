@@ -1,93 +1,102 @@
 import { ArtStyle, baseInk } from '../types';
 
 /**
- * Egon Schiele — expressive pen & wash.
- * Geometry: thin paper-like ribbons (wide helices/strands, flat narrow loops) so the turning
- * edges read as drawn lines.
- * Surface: watercolour wash in residue/Å coordinates — cream on broad lit faces, terracotta,
- * then burnt sienna/umber concentrated where the ribbon turns away; dry-brush striations along
- * the ribbon; granulated, blotchy sage on strands; ribbon side faces inked dark (pen borders);
- * short cross-contour hatching in the shadows.
- * Ink (composite pass): thin, crisp black/rust pen contour with nervous width, gaps and doubled
- * hairlines keyed to the occluding residue; slight wash misregistration.
+ * Egon Schiele: expressive Viennese charcoal & watercolour (Self-Portrait with Physalis, Autumn Trees).
+ * In Auto mode, slashes angular overshot charcoal searching lines, misregistered raw gouache shards,
+ * and iconic flame-orange Physalis lantern pods across the molecular form.
  */
 export const schieleStyle: ArtStyle = {
   id: 'schiele',
   label: 'Schiele',
-  technique: 'Expressive Viennese graphite & watercolour: angular searching contours, overshot bond sketch lines, translucent ochre, sienna and sage washes.',
-  mesh: 'splatter',
-  splatter: { seed: 0, skeins: false, flicks: false, drops: 0, sketch: { passes: 2, overshoot: 3.2, jitter: 0.26, radius: 0.035 } },
-  molecule: { atomScale: 0.95, bondScale: 0.88, aromaticRings: true },
-  flow: { width: 0.58, thickness: 0.12, flatness: 12, smooth: 0.18, flare: 0.45, taperEnds: true, faceCamera: true },
+  technique: 'Expressive Viennese charcoal & watercolour: jagged overshot searching contours, misregistered raw ochre/sienna/sage gouache planes, wet-edge washes, and Physalis lantern pods.',
+  mesh: 'smooth',
+  painterArt: 'schiele',
+  molecule: { atomScale: 0.92, bondScale: 0.84, aromaticRings: true },
+  flow: { width: 0.54, thickness: 0.11, flatness: 12, smooth: 0.12, flare: 0.42, taperEnds: true, faceCamera: true },
+  palette: {
+    colors: [[0.82, 0.38, 0.15], [0.46, 0.54, 0.36]],
+    presets: [
+      ['Self-Portrait', '#d16126', '#758a5c'],
+      ['Physalis', '#db421c', '#546148'],
+      ['Autumn Ochre', '#c98826', '#5e4c59'],
+      ['Vienna Charcoal', '#9e4b2b', '#6c7368'],
+    ],
+  },
   art: {
-    note: 'gaunt and angular: elongated skeletal origami shards and searching graphite overshoots.',
-    stretch: 1.30,
+    note: 'gaunt and angular: elongated skeletal contours with dense searching charcoal overshoots.',
+    stretch: 1.28,
     faceted: true,
-    abstract: { kind: 'origami', intensity: 0.95 },
+    abstract: { kind: 'origami', intensity: 0.92 },
   },
   surfaceGLSL: /* glsl */ `
-vec3 ramp4(float v, vec3 a, vec3 b, vec3 c, vec3 d){
-  vec3 r = mix(a, b, sstep(0.0, 0.33, v));
-  r = mix(r, c, sstep(0.3, 0.6, v));
-  return mix(r, d, sstep(0.78, 1.0, v));
-}
 vec3 shadeSurface(Surface s){
+  vec3 siennaCol = uColA; // Raw terracotta / burnt sienna / cadmium ochre
+  vec3 sageCol   = uColB; // Bruised Viennese sage-olive / muted violet
   float X = s.phys.x, Y = s.phys.y;
   float L = halfLambert(s.n);
   float graze = 1.0 - abs(dot(s.n, s.v));
-  vec3 paper = vec3(0.985, 0.97, 0.94);
-  vec3 sepia = vec3(0.24, 0.15, 0.10);
-  if (s.ss > 2.5) return lin(sepia);                                // sketch construction lines
-  if (abs(s.faceY) < 0.45) return lin(mix(sepia, vec3(0.55, 0.36, 0.22), 0.4));                      // ribbon edge = drawn line
-  // watercolour coverage: uneven, leaves paper showing; darker pigment collects at the wash edge
-  float patch_ = fbm2(vec2(X * 0.16, Y * 0.9) + s.seed * 1.7);
-  float cover = sstep(0.46, 0.70, patch_);
-  float wetEdge = 1.0 - sstep(0.0, 0.09, abs(patch_ - 0.36));
-  float streak = fbm2(vec2(X * 0.22, Y * 2.2) + s.seed) - 0.5;   // broad, uneven brush passes   // brush streaks along the ribbon
-  vec3 pig;
-  float v;
-  if (s.ss > 1.5) {
-    // strands: translucent sage with darker green streaks
-    v = clamp(0.3 + 0.4 * (1.0 - L) + 0.3 * graze + streak * 0.7, 0.0, 1.0);
-    pig = ramp4(v, vec3(0.74, 0.78, 0.60), vec3(0.60, 0.67, 0.47), vec3(0.47, 0.54, 0.33), vec3(0.37, 0.42, 0.24));
-  } else {
-    // helices and loops: pale yellow-ochre on the lit face, orange, then burnt sienna to brown at each twist
-    v = clamp(-0.2 + 1.35 * pow(graze, 1.1) + 0.35 * (1.0 - L) + (s.faceY < 0.0 ? 0.35 : 0.0) + streak * 0.3, 0.0, 1.0);
-    pig = ramp4(pow(v, 0.85), vec3(0.93, 0.80, 0.42), vec3(0.90, 0.60, 0.20), vec3(0.75, 0.42, 0.16), vec3(0.35, 0.19, 0.09));
-    // terracotta / brick-red accents in irregular touches, as in his figures
-    float touch = sstep(0.60, 0.74, fbm2(vec2(X * 0.09, Y * 0.6) + s.seed * 5.3 + s.chain));
-    pig = mix(pig, vec3(0.74, 0.27, 0.16), touch * 0.75);
-    // cold, bruised passages: grey-green and dull violet, sparse
-    float bruise = sstep(0.64, 0.76, fbm2(vec2(X * 0.07, Y * 0.5) + s.seed * 8.1 + s.chain * 2.0));
-    pig = mix(pig, mix(vec3(0.46, 0.50, 0.40), vec3(0.50, 0.40, 0.48), step(0.5, hash11(floor(X / 20.0) + s.seed))), bruise * 0.7 * (1.0 - touch));   // wider orange-sienna band   // yellow-ochre, burnt sienna, dark brown
+  vec3 paper   = vec3(0.975, 0.955, 0.91);
+  vec3 charcoal = vec3(0.14, 0.10, 0.08);
+  float tooth = fbm2(vObjPos.xy * 18.0 + s.seed);
+
+  if (s.ss > 4.5) {
+    // ss = 5: Iconic Schiele Physalis (Chinese Lantern) flame-orange angular calyx pods!
+    vec3 lanternHi = vec3(0.96, 0.38, 0.08);
+    vec3 lanternDk = vec3(0.68, 0.14, 0.06);
+    float vein = 1.0 - smoothstep(0.03, 0.12, abs(fract(s.phys.y * 4.0) - 0.5));
+    vec3 c = mix(lanternDk, lanternHi, 0.32 + 0.58 * L + 0.16 * tooth);
+    c = mix(c, charcoal, vein * 0.45);
+    return lin(c);
   }
-  // translucent: paper glows through the wash; dark (turning) passages are more saturated and opaque
-  float alpha = mix(0.04, 0.85, cover) * mix(0.45, 1.0, v);   // ~35% paper showing
-  alpha = max(alpha, sstep(0.6, 0.9, v) * 0.9);   // dark turns stay saturated   // lit faces mostly paper
-  float gap = sstep(0.62, 0.7, fbm2(vec2(X * 0.3, Y * 2.8) + s.seed * 3.1));   // white paper streaks inside the ribbon
-  alpha *= 1.0 - gap * sstep(0.7, 0.4, v);
+  if (s.ss > 3.5) {
+    // ss = 4: Off-register torn angular watercolour & chalky gouache pigment planes!
+    float tone = s.across;
+    float edge = max(abs(s.phys.x - 0.5), abs(s.phys.y - 0.5)) * 2.0;
+    float wetRim = smoothstep(0.74, 0.96, edge);
+    float wash = fbm2(vObjPos.xy * 4.5 + s.seed + tone * 7.0);
+    vec3 pig = tone < 0.32 ? siennaCol
+             : (tone < 0.58 ? vec3(0.92, 0.74, 0.30)
+             : (tone < 0.80 ? sageCol : vec3(0.96, 0.94, 0.88)));
+    vec3 c = mix(paper, pig, clamp(0.42 + 0.52 * wash, 0.15, 0.94));
+    c = mix(c, pig * 0.65, wetRim * 0.55); // authentic dried watercolour wet-edge bloom!
+    c *= 0.92 + 0.12 * tooth;
+    return lin(c);
+  }
+  if (s.ss > 2.5) {
+    // ss = 3: Raw Viennese dry-brush charcoal / black-chalk searching contours
+    vec3 c = mix(charcoal, paper, smoothstep(0.65, 0.95, tooth) * 0.32);
+    return lin(c);
+  }
+
+  // Main angular molecular ribbons: raw cotton paper with bruised translucent washes & dark turning edges!
+  if (abs(s.faceY) < 0.42) return lin(mix(charcoal, siennaCol * 0.5, 0.25));
+  float patch_ = fbm2(vec2(X * 0.18, Y * 0.85) + s.seed * 1.7);
+  float cover = smoothstep(0.36, 0.70, patch_);
+  float wetEdge = 1.0 - smoothstep(0.0, 0.10, abs(patch_ - 0.38));
+  float v = clamp(0.12 + 1.05 * pow(graze, 1.1) + 0.42 * (1.0 - L) + (tooth - 0.5) * 0.25, 0.0, 1.0);
+  vec3 pig = s.ss > 1.5
+    ? mix(sageCol * 1.15, sageCol * 0.55, v)
+    : mix(vec3(0.94, 0.78, 0.38), mix(siennaCol, vec3(0.32, 0.15, 0.08), smoothstep(0.55, 0.95, v)), smoothstep(0.15, 0.75, v));
+  float alpha = max(cover * (0.45 + 0.55 * v), smoothstep(0.58, 0.88, v) * 0.92);
   vec3 c = mix(paper, pig, alpha);
-  c = mix(c, pig * 0.8, wetEdge * 0.85);
-  c *= 1.0 - 0.28 * sstep(0.78, 1.0, abs(s.across)) * sstep(0.05, 0.3, alpha);   // pigment pools along the ribbon edge                  // wet-edge pigment line
-  // a few fine sepia hatch strokes in the darkest turns
-  float hl = abs(fract(X * 1.6 + Y * 0.5 + vnoise1(X * 0.4 + s.seed) * 0.8) - 0.5);
-  c = mix(c, sepia, (1.0 - sstep(0.02, 0.05, hl)) * sstep(0.75, 0.95, v) * 0.5);
+  c = mix(c, pig * 0.72, wetEdge * 0.75);
+  // Nervous dry-brush sepia hatching in deepest shadow turns
+  float hl = abs(fract(X * 1.8 + Y * 0.6 + tooth * 0.8) - 0.5);
+  c = mix(c, charcoal, (1.0 - smoothstep(0.02, 0.06, hl)) * smoothstep(0.68, 0.92, v) * 0.58);
   return lin(c);
 }`,
   ink: {
     ...baseInk,
-    color: [0.20, 0.13, 0.09],
-    color2: [0.33, 0.18, 0.10],
-    width: 0.4,
-    widthVar: 0.6,
-    breaks: 0.12,
-    double: 0.95,
-    wobble: 2.2,
-    misregister: [1.4, -1.0],
-    pooling: 0.1,
-    softness: 0.3,
+    color: [0.14, 0.10, 0.08],
+    color2: [0.28, 0.14, 0.08],
+    width: 0.78,
+    widthVar: 0.65,
+    breaks: 0.14,
+    double: 0.85,
+    wobble: 2.0,
+    misregister: [1.3, -0.9],
+    pooling: 0.12,
+    softness: 0.28,
     frequency: 2.4,
   },
-
-
 };
