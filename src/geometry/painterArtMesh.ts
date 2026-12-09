@@ -1148,10 +1148,10 @@ export function appendPainterArt(
   }
 
   // =========================================================================
-  // 13. PIET MONDRIAN — PURE 90-DEGREE ORTHOGONAL DE STIJL ARCHITECTURE!
-  //     Zero diagonals or curves: Manhattan-routed black steel grid beams,
-  //     squared primary-color neoplasticist blocks on every ring & hub,
-  //     and an asymmetrical De Stijl canvas grid behind!
+  // 13. PIET MONDRIAN - PURE 90-DEGREE ORTHOGONAL DE STIJL SCULPTURE!
+  //     Zero backdrop canvas, zero diagonals or curves: Manhattan-routed
+  //     black beams and squared primary-color neoplasticist blocks on every
+  //     ring & hub floating directly as the molecule itself!
   // =========================================================================
   else if (kind === 'mondrian') {
     const addOrthoBar = (p0: V, p1: V, barW: number, depth: number, ss: number, tone: number, pid: number) => {
@@ -1165,13 +1165,7 @@ export function appendPainterArt(
       addPlate(mid, ax, perp, L + barW * 0.96, barW, depth, ss, tone, pid);
     };
 
-    // 13a) Iconic Asymmetrical De Stijl Rectangular Canvas Backdrop (`ss = 5`, strictly orthogonal grid!)
-    const gridW = radius * 2.35;
-    const gridH = radius * 2.10;
-    const backZ = add(molCtr, mul(viewZ, -radius * 0.62));
-    addPlate(backZ, viewX, viewY, gridW, gridH, 0.05, 5, 0.5, pieceCursor++);
-
-    // 13b) Every chemical bond routed as strictly 90-degree ORTHOGONAL Manhattan L-step black beams (`ss = 3`)!
+    // 13a) Every chemical bond routed as strictly 90-degree ORTHOGONAL Manhattan L-step black beams (`ss = 3`)!
     const barThick = 0.22 * artBoost;
     const barDepth = 0.24 * artBoost;
     for (const b of mol.bonds) {
@@ -1191,7 +1185,7 @@ export function appendPainterArt(
       if (Math.abs(dz) > 0.05) addOrthoBar(corner2, pb, barThick * 0.85, barDepth * 0.85, 3, 0, pid);
     }
 
-    // 13c) Every chemical ring becomes a crisp SQUARED primary-color Mondrian block framed by black rules (`ss = 4` + `ss = 3`)!
+    // 13b) Every chemical ring becomes a crisp SQUARED primary-color Mondrian block framed by black rules (`ss = 4` + `ss = 3`)!
     const blockHubs: { c: V; w: number; h: number; tone: number }[] = [];
     mol.rings.forEach((r, ri) => {
       const c: V = [r.center[0], r.center[1], r.center[2]];
@@ -1215,9 +1209,9 @@ export function appendPainterArt(
       blockHubs.push({ c: p, w: wB, h: hB, tone });
     }
 
-    for (const bk of blockHubs) {
+    blockHubs.forEach((bk, bi) => {
       const pid = pieceCursor++;
-      const frameW = 0.18 * artBoost;
+      const frameW = 0.19 * artBoost;
       // Solid flat neoplasticist square/rectangle (`ss = 4`)
       addPlate(bk.c, viewX, viewY, bk.w, bk.h, 0.28 * artBoost, 4, bk.tone, pid);
       // Thick crisp black orthogonal De Stijl frame beams wrapping all 4 edges (`ss = 3`)!
@@ -1226,27 +1220,13 @@ export function appendPainterArt(
       const tr = add(bk.c, add(mul(viewX,  hw), mul(viewY,  hh)));
       const bl = add(bk.c, add(mul(viewX, -hw), mul(viewY, -hh)));
       const br = add(bk.c, add(mul(viewX,  hw), mul(viewY, -hh)));
-      addOrthoBar(tl, tr, frameW, 0.34 * artBoost, 3, 0, pieceCursor++);
-      addOrthoBar(bl, br, frameW, 0.34 * artBoost, 3, 0, pieceCursor++);
-      addOrthoBar(bl, tl, frameW, 0.34 * artBoost, 3, 0, pieceCursor++);
-      addOrthoBar(br, tr, frameW, 0.34 * artBoost, 3, 0, pieceCursor++);
-    }
-
-    // 13d) Extended architectural black horizontal & vertical grid lines clipped flush inside the De Stijl frame (`ss = 3`)!
-    const gridAnchors = blockHubs.slice(0, 4);
-    gridAnchors.forEach((bk, gi) => {
-      const zOff = mul(viewZ, -0.25);
-      const halfW = gridW * 0.485;
-      const halfH = gridH * 0.485;
-      if (gi % 2 === 0) {
-        const yRel = Math.max(-halfH * 0.88, Math.min(halfH * 0.88, dot(sub(bk.c, molCtr), viewY)));
-        const rowCtr = add(add(molCtr, mul(viewY, yRel)), zOff);
-        addOrthoBar(sub(rowCtr, mul(viewX, halfW)), add(rowCtr, mul(viewX, halfW)), 0.15 * artBoost, 0.18 * artBoost, 3, 0, pieceCursor++);
-      } else {
-        const xRel = Math.max(-halfW * 0.88, Math.min(halfW * 0.88, dot(sub(bk.c, molCtr), viewX)));
-        const colCtr = add(add(molCtr, mul(viewX, xRel)), zOff);
-        addOrthoBar(sub(colCtr, mul(viewY, halfH)), add(colCtr, mul(viewY, halfH)), 0.15 * artBoost, 0.18 * artBoost, 3, 0, pieceCursor++);
-      }
+      // Subtle Rietveld/De Stijl architectural bar overhang on alternate outer edges (no background canvas!)
+      const extX = bi % 3 === 0 ? 0.42 * artBoost : 0;
+      const extY = bi % 3 === 1 ? 0.42 * artBoost : 0;
+      addOrthoBar(sub(tl, mul(viewX, extX)), add(tr, mul(viewX, extX * 0.6)), frameW, 0.36 * artBoost, 3, 0, pieceCursor++);
+      addOrthoBar(bl, br, frameW, 0.36 * artBoost, 3, 0, pieceCursor++);
+      addOrthoBar(sub(bl, mul(viewY, extY * 0.6)), add(tl, mul(viewY, extY)), frameW, 0.36 * artBoost, 3, 0, pieceCursor++);
+      addOrthoBar(br, tr, frameW, 0.36 * artBoost, 3, 0, pieceCursor++);
     });
   }
 
