@@ -200,6 +200,9 @@ export class ZooView {
     const jumpBtn = h('button', { type: 'button', title: 'Replay spring jump animation' }, 'Jump');
     jumpBtn.addEventListener('click', () => this.triggerJump());
 
+    const resetViewBtn = h('button', { type: 'button', title: 'Reset sphere view, zoom, and all rearranged molecule positions & sizes' }, 'Reset');
+    resetViewBtn.addEventListener('click', () => this.resetLayout());
+
     this.modeOrbitBtn = h('button', { type: 'button', 'aria-pressed': 'true', title: 'Drag to orbit the 3D ball; click any molecule to inspect in 3D' }, 'Orbit') as HTMLButtonElement;
     this.modeArrangeBtn = h('button', { type: 'button', 'aria-pressed': 'false', title: 'Drag individual molecules directly on the sphere' }, 'Arrange') as HTMLButtonElement;
     this.modeOrbitBtn.addEventListener('click', () => this.setArrangeMode(false));
@@ -281,7 +284,7 @@ export class ZooView {
       'header',
       { class: 'zoo-top' },
       h('div', { class: 'zoo-brand' }, h('h2', {}, 'MolArt Zoo'), this.countEl, closeBtn),
-      h('div', { class: 'zoo-controls' }, modeSwitch, this.rotateBtn, this.labelsBtn, jumpBtn, exportToggle),
+      h('div', { class: 'zoo-controls' }, modeSwitch, this.rotateBtn, this.labelsBtn, jumpBtn, resetViewBtn, exportToggle),
     );
 
     const hint = h(
@@ -339,6 +342,21 @@ export class ZooView {
     } catch {
       /* offline or not yet generated */
     }
+  }
+
+  /** Reset sphere orientation, zoom, and all manually moved/resized molecules back to a clean golden-sphere layout. */
+  resetLayout(): void {
+    for (const item of this.items) {
+      delete item.pos;
+      delete item.scale;
+    }
+    this.yaw = 0.28;
+    this.pitch = -0.10;
+    this.velYaw = 0;
+    this.velPitch = 0;
+    this.zoom = 1.0;
+    this.persist();
+    this.triggerJump();
   }
 
   async resetToDefault(): Promise<void> {
