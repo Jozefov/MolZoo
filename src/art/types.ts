@@ -12,6 +12,7 @@ import type { IceOptions } from '../geometry/iceMesh';
 import type { SlovakFolkOptions } from '../geometry/slovakFolkMesh';
 import type { CicmanyOptions } from '../geometry/cicmanyMesh';
 import type { KompotOptions } from '../geometry/kompotMesh';
+import type { BorneoOptions } from '../geometry/borneoMesh';
 import type { PainterArtKind } from '../geometry/painterArtMesh';
 
 /** Ink (contour) parameters consumed by the shared screen-space composite pass. Widths are in
@@ -35,7 +36,7 @@ export interface InkParams {
   dissolveWidth: number;
 }
 
-export type MeshKind = 'smooth' | 'faceted' | 'melted' | 'splatter' | 'surface' | 'abstract' | 'fur' | 'coral' | 'origami' | 'wood' | 'balloon' | 'terrarium' | 'botanical' | 'ice' | 'slovakfolk' | 'cicmany' | 'kompot';
+export type MeshKind = 'smooth' | 'faceted' | 'melted' | 'splatter' | 'surface' | 'abstract' | 'fur' | 'coral' | 'origami' | 'wood' | 'balloon' | 'terrarium' | 'botanical' | 'ice' | 'slovakfolk' | 'cicmany' | 'kompot' | 'borneo';
 
 export interface PaletteConfig {
   /** Default two sRGB colours (0..1) passed to `uColA` and `uColB`. */
@@ -80,6 +81,8 @@ export interface ArtStyle {
   cicmany?: CicmanyOptions;
   /** Real 3D Slavic homemade kompót glass jars, crimped red-and-gold lids & cherries (for `mesh: 'kompot'`). */
   kompot?: KompotOptions;
+  /** Conservation statement: burned Malaysian rainforest canopy with clinging sad orangutan (for `mesh: 'borneo'`). */
+  borneo?: BorneoOptions;
   /** Fine-art 3D appended sculpture elements activated in `Auto` mode (Dalí watches, Van Gogh starry swirls, Hokusai waves, etc.). */
   painterArt?: PainterArtKind;
   /** Force crisp flat per-triangle normals + facet IDs (e.g. Crystal, Origami). */
@@ -129,6 +132,7 @@ export interface ArtStyle {
     slovakfolk?: SlovakFolkOptions;
     cicmany?: CicmanyOptions;
     kompot?: KompotOptions;
+    borneo?: BorneoOptions;
     surface?: import('../geometry/surface').SurfaceOptions;
     faceted?: boolean;
     stretch?: number;
