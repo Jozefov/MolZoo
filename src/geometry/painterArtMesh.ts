@@ -38,7 +38,9 @@ export type PainterArtKind =
   | 'okeeffe'
   | 'schiele'
   | 'davinci'
-  | 'warhol';
+  | 'warhol'
+  | 'mondrian'
+  | 'matisse';
 
 export interface PainterArtOptions {
   seed?: number;
@@ -91,11 +93,19 @@ export function appendPainterArt(
   const viewZ: V = norm(options.frameAxes?.[2] ?? [0, 0, 1]);
   const radius = options.radius ?? 8;
 
-  // For Dalí in Auto mode, gently melt the molecular ribbon itself even at deform=0 so the molecule visibly sags!
+  // For Mondrian, replace curvy base ribbons completely with pure 90-degree orthogonal De Stijl geometry!
+  const emptyMesh: MeshData = {
+    positions: new Float32Array(0), normals: new Float32Array(0), surf: new Float32Array(0),
+    info: new Float32Array(0), tangents: new Float32Array(0), phys: new Float32Array(0),
+    elem: new Float32Array(0), run: new Float32Array(0), centers: new Float32Array(0),
+    indices: new Uint32Array(0), vertexCount: 0,
+  };
   const startMesh =
-    kind === 'dali'
-      ? meltMesh(baseMesh, { amount: options.art ? 0.65 : 0.36, gravity: mul(viewY, -1), seed, scale: radius })
-      : baseMesh;
+    kind === 'mondrian'
+      ? emptyMesh
+      : kind === 'dali'
+        ? meltMesh(baseMesh, { amount: options.art ? 0.65 : 0.36, gravity: mul(viewY, -1), seed, scale: radius })
+        : baseMesh;
 
   const P = Array.from(startMesh.positions);
   const N = Array.from(startMesh.normals);
@@ -1134,6 +1144,197 @@ export function appendPainterArt(
       const fCtr = add([r.center[0], r.center[1], r.center[2]], mul(viewZ, -0.22));
       addPopFlower(fCtr, (0.95 + 0.25 * hash(fi * 67 + seed)) * artBoost, hash(fi * 43 + seed) * Math.PI, (fi % 4) / 4 + 0.12);
     });
+  }
+
+  // =========================================================================
+  // 13. PIET MONDRIAN — PURE 90-DEGREE ORTHOGONAL DE STIJL ARCHITECTURE!
+  //     Zero diagonals or curves: Manhattan-routed black steel grid beams,
+  //     squared primary-color neoplasticist blocks on every ring & hub,
+  //     and an asymmetrical De Stijl canvas grid behind!
+  // =========================================================================
+  else if (kind === 'mondrian') {
+    const addOrthoBar = (p0: V, p1: V, barW: number, depth: number, ss: number, tone: number, pid: number) => {
+      const d = sub(p1, p0);
+      const L = len(d);
+      if (L < 0.04) return;
+      const mid = mul(add(p0, p1), 0.5);
+      const ax = norm(d);
+      // Pick perpendicular axis aligned with principal view axes (never twisted!)
+      const perp = Math.abs(dot(ax, viewX)) < 0.7 ? viewX : viewY;
+      addPlate(mid, ax, perp, L + barW * 0.96, barW, depth, ss, tone, pid);
+    };
+
+    // 13a) Iconic Asymmetrical De Stijl Rectangular Canvas Backdrop (`ss = 5`, strictly orthogonal grid!)
+    const gridW = radius * 2.35;
+    const gridH = radius * 2.10;
+    const backZ = add(molCtr, mul(viewZ, -radius * 0.62));
+    addPlate(backZ, viewX, viewY, gridW, gridH, 0.05, 5, 0.5, pieceCursor++);
+
+    // 13b) Every chemical bond routed as strictly 90-degree ORTHOGONAL Manhattan L-step black beams (`ss = 3`)!
+    const barThick = 0.22 * artBoost;
+    const barDepth = 0.24 * artBoost;
+    for (const b of mol.bonds) {
+      if (!mol.atoms[b.a].isHeavy || !mol.atoms[b.b].isHeavy) continue;
+      const pa = posOf(b.a);
+      const pb = posOf(b.b);
+      const d = sub(pb, pa);
+      const dx = dot(d, viewX);
+      const dy = dot(d, viewY);
+      const dz = dot(d, viewZ);
+      // Route strictly along viewX, then viewY, then viewZ (100% pure 90-degree De Stijl!)
+      const corner1 = add(pa, mul(viewX, dx));
+      const corner2 = add(corner1, mul(viewY, dy));
+      const pid = pieceCursor++;
+      if (Math.abs(dx) > 0.05) addOrthoBar(pa, corner1, barThick, barDepth, 3, 0, pid);
+      if (Math.abs(dy) > 0.05) addOrthoBar(corner1, corner2, barThick, barDepth, 3, 0, pid);
+      if (Math.abs(dz) > 0.05) addOrthoBar(corner2, pb, barThick * 0.85, barDepth * 0.85, 3, 0, pid);
+    }
+
+    // 13c) Every chemical ring becomes a crisp SQUARED primary-color Mondrian block framed by black rules (`ss = 4` + `ss = 3`)!
+    const blockHubs: { c: V; w: number; h: number; tone: number }[] = [];
+    mol.rings.forEach((r, ri) => {
+      const c: V = [r.center[0], r.center[1], r.center[2]];
+      const wB = Math.max(1.35, r.radius * 1.65) * artBoost;
+      const hB = Math.max(1.25, r.radius * (ri % 2 === 0 ? 1.55 : 1.25)) * artBoost;
+      // Cycle primary blocks: Red (0.12), Blue (0.38), Yellow (0.64), White (0.88)
+      const tone = [0.12, 0.38, 0.64, 0.88, 0.12, 0.64, 0.38][ri % 7];
+      blockHubs.push({ c, w: wB, h: hB, tone });
+    });
+    // Add crisp squared primary accent tiles on well-spaced non-ring heavy atoms (heteroatoms / hubs!)
+    const tilePts: V[] = blockHubs.map((b) => b.c);
+    for (const a of atoms) {
+      if (a.inRing) continue;
+      const p = posOf(a.index);
+      if (tilePts.some((q) => len(sub(q, p)) < 1.55)) continue;
+      tilePts.push(p);
+      const isHetero = a.element !== 'C';
+      const wB = (isHetero ? 0.96 : 0.72) * artBoost;
+      const hB = (isHetero ? 0.82 : 0.72) * artBoost;
+      const tone = a.element === 'O' ? 0.12 : a.element === 'N' ? 0.38 : hash(a.index * 37 + seed) < 0.45 ? 0.64 : 0.88;
+      blockHubs.push({ c: p, w: wB, h: hB, tone });
+    }
+
+    for (const bk of blockHubs) {
+      const pid = pieceCursor++;
+      const frameW = 0.18 * artBoost;
+      // Solid flat neoplasticist square/rectangle (`ss = 4`)
+      addPlate(bk.c, viewX, viewY, bk.w, bk.h, 0.28 * artBoost, 4, bk.tone, pid);
+      // Thick crisp black orthogonal De Stijl frame beams wrapping all 4 edges (`ss = 3`)!
+      const hw = bk.w * 0.5, hh = bk.h * 0.5;
+      const tl = add(bk.c, add(mul(viewX, -hw), mul(viewY,  hh)));
+      const tr = add(bk.c, add(mul(viewX,  hw), mul(viewY,  hh)));
+      const bl = add(bk.c, add(mul(viewX, -hw), mul(viewY, -hh)));
+      const br = add(bk.c, add(mul(viewX,  hw), mul(viewY, -hh)));
+      addOrthoBar(tl, tr, frameW, 0.34 * artBoost, 3, 0, pieceCursor++);
+      addOrthoBar(bl, br, frameW, 0.34 * artBoost, 3, 0, pieceCursor++);
+      addOrthoBar(bl, tl, frameW, 0.34 * artBoost, 3, 0, pieceCursor++);
+      addOrthoBar(br, tr, frameW, 0.34 * artBoost, 3, 0, pieceCursor++);
+    }
+
+    // 13d) Extended architectural black horizontal & vertical grid lines clipped flush inside the De Stijl frame (`ss = 3`)!
+    const gridAnchors = blockHubs.slice(0, 4);
+    gridAnchors.forEach((bk, gi) => {
+      const zOff = mul(viewZ, -0.25);
+      const halfW = gridW * 0.485;
+      const halfH = gridH * 0.485;
+      if (gi % 2 === 0) {
+        const yRel = Math.max(-halfH * 0.88, Math.min(halfH * 0.88, dot(sub(bk.c, molCtr), viewY)));
+        const rowCtr = add(add(molCtr, mul(viewY, yRel)), zOff);
+        addOrthoBar(sub(rowCtr, mul(viewX, halfW)), add(rowCtr, mul(viewX, halfW)), 0.15 * artBoost, 0.18 * artBoost, 3, 0, pieceCursor++);
+      } else {
+        const xRel = Math.max(-halfW * 0.88, Math.min(halfW * 0.88, dot(sub(bk.c, molCtr), viewX)));
+        const colCtr = add(add(molCtr, mul(viewX, xRel)), zOff);
+        addOrthoBar(sub(colCtr, mul(viewY, halfH)), add(colCtr, mul(viewY, halfH)), 0.15 * artBoost, 0.18 * artBoost, 3, 0, pieceCursor++);
+      }
+    });
+  }
+
+  // =========================================================================
+  // 14. HENRI MATISSE — PAPIER DÉCOUPÉ GOUACHE CUT-OUTS!
+  //     Scissor-cut organic coral/kelp botanical fronds, Jazz / Icarus
+  //     floating 5-point paper stars & swooping doves, and sunlit gouache
+  //     collage paper blocks!
+  // =========================================================================
+  else if (kind === 'matisse') {
+    /** Sculpt a classic Matisse scissors-cut multi-lobed organic botanical coral/kelp frond (`ss = 3`)! */
+    const addCutoutFrond = (baseP: V, dir: V, fLen: number, fWid: number, tone: number) => {
+      const fwd = norm(dir);
+      let side = cross(viewZ, fwd);
+      if (len(side) < 0.08) side = cross(viewY, fwd);
+      side = norm(side);
+      // Central sinuous cut-out stem strip
+      const nLobes = 5;
+      for (let k = 0; k < nLobes; k++) {
+        const f = (k + 0.5) / nLobes;
+        const spineP = add(baseP, add(mul(fwd, f * fLen), mul(side, Math.sin(f * Math.PI * 1.6) * fWid * 0.18)));
+        const lSide = k % 2 === 0 ? 1 : -1;
+        const lobeDir = norm(add(mul(fwd, 0.55), mul(side, lSide * 0.85)));
+        const lSize = fWid * (0.55 + 0.45 * Math.sin(f * Math.PI));
+        addPaintDab(add(spineP, mul(lobeDir, lSize * 0.42)), lobeDir, viewZ, lSize * 1.05, lSize * 0.46, 0.028, 3, tone, pieceCursor++, 0.02);
+      }
+      // Rounded terminal scissor-cut leaf tip
+      addPaintDab(add(baseP, mul(fwd, fLen * 0.52)), fwd, viewZ, fLen * 1.02, fWid * 0.24, 0.026, 3, tone, pieceCursor++, 0.02);
+    };
+
+    /** Sculpt a joyful Matisse "Icarus / Jazz" 5-pointed asymmetric scissors-cut gouache star (`ss = 4`)! */
+    const addMatisseStar = (ctr: V, rOuter: number, rot: number, tone: number) => {
+      const pid = pieceCursor++;
+      const rInner = rOuter * 0.38;
+      for (const faceS of [1, -1]) {
+        const cIdx = pushV(add(ctr, mul(viewZ, faceS * 0.045)), mul(viewZ, faceS), viewX, 4, 0.5, tone, pid, 0.5, 0.5, faceS);
+        const ringIds: number[] = [];
+        for (let k = 0; k < 10; k++) {
+          const ang = rot + (k / 10) * Math.PI * 2;
+          // Playful hand-cut asymmetry just like Matisse's real paper stars!
+          const jitter = 0.86 + 0.28 * hash(pid * 13 + k * 29);
+          const rr = (k % 2 === 0 ? rOuter : rInner) * jitter;
+          const pt = add(ctr, add(add(mul(viewX, Math.cos(ang) * rr), mul(viewY, Math.sin(ang) * rr)), mul(viewZ, faceS * 0.045)));
+          ringIds.push(pushV(pt, mul(viewZ, faceS), viewX, 4, k / 10, tone, pid, 0.5 + Math.cos(ang) * 0.5, 0.5 + Math.sin(ang) * 0.5, faceS));
+        }
+        for (let k = 0; k < 10; k++) {
+          const a = ringIds[k], b = ringIds[(k + 1) % 10];
+          if (faceS > 0) IDX.push(cIdx, a, b);
+          else IDX.push(cIdx, b, a);
+        }
+      }
+    };
+
+    // 14a) Sunlit Matisse "The Snail / Jazz" floating irregular gouache paper collage panels behind (`ss = 5`)!
+    const nPanels = 7;
+    for (let i = 0; i < nPanels; i++) {
+      const ang = (i / nPanels) * Math.PI * 2 + 0.35 + seed * 0.2;
+      const dist = radius * (0.48 + 0.36 * hash(i * 41 + seed));
+      const pCtr = add(add(molCtr, mul(viewZ, -radius * 0.52 - i * 0.04)), add(mul(viewX, Math.cos(ang) * dist), mul(viewY, Math.sin(ang) * dist)));
+      const tilt = (hash(i * 67 + seed) - 0.5) * 0.42; // playful slightly tilted hand-pasted cut paper!
+      const uD = norm(add(mul(viewX, Math.cos(tilt)), mul(viewY, Math.sin(tilt))));
+      const vD = norm(cross(viewZ, uD));
+      const pw = radius * (0.46 + 0.30 * hash(i * 53 + seed));
+      const ph = radius * (0.38 + 0.26 * hash(i * 79 + seed));
+      addPlate(pCtr, uD, vD, pw, ph, 0.025, 5, (i % 5) / 5 + 0.08, pieceCursor++);
+    }
+
+    // 14b) Iconic Matisse scissors-cut multi-lobed coral/seaweed/botanical fronds bursting from outer hubs (`ss = 3`)!
+    const outerAtoms = [...atoms].sort((a, b) => len(sub(posOf(b.index), molCtr)) - len(sub(posOf(a.index), molCtr)));
+    const frondPts: V[] = [];
+    for (const a of outerAtoms) {
+      if (frondPts.length >= 8) break;
+      const p = posOf(a.index);
+      if (frondPts.some((q) => len(sub(q, p)) < 2.2)) continue;
+      frondPts.push(p);
+      const out = norm(sub(p, molCtr));
+      const fLen = (2.15 + 1.15 * hash(frondPts.length * 47 + seed)) * artBoost;
+      const fWid = fLen * 0.62;
+      addCutoutFrond(add(p, mul(viewZ, -0.18)), out, fLen, fWid, (frondPts.length % 5) / 5 + 0.08);
+    }
+
+    // 14c) Joyful floating Matisse "Icarus / Jazz" 5-point canary & vermilion cut-out stars (`ss = 4`)!
+    const starTones = [0.15, 0.45, 0.72, 0.92];
+    for (let s = 0; s < 9; s++) {
+      const ang = (s / 9) * Math.PI * 2 + 0.22;
+      const dist = radius * (0.68 + 0.46 * hash(s * 83 + seed));
+      const sCtr = add(add(molCtr, mul(viewZ, s % 2 === 0 ? 0.42 : -0.18)), add(mul(viewX, Math.cos(ang) * dist), mul(viewY, Math.sin(ang) * dist)));
+      addMatisseStar(sCtr, (0.58 + 0.42 * hash(s * 59 + seed)) * artBoost, hash(s * 31 + seed) * Math.PI, starTones[s % 4]);
+    }
   }
 
   return {
