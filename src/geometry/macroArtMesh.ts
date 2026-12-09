@@ -42,7 +42,7 @@ import { meltMesh } from './dali';
 import { splatterMesh } from './splatter';
 import { buildFlowRibbon } from './flowRibbon';
 import { buildAbstractMesh } from './abstractMesh';
-import { appendToonProps, planFaces } from './faces';
+import { appendToonProps, buildFaceAttribute, planFaces } from './faces';
 import { buildSurface } from './surface';
 import { elementInfo } from '../model/elements';
 
@@ -561,12 +561,54 @@ export function buildMacroLayerMesh(
           base = { ...base, phys: PH, surf: SU };
         }
 
-        // Apply Cartoon emoji faces on well-spaced polymer hubs!
+        // Apply Cartoon 3D emoji character heads + devil horns / barf / heart props directly onto the ribbon!
         if (style.faces && ctx.withFaces) {
           const { proxy, ctr, invScale } = buildPolymerProxy(mol, polymerEnts, 9.4);
           const plan = planFaces(proxy, ctx.frameAxes[2], ctx.seed);
-          const propsOnly = appendToonProps(mergeMeshData([]), proxy, plan, ctx.frameAxes);
-          if (propsOnly.vertexCount > 0) parts.push(transformMesh(propsOnly, ctr, invScale, polymerEnts[0].index));
+          // Build plump cel-shaded 3D emoji head spheres ONLY at the picked landmark positions
+          const pickedList = [...plan.pickedAtoms];
+          const headCoords = new Float64Array(pickedList.length * 3);
+          const headAtomList: Atom[] = [];
+          const subHeadScales = new Map<number, number>();
+          const subChars = new Map<number, { atomIndex: number; scale: number; mood: number; tilt: number }>();
+          const subPicked = new Set<number>();
+          for (let k = 0; k < pickedList.length; k++) {
+            const origIdx = pickedList[k];
+            const oa = proxy.atoms[origIdx];
+            headCoords[3 * k] = proxy.coords[3 * origIdx];
+            headCoords[3 * k + 1] = proxy.coords[3 * origIdx + 1];
+            headCoords[3 * k + 2] = proxy.coords[3 * origIdx + 2];
+            headAtomList.push(Object.freeze({ ...oa, index: k, t: k }));
+            const sc = plan.headAtoms.get(origIdx) ?? 1.6;
+            subHeadScales.set(k, sc * 0.92);
+            subPicked.add(k);
+            const ch = plan.characters.get(origIdx);
+            if (ch) subChars.set(k, { atomIndex: k, scale: sc * 0.92, mood: ch.mood, tilt: ch.tilt });
+          }
+          const headsProxy: Molecule = Object.freeze({
+            ...proxy,
+            coords: headCoords,
+            atoms: Object.freeze(headAtomList),
+            bonds: Object.freeze([]),
+            rings: Object.freeze([]),
+          });
+          let toonHeads = buildMoleculeMesh(headsProxy, {
+            representation: 'ball-stick',
+            showHydrogens: true,
+            atomScale: style.molecule?.atomScale ?? 1.05,
+            art: { headAtoms: subHeadScales },
+            sphereLat: 16,
+            sphereLon: 24,
+            frameAxes: ctx.frameAxes,
+          });
+          const remappedPlan = {
+            headAtoms: subHeadScales,
+            pickedAtoms: subPicked,
+            characters: subChars,
+          };
+          toonHeads.face = buildFaceAttribute(toonHeads, headsProxy, remappedPlan, ctx.frameAxes);
+          toonHeads = appendToonProps(toonHeads, headsProxy, remappedPlan, ctx.frameAxes);
+          if (toonHeads.vertexCount > 0) parts.push(transformMesh(toonHeads, ctr, invScale, polymerEnts[0].index));
           base.face = new Float32Array(base.vertexCount * 4);
         }
 
