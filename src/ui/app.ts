@@ -211,8 +211,9 @@ export class App {
     const pdbParam = params.get('pdb');
     const uniprotParam = params.get('uniprot') ?? params.get('af');
     const directStudio = params.has('empty') || params.has('studio') || params.has('style') || params.has('sample') || !!cidParam || !!npParam || !!bioParam || !!pdbParam || !!uniprotParam;
-    const startInZoo = params.has('zoo') || !directStudio;
     const zooParamRaw = (params.get('zoo') ?? '').toLowerCase();
+    const zooDisabled = params.has('zoo') && (zooParamRaw === '0' || zooParamRaw === 'false' || zooParamRaw === 'off');
+    const startInZoo = !zooDisabled && (params.has('zoo') || !directStudio);
     const initialZoo: ZooKey | undefined = ZOO_DECKS.some((d) => d.key === zooParamRaw) ? (zooParamRaw as ZooKey) : undefined;
     const layoutParam = (params.get('layout') ?? '').toLowerCase();
     if (layoutParam === 'circle' || layoutParam === 'orbit') {

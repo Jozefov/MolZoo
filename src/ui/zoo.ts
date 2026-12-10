@@ -33,12 +33,12 @@ export interface ZooDeckMeta {
 }
 
 export const ZOO_DECKS: readonly ZooDeckMeta[] = [
-  { key: 'all', label: 'All', manifestPath: 'zoo/default-zoo.json', defaultTitle: 'MolArt Multi-Modality Zoo' },
   { key: 'small-molecule', label: 'Small Mol', manifestPath: 'zoo/zoo-small-molecule.json', defaultTitle: 'Small Molecules & Natural Products Zoo' },
   { key: 'protein', label: 'Proteins', manifestPath: 'zoo/zoo-protein.json', defaultTitle: 'Proteins & Enzymes Zoo' },
   { key: 'dna', label: 'DNA', manifestPath: 'zoo/zoo-dna.json', defaultTitle: 'DNA Structures Zoo' },
   { key: 'rna', label: 'RNA', manifestPath: 'zoo/zoo-rna.json', defaultTitle: 'RNA Folds Zoo' },
   { key: 'complex', label: 'Complexes', manifestPath: 'zoo/zoo-complex.json', defaultTitle: 'Biomolecular Complexes Zoo' },
+  { key: 'all', label: 'All', manifestPath: 'zoo/default-zoo.json', defaultTitle: 'MolArt Multi-Modality Zoo' },
 ];
 
 export interface ZooItem {
@@ -324,7 +324,7 @@ export class ZooView {
   private selectedId: string | null = null;
 
   private openState = false;
-  private activeZoo: ZooKey = 'all';
+  private activeZoo: ZooKey = 'small-molecule';
   private manifestCache = new Map<ZooKey, ZooManifest>();
   private customItems: ZooItem[] = [];
   private deckItems = new Map<ZooKey, ZooItem[]>();
