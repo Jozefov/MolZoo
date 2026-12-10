@@ -123,6 +123,7 @@ export class App {
   activePdbId = '';
   activeUniProtId = '';
   activeBioAssembly = false;
+  private defaultComplexSnapshot = '';
   activeModality: Modality = 'small-molecule';
   private rawLoadedText = '';
   private entityOverrides: Record<string, EntityRenderConfig> = {};
@@ -442,7 +443,7 @@ export class App {
         { label: 'PROTAC (5T35)', action: () => void this.loadBioSample('5t35') },
         { label: 'Kinase+Gleevec', action: () => void this.fetchRCSB('1IEP', false) },
         { label: 'Spike+ACE2', action: () => void this.fetchRCSB('6M0J', false) },
-        { label: 'Nucleosome', action: () => void this.fetchRCSB('1AOI', false) },
+        { label: 'Nucleosome', action: () => void this.loadBioSample('1aoi') },
       ].map((c) => {
         const b = h('button', { class: 'chip', type: 'button' }, c.label);
         b.addEventListener('click', c.action);
@@ -976,12 +977,35 @@ export class App {
       : Object.keys(assigned).length || hasEntityMix
         ? ''
         : st.id;
+    const usedStyleIds = new Set<string>();
+    if (this.molecule?.bio) {
+      for (const e of this.molecule.bio.entities) {
+        const ov = this.entityOverrides[e.id];
+        const vis = ov && typeof ov.visible === 'boolean' ? ov.visible : (e.kind !== 'water' && !e.isBufferArtifact && e.kind !== 'pocket');
+        if (!vis) continue;
+        usedStyleIds.add(ov?.style?.id ?? assigned[e.id] ?? st.id);
+      }
+    }
     const row = this.els.styleBtns;
+    let firstInUse: HTMLButtonElement | null = null;
     row.querySelectorAll('button').forEach((b) => {
-      const on = b.dataset.style === shownStyle;
+      const sid = b.dataset.style ?? '';
+      const on = sid === shownStyle;
+      const inUse = !shownStyle && usedStyleIds.has(sid);
       b.setAttribute('aria-pressed', String(on));
+      b.classList.toggle('in-use', inUse);
+      if (inUse && !firstInUse) firstInUse = b;
       if (on && row.clientWidth > 0) row.scrollLeft = Math.max(0, b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2);
     });
+    if (!shownStyle && firstInUse && row.clientWidth > 0) {
+      const b = firstInUse as HTMLButtonElement;
+      const visLeft = row.scrollLeft;
+      const visRight = visLeft + row.clientWidth;
+      const bLeft = b.offsetLeft - row.offsetLeft;
+      if (bLeft < visLeft || bLeft + b.offsetWidth > visRight) {
+        row.scrollLeft = Math.max(0, bLeft - (row.clientWidth - b.offsetWidth) / 2);
+      }
+    }
     const cap = getStyle(shownStyle || st.id);
     this.els.deformBox.classList.toggle('hidden', !cap.deformable);
     const dt = document.getElementById('deformTitle');
@@ -1110,12 +1134,13 @@ export class App {
     if (this.els.resetSceneBtn) {
       const activeBioSample = CURATED_BIO_SAMPLES.find((s) => s.id === this.activeBioSampleId);
       const defaultScheme: MacroColorScheme = activeBioSample?.defaultColorScheme ?? (bio?.isPredictedConfidence ? 'plddt' : 'style');
+      const curSnapshot = this.captureEntityStateKey();
+      const matchesDefaultMix = !!this.defaultComplexSnapshot && curSnapshot === this.defaultComplexSnapshot;
       const hasEntityOv = Object.values(this.entityOverrides).some(
         (o) => !!o.style || o.visible !== undefined || !!o.representation || !!o.colorScheme || !!o.colors,
       );
       const hasCustomState =
-        hasEntityOv ||
-        Object.keys(assigned).length > 0 ||
+        (this.defaultComplexSnapshot ? !matchesDefaultMix : hasEntityOv || Object.keys(assigned).length > 0) ||
         !!this.target ||
         this.settings.representation !== 'auto' ||
         (isMacro && (this.settings.colorScheme ?? 'style') !== defaultScheme) ||
@@ -1535,6 +1560,35 @@ export class App {
     this.refreshStyleUI();
   }
 
+  private captureEntityStateKey(): string {
+    const entries = Object.entries(this.entityOverrides)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([id, cfg]) => [
+        id,
+        cfg.style?.id ?? '',
+        cfg.visible === undefined ? '' : cfg.visible ? '1' : '0',
+        cfg.representation ?? '',
+        cfg.colorScheme ?? '',
+        cfg.colors ? JSON.stringify(cfg.colors) : '',
+      ]);
+    return JSON.stringify(entries);
+  }
+
+  private applyDefaultComplexMix(entry?: BioSampleEntry) {
+    const bio = this.molecule?.bio;
+    if (!bio || bio.modality !== 'complex') {
+      this.defaultComplexSnapshot = '';
+      return;
+    }
+    if (entry?.mixPresets?.length) {
+      this.applyMixPreset(entry.mixPresets[0]);
+    } else {
+      this.autoMixComplex({ includePockets: false });
+    }
+    this.defaultComplexSnapshot = this.captureEntityStateKey();
+    this.refreshStyleUI();
+  }
+
   /** Quiet one-click Reset: clears per-chain overrides, pockets, form, scheme, colors & camera back to a clean default view. */
   resetScene() {
     const m = this.molecule;
@@ -1561,6 +1615,23 @@ export class App {
       const colors = { ...this.settings.colors };
       delete colors[this.settings.style];
       this.settings.colors = colors;
+    }
+
+    if (bio && bio.modality === 'complex') {
+      this.r.setParams({
+        representation: 'auto',
+        colorScheme: 'style',
+        art: false,
+        deform: 0,
+        showHydrogens: false,
+        colors: null,
+      });
+      this.applyDefaultComplexMix(activeBioSample);
+      if (!Object.values(this.entityOverrides).some((v) => v.visible === false)) {
+        this.r.resetCamera();
+      }
+      this.saveSettings();
+      return;
     }
 
     if (bio) {
@@ -1636,10 +1707,11 @@ export class App {
     this.saveSettings();
   }
 
-  autoMixComplex() {
+  autoMixComplex(opts: { includePockets?: boolean } = {}) {
     const bio = this.molecule?.bio;
     if (!bio) return;
-    const proteinPalette = ['ceramic', 'glass', 'frosted', 'velvet', 'hokusai', 'origami'];
+    const includePockets = opts.includePockets ?? true;
+    const proteinPalette = ['ceramic', 'frosted', 'silicone', 'velvet', 'hokusai', 'origami'];
     const nucleicPalette = ['glass', 'gummy', 'coral', 'terrarium'];
     const next: Record<string, EntityRenderConfig> = {};
     const chainMap: Record<string, string> = {};
@@ -1647,6 +1719,10 @@ export class App {
     let nIdx = 0;
     for (const ent of bio.entities) {
       if (ent.kind === 'water' || ent.isBufferArtifact) continue;
+      if (ent.kind === 'pocket' && !includePockets) {
+        next[ent.id] = { visible: false };
+        continue;
+      }
       let stId = this.settings.style;
       if (ent.kind === 'protein') stId = proteinPalette[pIdx++ % proteinPalette.length];
       else if (ent.kind === 'dna' || ent.kind === 'rna') stId = nucleicPalette[nIdx++ % nucleicPalette.length];
@@ -1783,32 +1859,75 @@ export class App {
     box.innerHTML = '';
     const bio = m?.bio;
     if (bio) {
-      // Show active non-water entities with color-coded kind dots in the bottom bar!
+      // Show active non-water entities with color-coded kind dots and inline style badges in the bottom bar!
       const shown = bio.entities.filter((e) => {
         const ov = this.entityOverrides[e.id];
-        if (ov?.visible === true) return true;
+        if (ov && typeof ov.visible === 'boolean') return ov.visible;
         return e.kind !== 'water' && !e.isBufferArtifact && e.kind !== 'pocket';
       });
       const ids = shown.map((e) => e.id);
       if (this.target && !ids.includes(this.target)) this.target = '';
       box.classList.toggle('hidden', shown.length < 2);
       if (shown.length < 2) return;
-      const chip = (id: string, text: string, title: string, dotColor?: string) => {
+
+      const assign = this.chainAssign();
+      const styleFor = (eid: string) => getStyle(this.entityOverrides[eid]?.style?.id ?? assign[eid] ?? this.settings.style);
+      const distinctStyles = new Set(shown.map((e) => styleFor(e.id).id));
+      const hasPerPartStyles = distinctStyles.size > 1 || shown.some((e) => !!this.entityOverrides[e.id]?.style);
+
+      const chip = (
+        id: string,
+        text: string,
+        title: string,
+        dotColor?: string,
+        styleTag?: string,
+        styledActive = false,
+      ) => {
         const dot = dotColor ? h('span', { class: 'chip-dot' }) : null;
         if (dot && dotColor) dot.style.background = dotColor;
-        const b = h('button', { 'data-chain': id, 'aria-pressed': String(this.target === id), title }, ...(dot ? [dot] : []), text);
+        const tag = styleTag ? h('span', { class: 'chip-style' }, styleTag) : null;
+        const isSelected = id === '' ? (this.target === '' && !hasPerPartStyles) : this.target === id;
+        const cls = styledActive ? 'part-styled' : '';
+        const attrs: Record<string, string> = { 'data-chain': id, 'aria-pressed': String(isSelected), title };
+        if (cls) attrs.class = cls;
+        const b = h(
+          'button',
+          attrs,
+          ...(dot ? [dot] : []),
+          h('span', { class: 'chip-name' }, text),
+          ...(tag ? [tag] : []),
+        );
         b.addEventListener('click', () => {
-          this.target = id;
+          // Clicking an already-selected part chip returns to All; otherwise selects that part to edit its style
+          this.target = id && this.target === id ? '' : id;
           this.refreshChainUI();
           this.refreshStyleUI();
         });
         box.append(b);
       };
-      chip('', 'All', 'Apply style to every chain');
+
+      chip('', 'All', hasPerPartStyles ? 'Select All parts to unify under one style' : 'Apply style to every chain');
       for (const e of shown.slice(0, 8)) {
-        const stLabel = getStyle(this.entityOverrides[e.id]?.style?.id ?? this.chainAssign()[e.id] ?? this.settings.style).label;
-        const shortLbl = e.kind === 'pocket' ? 'Pocket' : e.kind === 'protein' || e.kind === 'dna' || e.kind === 'rna' ? `Ch ${e.chainId}` : e.id.split('_')[0];
-        chip(e.id, shortLbl, `${e.label} (${stLabel})`, this.entityKindColor(e.kind));
+        const st = styleFor(e.id);
+        const shortLbl =
+          e.kind === 'pocket'
+            ? 'Pocket'
+            : e.kind === 'dna'
+              ? `DNA ${e.chainId}`
+              : e.kind === 'rna'
+                ? `RNA ${e.chainId}`
+                : e.kind === 'protein'
+                  ? `Ch ${e.chainId}`
+                  : e.id.split('_')[0];
+        const showTag = hasPerPartStyles || this.target === e.id;
+        chip(
+          e.id,
+          shortLbl,
+          `${e.label}: ${st.label} (click to restyle this part)`,
+          this.entityKindColor(e.kind),
+          showTag ? st.label : undefined,
+          hasPerPartStyles,
+        );
       }
       if (shown.length > 8) {
         const more = h('button', { type: 'button', title: `View all ${shown.length} chains in Chains & Mix` }, `+${shown.length - 8} more`);
@@ -1991,7 +2110,7 @@ export class App {
     for (const n of m.notes) this.els.info.append(h('div', { class: 'warn' }, n));
   }
 
-  async loadBioSample(id: string) {
+  async loadBioSample(id: string, opts: { skipDefaultMix?: boolean } = {}) {
     const entry = CURATED_BIO_SAMPLES.find((s) => s.id === id);
     if (!entry) return;
     this.showError('');
@@ -2011,7 +2130,7 @@ export class App {
       this.activeBioAssembly = false;
       this.rawLoadedText = '';
       this.settings.colorScheme = entry.defaultColorScheme ?? 'style';
-      this.mountMolecule(m, entry.file, false, '', entry.id, entry.modality);
+      this.mountMolecule(m, entry.file, false, '', entry.id, entry.modality, !opts.skipDefaultMix);
     } catch (e) {
       this.showError((e as Error).message);
     } finally {
@@ -2019,7 +2138,7 @@ export class App {
     }
   }
 
-  async fetchRCSB(pdbId: string, bioAssembly = false) {
+  async fetchRCSB(pdbId: string, bioAssembly = false, opts: { skipDefaultMix?: boolean } = {}) {
     this.showError('');
     this.showStatus(`Fetching RCSB PDB ${pdbId.trim().toUpperCase()}…`);
     try {
@@ -2031,7 +2150,7 @@ export class App {
       this.rawLoadedText = res.text;
       this.settings.colorScheme = 'style';
       const m = loadMolecule(res.text, res.fileName, res.meta);
-      this.mountMolecule(m, res.fileName, false, '', '');
+      this.mountMolecule(m, res.fileName, false, '', '', undefined, !opts.skipDefaultMix);
     } catch (e) {
       this.showError((e as Error).message);
     } finally {
@@ -2117,6 +2236,7 @@ export class App {
     sampleId = '',
     bioSampleId = '',
     explicitModality?: Modality,
+    autoMixComplexes = false,
   ) {
     this.molecule = m;
     this.fileName = name;
@@ -2124,6 +2244,7 @@ export class App {
     this.activeSampleId = sampleId;
     this.activeBioSampleId = bioSampleId;
     this.entityOverrides = {};
+    this.defaultComplexSnapshot = '';
     this.target = '';
 
     // Auto-reset macromolecule-incompatible representations cleanly
@@ -2159,7 +2280,12 @@ export class App {
       art: !!this.settings.artMode,
     });
     if (m.bio) {
-      this.r.setEntityConfigs(this.entityOverrides);
+      if (autoMixComplexes && detectedMod === 'complex') {
+        const bioEntry = bioSampleId ? CURATED_BIO_SAMPLES.find((s) => s.id === bioSampleId) : undefined;
+        this.applyDefaultComplexMix(bioEntry);
+      } else {
+        this.r.setEntityConfigs(this.entityOverrides);
+      }
     } else {
       this.applyChainStyles();
     }
@@ -2171,13 +2297,13 @@ export class App {
     document.title = `MolArt · ${m.id}`;
   }
 
-  async loadText(text: string, name: string, meta: LoadMetadata = {}) {
+  async loadText(text: string, name: string, meta: LoadMetadata = {}, opts: { autoMix?: boolean } = {}) {
     try {
       const m = loadMolecule(text, name.replace(/ \(.*\)$/, ''), meta);
       this.rawLoadedText = text;
       this.activePdbId = m.bio?.pdbId ?? '';
       this.activeUniProtId = m.bio?.uniprotId ?? '';
-      this.mountMolecule(m, name, false, '', '');
+      this.mountMolecule(m, name, false, '', '', undefined, !!opts.autoMix);
     } catch (e) {
       this.showError((e as Error).message);
       throw e;
@@ -2273,9 +2399,9 @@ export class App {
     }
     this.saveSettings();
     if (item.bioSampleId) {
-      await this.loadBioSample(item.bioSampleId);
+      await this.loadBioSample(item.bioSampleId, { skipDefaultMix: true });
     } else if (item.pdbId) {
-      await this.fetchRCSB(item.pdbId, !!item.bioAssembly);
+      await this.fetchRCSB(item.pdbId, !!item.bioAssembly, { skipDefaultMix: true });
     } else if (item.uniprotId) {
       await this.fetchAlphaFold(item.uniprotId);
     } else if (item.sdf) {
@@ -2480,7 +2606,7 @@ export class App {
       await this.fetchPubChem(smiles);
       return;
     }
-    await this.loadText(text, f.name).catch(() => undefined);
+    await this.loadText(text, f.name, {}, { autoMix: true }).catch(() => undefined);
   }
 
   async overlayDockedLigandFile(f: File) {
@@ -2580,8 +2706,8 @@ export class App {
     if (rec.global.colors) this.settings.colors = { ...this.settings.colors, ...rec.global.colors };
     this.saveSettings();
 
-    if (rec.source.bioSampleId) await this.loadBioSample(rec.source.bioSampleId);
-    else if (rec.source.pdbId) await this.fetchRCSB(rec.source.pdbId, !!rec.source.bioAssembly);
+    if (rec.source.bioSampleId) await this.loadBioSample(rec.source.bioSampleId, { skipDefaultMix: true });
+    else if (rec.source.pdbId) await this.fetchRCSB(rec.source.pdbId, !!rec.source.bioAssembly, { skipDefaultMix: true });
     else if (rec.source.uniprotId) await this.fetchAlphaFold(rec.source.uniprotId);
     else if (rec.source.sampleId) await this.loadSample(rec.source.sampleId);
     else if (rec.source.pubchemCid) await this.fetchPubChem(String(rec.source.pubchemCid));
