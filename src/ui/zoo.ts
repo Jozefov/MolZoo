@@ -1,14 +1,15 @@
 /**
- * MolArt Zoo — Interactive 3D Spherical Constellation ("Atlas / Zoo") of Saved Molecular Artworks.
+ * MolArt Zoo: Interactive 3D Spherical Constellation & Single-Layer Circular Grid of Molecular Artworks.
  *
  * Features:
- *   - Organic Fibonacci-sphere 3D ball layout with perspective projection, depth sorting & soft shadows
+ *   - 6 dedicated curated Zoos: All, Small Molecules, Proteins, DNA, RNA, and Biomolecular Complexes
+ *   - Organic Fibonacci-sphere 3D Orbit layout + non-overlapping single-layer Circle grid layout
  *   - Apple Messages-style staggered elastic spring "Emoji Jump" entrance & hover/click bounce
  *   - Smooth automatic ball orbit + per-molecule gentle motion with one-click Rotate / Pause toggle
  *   - Drag anywhere to orbit the 3D ball (with inertia); switch to Arrange mode to drag any molecule on the sphere
  *   - Click any molecule to inspect & freely rotate it in a LIVE 3D WebGL2 mini-studio, update its angle in the Zoo,
  *     resize it, open it in the main studio, or remove it
- *   - Pre-built Default Zoo loaded instantaneously from `public/zoo/default-zoo.json` (zero client compute!)
+ *   - Pre-built modality Zoos loaded instantaneously from `public/zoo/*.json` (zero client compute!)
  *   - Publication-grade PNG export (2400px / 3840px 4K, White / Transparent / Obsidian, optional labels & header)
  *     plus shareable `.molart-zoo.json` save & import
  */
@@ -22,12 +23,31 @@ import { fetchFromRCSB, fetchFromAlphaFold } from '../io/macroDatabases';
 import { loadMolecule, loadMoleculeFromBytes } from '../io/load';
 import { MacroColorScheme, EntityRenderConfig, MolartRenderer } from '../renderer/renderer';
 
+export type ZooKey = 'all' | 'small-molecule' | 'protein' | 'dna' | 'rna' | 'complex';
+
+export interface ZooDeckMeta {
+  key: ZooKey;
+  label: string;
+  manifestPath: string;
+  defaultTitle: string;
+}
+
+export const ZOO_DECKS: readonly ZooDeckMeta[] = [
+  { key: 'all', label: 'All', manifestPath: 'zoo/default-zoo.json', defaultTitle: 'MolArt Multi-Modality Zoo' },
+  { key: 'small-molecule', label: 'Small Mol', manifestPath: 'zoo/zoo-small-molecule.json', defaultTitle: 'Small Molecules & Natural Products Zoo' },
+  { key: 'protein', label: 'Proteins', manifestPath: 'zoo/zoo-protein.json', defaultTitle: 'Proteins & Enzymes Zoo' },
+  { key: 'dna', label: 'DNA', manifestPath: 'zoo/zoo-dna.json', defaultTitle: 'DNA Structures Zoo' },
+  { key: 'rna', label: 'RNA', manifestPath: 'zoo/zoo-rna.json', defaultTitle: 'RNA Folds Zoo' },
+  { key: 'complex', label: 'Complexes', manifestPath: 'zoo/zoo-complex.json', defaultTitle: 'Biomolecular Complexes Zoo' },
+];
+
 export interface ZooItem {
   id: string;
   name: string;
   formula: string;
   mw: number;
   modality?: Modality;
+  zooGroup?: Exclude<ZooKey, 'all'>;
   sampleId?: string;
   bioSampleId?: string;
   pdbId?: string;
@@ -66,7 +86,28 @@ export interface ZooCallbacks {
   onCountChange: (count: number) => void;
 }
 
-const STORAGE_KEY = 'molart.zoo.v2';
+const CUSTOM_STORAGE_KEY = 'molart.zoo.custom.v3';
+
+function inferZooGroup(item: ZooItem): Exclude<ZooKey, 'all'> {
+  if (item.zooGroup) return item.zooGroup;
+  if (item.modality === 'protein') return 'protein';
+  if (item.modality === 'complex') return 'complex';
+  if (item.modality === 'nucleic') {
+    const bio = item.bioSampleId ? CURATED_BIO_SAMPLES.find((s) => s.id === item.bioSampleId) : undefined;
+    if (bio?.nucleicType === 'rna') return 'rna';
+    if (bio?.nucleicType === 'dna') return 'dna';
+    const text = `${item.name} ${item.formula}`.toUpperCase();
+    if (/\bRNA\b|TRNA|RIBOSWITCH|RIBOZYME/.test(text)) return 'rna';
+    return 'dna';
+  }
+  return 'small-molecule';
+}
+
+function formatMwLabel(mw: number): string {
+  if (!mw || mw <= 0) return '';
+  if (mw >= 10000) return `${(mw / 1000).toFixed(1)} kDa`;
+  return `${Math.round(mw)} Da`;
+}
 
 type V3 = [number, number, number];
 const norm3 = (v: V3): V3 => {
@@ -283,7 +324,10 @@ export class ZooView {
   private selectedId: string | null = null;
 
   private openState = false;
-  private modalityFilter: 'all' | Modality = 'all';
+  private activeZoo: ZooKey = 'all';
+  private manifestCache = new Map<ZooKey, ZooManifest>();
+  private customItems: ZooItem[] = [];
+  private deckItems = new Map<ZooKey, ZooItem[]>();
   private filterBarEl!: HTMLElement;
   private layout: 'orbit' | 'circle' = 'orbit';
   private layoutBlend = 0; // 0 = 3D Orbit sphere, 1 = single-layer Circle grid
@@ -383,12 +427,13 @@ export class ZooView {
     const importBtn = h('button', { type: 'button' }, 'Import .json');
     importBtn.addEventListener('click', () => importFile.click());
 
-    const resetBtn = h('button', { type: 'button', title: 'Restore the pre-built 18-molecule Default Zoo' }, 'Default Zoo');
+    const resetBtn = h('button', { type: 'button', title: 'Restore the curated Zoo for the current tab' }, 'Default Zoo');
     resetBtn.addEventListener('click', () => void this.resetToDefault());
 
-    const clearBtn = h('button', { type: 'button', title: 'Remove all molecules from your Zoo' }, 'Clear');
+    const clearBtn = h('button', { type: 'button', title: 'Remove all molecules from the current Zoo tab' }, 'Clear');
     clearBtn.addEventListener('click', () => {
       this.items = [];
+      this.deckItems.set(this.activeZoo, []);
       this.closeInspector();
       this.persist();
       this.syncHeader();
@@ -412,22 +457,10 @@ export class ZooView {
     // Individual 3D Specimen Inspector Drawer (right side of Zoo)
     this.inspector = h('aside', { class: 'zoo-inspector hidden', 'aria-label': 'Inspect molecule' });
 
-    const filterBar = h('div', { class: 'zoo-filter', role: 'group', 'aria-label': 'Filter Zoo by modality' });
-    const filterOpts: ['all' | Modality, string][] = [
-      ['all', 'All'],
-      ['small-molecule', 'Small Mol'],
-      ['protein', 'Proteins'],
-      ['nucleic', 'DNA / RNA'],
-      ['complex', 'Complexes'],
-    ];
-    for (const [fid, flabel] of filterOpts) {
-      const fb = h('button', { type: 'button', 'data-mod': fid, 'aria-pressed': String(fid === 'all') }, flabel);
-      fb.addEventListener('click', () => {
-        this.modalityFilter = fid;
-        filterBar.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mod === fid)));
-        this.jumpStart = performance.now();
-        this.syncHeader();
-      });
+    const filterBar = h('div', { class: 'zoo-filter', role: 'tablist', 'aria-label': 'Select Molecular Zoo' });
+    for (const deck of ZOO_DECKS) {
+      const fb = h('button', { type: 'button', role: 'tab', 'data-zoo': deck.key, 'aria-pressed': String(deck.key === 'all'), 'aria-selected': String(deck.key === 'all'), title: deck.defaultTitle }, deck.label);
+      fb.addEventListener('click', () => void this.switchZoo(deck.key));
       filterBar.append(fb);
     }
     this.filterBarEl = filterBar;
@@ -462,40 +495,102 @@ export class ZooView {
     void this.initLoad();
   }
 
-  /** Load persisted Zoo from localStorage, or instantaneously load the pre-built Default Zoo on GitHub. */
+  /** Load persisted custom additions and the active curated Zoo manifest. */
   async initLoad(): Promise<void> {
     if (this.loaded) return;
     this.loaded = true;
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = localStorage.getItem(CUSTOM_STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved) as ZooManifest;
-        if (parsed && Array.isArray(parsed.items)) {
-          this.items = parsed.items;
-          this.preloadThumbs();
-          this.syncHeader();
-          return;
+        const parsed = JSON.parse(saved) as { customItems?: ZooItem[] };
+        if (parsed && Array.isArray(parsed.customItems)) {
+          this.customItems = parsed.customItems;
         }
       }
     } catch {
-      /* ignore corrupt storage and fall back to default */
+      /* ignore corrupt storage */
     }
-    await this.loadDefaultManifest();
+    await this.switchZoo(this.activeZoo, false);
   }
 
-  private async loadDefaultManifest(): Promise<void> {
+  private async fetchDeckManifest(key: ZooKey): Promise<ZooManifest | null> {
+    const cached = this.manifestCache.get(key);
+    if (cached) return cached;
+    const meta = ZOO_DECKS.find((d) => d.key === key) ?? ZOO_DECKS[0];
     try {
-      const res = await fetch('zoo/default-zoo.json');
-      if (!res.ok) return;
+      const res = await fetch(meta.manifestPath);
+      if (!res.ok) return null;
       const manifest = (await res.json()) as ZooManifest;
       if (Array.isArray(manifest.items)) {
-        this.items = manifest.items;
-        this.preloadThumbs();
-        this.syncHeader();
+        this.manifestCache.set(key, manifest);
+        return manifest;
       }
     } catch {
       /* offline or not yet generated */
     }
+    return null;
+  }
+
+  private mergeCustomForDeck(key: ZooKey, baseItems: ZooItem[]): ZooItem[] {
+    const matchingCustom = this.customItems.filter((it) => key === 'all' || inferZooGroup(it) === key);
+    const seen = new Set(matchingCustom.map((x) => x.id));
+    return [...matchingCustom, ...baseItems.filter((x) => !seen.has(x.id)).map((x) => ({ ...x }))];
+  }
+
+  async switchZoo(key: ZooKey, triggerAnimation = true): Promise<void> {
+    const validKey: ZooKey = ZOO_DECKS.some((d) => d.key === key) ? key : 'all';
+    this.activeZoo = validKey;
+    this.closeInspector();
+    this.hoverId = null;
+
+    if (this.filterBarEl) {
+      this.filterBarEl.querySelectorAll<HTMLButtonElement>('button[data-zoo]').forEach((b) => {
+        const on = b.dataset.zoo === validKey;
+        b.setAttribute('aria-pressed', String(on));
+        b.setAttribute('aria-selected', String(on));
+      });
+    }
+
+    const meta = ZOO_DECKS.find((d) => d.key === validKey) ?? ZOO_DECKS[0];
+    let list = this.deckItems.get(validKey);
+    if (!list) {
+      const manifest = await this.fetchDeckManifest(validKey);
+      if (manifest) {
+        list = this.mergeCustomForDeck(validKey, manifest.items);
+        this.deckItems.set(validKey, list);
+        this.titleInput.value = manifest.title || meta.defaultTitle;
+      } else {
+        // Fallback: filter from the default 'all' manifest if a dedicated file is missing
+        const fallback = await this.fetchDeckManifest('all');
+        const base = (fallback?.items ?? []).filter((it) => validKey === 'all' || inferZooGroup(it) === validKey);
+        list = this.mergeCustomForDeck(validKey, base);
+        this.deckItems.set(validKey, list);
+        this.titleInput.value = meta.defaultTitle;
+      }
+    } else {
+      const manifest = this.manifestCache.get(validKey);
+      this.titleInput.value = manifest?.title || meta.defaultTitle;
+    }
+
+    this.items = list;
+    this.panX = 0;
+    this.panY = 0;
+    this.preloadThumbs();
+    this.syncHeader();
+    if (triggerAnimation) this.triggerJump();
+  }
+
+  getActiveZoo(): ZooKey {
+    return this.activeZoo;
+  }
+
+  getItems(): ZooItem[] {
+    return this.items;
+  }
+
+  setLabels(on: boolean): void {
+    this.showLabels = !!on;
+    this.labelsBtn.setAttribute('aria-pressed', String(this.showLabels));
   }
 
   /** Reset orientation, pan, zoom, and all manually moved/resized molecules back to a clean layout. */
@@ -539,8 +634,14 @@ export class ZooView {
 
   async resetToDefault(): Promise<void> {
     this.closeInspector();
-    try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
-    await this.loadDefaultManifest();
+    this.deckItems.delete(this.activeZoo);
+    this.manifestCache.delete(this.activeZoo);
+    if (this.activeZoo === 'all') {
+      this.customItems = [];
+      this.deckItems.clear();
+      try { localStorage.removeItem(CUSTOM_STORAGE_KEY); } catch { /* ignore */ }
+    }
+    await this.switchZoo(this.activeZoo, false);
     this.yaw = 0.28;
     this.pitch = -0.10;
     this.panX = 0;
@@ -555,14 +656,23 @@ export class ZooView {
 
   /** Add (or update) a user's current molecule + style snapshot directly into the Zoo. */
   addItem(item: ZooItem): void {
-    const existingIdx = this.items.findIndex((x) => x.name === item.name && x.style === item.style && x.representation === item.representation);
-    if (existingIdx >= 0) {
-      this.items[existingIdx] = { ...this.items[existingIdx], ...item };
-    } else {
-      // Place newly added specimens near the front of the sphere so they greet the user immediately!
-      this.items.unshift(item);
+    const enriched: ZooItem = { ...item, zooGroup: inferZooGroup(item) };
+    const existingCustom = this.customItems.findIndex((x) => x.name === enriched.name && x.style === enriched.style && x.representation === enriched.representation);
+    if (existingCustom >= 0) this.customItems[existingCustom] = { ...this.customItems[existingCustom], ...enriched };
+    else this.customItems.unshift(enriched);
+
+    // Update any already-loaded decks that match this specimen (always 'all', plus its modality deck)
+    for (const key of ['all', enriched.zooGroup!] as ZooKey[]) {
+      const list = this.deckItems.get(key);
+      if (!list) continue;
+      const idx = list.findIndex((x) => x.name === enriched.name && x.style === enriched.style && x.representation === enriched.representation);
+      if (idx >= 0) list[idx] = { ...list[idx], ...enriched };
+      else list.unshift(enriched);
     }
-    this.preloadImage(item.thumb);
+    if (this.activeZoo === 'all' || this.activeZoo === enriched.zooGroup) {
+      this.items = this.deckItems.get(this.activeZoo) ?? this.items;
+    }
+    this.preloadImage(enriched.thumb);
     this.persist();
     this.syncHeader();
   }
@@ -571,8 +681,11 @@ export class ZooView {
     return this.openState;
   }
 
-  async open(): Promise<void> {
+  async open(zooKey?: ZooKey): Promise<void> {
     await this.initLoad();
+    if (zooKey && zooKey !== this.activeZoo) {
+      await this.switchZoo(zooKey, false);
+    }
     this.openState = true;
     this.selectedId = null;
     this.hoverId = null;
@@ -612,38 +725,26 @@ export class ZooView {
   }
 
   private persist(): void {
-    const payload: ZooManifest = {
-      version: 1,
-      title: this.titleInput.value || 'MolArt Molecular Zoo',
-      items: this.items,
-    };
+    if (this.customItems.length === 0) {
+      try { localStorage.removeItem(CUSTOM_STORAGE_KEY); } catch { /* ignore */ }
+      return;
+    }
+    const payload = { version: 3, customItems: this.customItems };
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(payload));
     } catch {
-      // If localStorage is full due to many large uploaded data URLs, strip heavy SDF payloads first
       try {
-        const slim = { ...payload, items: payload.items.map((x) => ({ ...x, sdf: undefined })) };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(slim));
+        const slim = { version: 3, customItems: this.customItems.map((x) => ({ ...x, sdf: undefined })) };
+        localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(slim));
       } catch {
-        /* still keep in-memory for the session */
+        /* keep in-memory for the session */
       }
     }
   }
 
   private syncHeader(): void {
     const total = this.items.length;
-    const shown = this.visibleItems().length;
-    this.countEl.textContent =
-      this.modalityFilter === 'all'
-        ? `${total} ${total === 1 ? 'specimen' : 'specimens'}`
-        : `${shown} / ${total}`;
-    if (this.filterBarEl) {
-      this.filterBarEl.querySelectorAll<HTMLButtonElement>('button[data-mod]').forEach((b) => {
-        const mod = b.dataset.mod!;
-        const cnt = mod === 'all' ? total : this.items.filter((x) => (x.modality ?? 'small-molecule') === mod).length;
-        b.title = `${b.textContent} (${cnt})`;
-      });
-    }
+    this.countEl.textContent = `${total} ${total === 1 ? 'specimen' : 'specimens'}`;
     this.cb.onCountChange(total);
   }
 
@@ -701,8 +802,7 @@ export class ZooView {
   }
 
   private visibleItems(): ZooItem[] {
-    if (this.modalityFilter === 'all') return this.items;
-    return this.items.filter((it) => (it.modality ?? 'small-molecule') === this.modalityFilter);
+    return this.items;
   }
 
   private projectAll(w: number, hPx: number, now: number, forExport = false): ProjectedItem[] {
@@ -982,7 +1082,7 @@ export class ZooView {
       ctx.fillText(opts.headerTitle, Math.round(w * 0.045), Math.round(hPx * 0.062));
       ctx.font = `400 ${Math.round(titlePx * 0.48)}px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`;
       ctx.fillStyle = opts.bg === 'obsidian' ? '#98989d' : '#6e6e73';
-      ctx.fillText(`${this.items.length} small-molecule artworks · MolArt`, Math.round(w * 0.045), Math.round(hPx * 0.062 + titlePx * 0.72));
+      ctx.fillText(`${this.items.length} molecular artworks · MolArt`, Math.round(w * 0.045), Math.round(hPx * 0.062 + titlePx * 0.72));
       ctx.restore();
     }
 
@@ -1226,6 +1326,8 @@ export class ZooView {
     const removeBtn = h('button', { type: 'button', class: 'zoo-remove-btn' }, 'Remove');
     removeBtn.addEventListener('click', () => {
       this.items = this.items.filter((x) => x.id !== item.id);
+      this.deckItems.set(this.activeZoo, this.items);
+      this.customItems = this.customItems.filter((x) => x.id !== item.id);
       this.closeInspector();
       this.persist();
       this.syncHeader();
@@ -1234,11 +1336,14 @@ export class ZooView {
     const closeInsBtn = h('button', { type: 'button', class: 'round', 'aria-label': 'Close inspector' }, '×');
     closeInsBtn.addEventListener('click', () => this.closeInspector());
 
+    const mwStr = formatMwLabel(item.mw);
+    const insSub = [formatSubscripts(item.formula), mwStr, item.styleLabel].filter(Boolean).join(' · ');
+
     this.inspector.replaceChildren(
       h('header', {},
         h('div', {},
           h('h3', {}, item.name),
-          h('div', { class: 'zoo-ins-sub' }, `${formatSubscripts(item.formula)} · ${item.mw} Da · ${item.styleLabel}`),
+          h('div', { class: 'zoo-ins-sub' }, insSub),
         ),
         closeInsBtn,
       ),
@@ -1428,6 +1533,7 @@ export class ZooView {
       const parsed = JSON.parse(text) as ZooManifest;
       if (!parsed || !Array.isArray(parsed.items)) throw new Error('Invalid Zoo JSON file.');
       this.items = parsed.items;
+      this.deckItems.set(this.activeZoo, this.items);
       if (parsed.title) this.titleInput.value = parsed.title;
       this.preloadThumbs();
       this.persist();

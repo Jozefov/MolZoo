@@ -495,10 +495,18 @@ export function buildMacroLayerMesh(
       if (isSculptural) {
         // Unify same-layer polymer entities (e.g. both DNA duplex strands or homodimer chains sharing ONE style)
         // so base-pair rungs bridge across strands and hero sculptures (orangutan, clownfish, butterflies) never duplicate!
-        // Separate-style chains in mixed complexes are already routed into separate layers by the renderer.
+        // Calibrate targetRadius so volumetric styles (ice, coral) hug true biological scale without encroaching
+        // on adjacent chains or bound drug ligands inside mixed-style complexes!
         const isPureNucleic = polymerEnts.every((e) => e.kind === 'dna' || e.kind === 'rna');
-        const isChunkyStyle = style.mesh === 'coral' || style.mesh === 'ice' || style.mesh === 'terrarium' || style.mesh === 'wood';
-        const targetR = isPureNucleic && isChunkyStyle ? 11.2 : isPureNucleic ? 10.2 : 9.4;
+        const isVolumetric = style.mesh === 'ice' || style.mesh === 'coral';
+        const isChunkyStyle = isVolumetric || style.mesh === 'terrarium' || style.mesh === 'wood';
+        const targetR = isVolumetric
+          ? (isPureNucleic ? 12.2 : 11.8)
+          : isPureNucleic && isChunkyStyle
+            ? 11.4
+            : isPureNucleic
+              ? 10.4
+              : 9.8;
         const { proxy, ctr, invScale } = buildPolymerProxy(mol, polymerEnts, targetR);
         let sm: MeshData;
         if (style.mesh === 'fur') {

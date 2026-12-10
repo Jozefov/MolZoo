@@ -15,22 +15,24 @@ import { getStyle } from '../src/art/registry';
 const bioPath = (file: string) => join(process.cwd(), 'public', 'samples', 'bio', file);
 
 describe('Biomolecular parsers, DSSP, and binding pockets', () => {
-  it('parses all 14 bundled Proteins, DNA, RNA, and Complexes (.cif.gz) cleanly', async () => {
+  it('parses all 16 bundled Proteins, DNA, RNA, and Complexes (.cif.gz) cleanly', async () => {
     const cases: { file: string; modality: string; minRes: number }[] = [
       { file: '1TIM.cif.gz', modality: 'protein', minRes: 400 },
       { file: '1EMA.cif.gz', modality: 'protein', minRes: 200 },
       { file: '1UBQ.cif.gz', modality: 'protein', minRes: 70 },
-      { file: '4HHB.cif.gz', modality: 'complex', minRes: 500 }, // 4 chains + 4 Heme ligands!
+      { file: '4HHB.cif.gz', modality: 'complex', minRes: 500 },
       { file: 'AF-P04637.cif.gz', modality: 'protein', minRes: 350 },
       { file: '1BNA.cif.gz', modality: 'nucleic', minRes: 20 },
+      { file: '1DCG.cif.gz', modality: 'nucleic', minRes: 10 },
       { file: '1EHZ.cif.gz', modality: 'nucleic', minRes: 70 },
-      { file: '2GIS.cif.gz', modality: 'complex', minRes: 80 }, // RNA riboswitch + SAM ligand!
+      { file: '2GIS.cif.gz', modality: 'complex', minRes: 80 },
+      { file: '2OEU.cif.gz', modality: 'nucleic', minRes: 60 },
       { file: '1KF1.cif.gz', modality: 'nucleic', minRes: 18 },
-      { file: '1HSG.cif.gz', modality: 'complex', minRes: 190 }, // HIV Protease + Indinavir!
-      { file: '1ZAA.cif.gz', modality: 'complex', minRes: 90 },  // Zinc Finger + DNA + Zn!
-      { file: '7E23.cif.gz', modality: 'complex', minRes: 250 }, // Antibody/Nanobody + Spike RBD!
-      { file: '5T35.cif.gz', modality: 'complex', minRes: 400 }, // PROTAC ternary complex!
-      { file: '4OO8.cif.gz', modality: 'complex', minRes: 1200 }, // CRISPR-Cas9 + sgRNA + DNA!
+      { file: '1HSG.cif.gz', modality: 'complex', minRes: 190 },
+      { file: '1ZAA.cif.gz', modality: 'complex', minRes: 90 },
+      { file: '7E23.cif.gz', modality: 'complex', minRes: 250 },
+      { file: '5T35.cif.gz', modality: 'complex', minRes: 400 },
+      { file: '4OO8.cif.gz', modality: 'complex', minRes: 1200 },
     ];
 
     for (const c of cases) {
@@ -43,6 +45,13 @@ describe('Biomolecular parsers, DSSP, and binding pockets', () => {
       expect(mol.components.length).toBe(mol.bio!.entities.length);
       expect(mol.heavyAtomCount).toBeGreaterThan(200);
     }
+
+    // 2GIS: SAM-I Riboswitch must classify SAM as a real ligand with a 4.5 A binding pocket, NOT a 1-residue protein!
+    const mol2gis = await loadMoleculeFromBytes(readFileSync(bioPath('2GIS.cif.gz')), '2GIS.cif.gz');
+    expect(mol2gis.bio!.entities.some((e) => e.id === 'A' && e.kind === 'rna')).toBe(true);
+    expect(mol2gis.bio!.entities.some((e) => e.id === 'SAM' && e.kind === 'ligand' && !e.isBufferArtifact)).toBe(true);
+    expect(mol2gis.bio!.entities.some((e) => e.id === 'POCKET_SAM' && e.kind === 'pocket')).toBe(true);
+    expect(mol2gis.bio!.entities.some((e) => e.kind === 'protein')).toBe(false);
   });
 
   it('detects AlphaFold pLDDT confidence and runs client-side Kabsch-Sander DSSP accurately on AF-P04637 & 1UBQ', async () => {
@@ -142,5 +151,61 @@ describe('Biomolecular parsers, DSSP, and binding pockets', () => {
     const pkMesh = buildPocketMesh(hsg, pk, pkEnt.index);
     expect(pkMesh.vertexCount).toBeGreaterThan(300);
     expect(coordinateFingerprint(hsg)).toBe(fpHsg);
+  });
+
+  it('maintains accurate world-space 3D scale alignment between atomic coords, ribbons, ligands, and sculptural styles', async () => {
+    const hsg = await loadMoleculeFromBytes(readFileSync(bioPath('1HSG.cif.gz')), '1HSG.cif.gz');
+    const frameHsg = principalFrame(hsg);
+    const chA = hsg.bio!.entities.find((e) => e.id === 'A')!;
+    const chB = hsg.bio!.entities.find((e) => e.id === 'B')!;
+    const mk1 = hsg.bio!.entities.find((e) => e.id.startsWith('MK1'))!;
+
+    const statsOf = (pos: Float32Array) => {
+      let cx = 0, cy = 0, cz = 0;
+      const n = pos.length / 3;
+      for (let i = 0; i < n; i++) { cx += pos[3 * i]; cy += pos[3 * i + 1]; cz += pos[3 * i + 2]; }
+      cx /= n; cy /= n; cz /= n;
+      let rms = 0;
+      for (let i = 0; i < n; i++) {
+        const dx = pos[3 * i] - cx, dy = pos[3 * i + 1] - cy, dz = pos[3 * i + 2] - cz;
+        rms += dx * dx + dy * dy + dz * dz;
+      }
+      return { ctr: [cx, cy, cz] as const, rg: Math.sqrt(rms / n) };
+    };
+
+    const atomStats = (indices: readonly number[]) => {
+      const arr = new Float32Array(indices.length * 3);
+      for (let i = 0; i < indices.length; i++) {
+        arr[3 * i] = hsg.coords[3 * indices[i]];
+        arr[3 * i + 1] = hsg.coords[3 * indices[i] + 1];
+        arr[3 * i + 2] = hsg.coords[3 * indices[i] + 2];
+      }
+      return statsOf(arr);
+    };
+
+    const aAtoms = atomStats(chA.atomIndices);
+    const bAtoms = atomStats(chB.atomIndices);
+    const lAtoms = atomStats(mk1.atomIndices);
+
+    const ctx = {
+      rep: 'auto' as const, artOn: false, showH: false, seed: 7, deform: 0, withFaces: true,
+      frameAxes: frameHsg.axes, frameCentre: frameHsg.centre, frameRadius: frameHsg.radius,
+    };
+    const ribB = statsOf(buildMacroLayerMesh(hsg, [chB.index], getStyle('ceramic'), ctx).positions);
+    const iceA = statsOf(buildMacroLayerMesh(hsg, [chA.index], getStyle('frosted'), ctx).positions);
+    const ligG = statsOf(buildMacroLayerMesh(hsg, [mk1.index], getStyle('gummy'), ctx).positions);
+
+    // Every layer centroid must stay tightly aligned to its real atomic coordinates (sub-2.5 A for sculptural shells, <1.2 A for ribbons & ligands)
+    expect(Math.hypot(ribB.ctr[0] - bAtoms.ctr[0], ribB.ctr[1] - bAtoms.ctr[1], ribB.ctr[2] - bAtoms.ctr[2])).toBeLessThan(1.2);
+    expect(Math.hypot(ligG.ctr[0] - lAtoms.ctr[0], ligG.ctr[1] - lAtoms.ctr[1], ligG.ctr[2] - lAtoms.ctr[2])).toBeLessThan(1.2);
+    expect(Math.hypot(iceA.ctr[0] - aAtoms.ctr[0], iceA.ctr[1] - aAtoms.ctr[1], iceA.ctr[2] - aAtoms.ctr[2])).toBeLessThan(2.5);
+
+    // Radius of gyration ratios must match true physical molecular proportions (within 0.7x..1.38x)
+    expect(ribB.rg / bAtoms.rg).toBeGreaterThan(0.8);
+    expect(ribB.rg / bAtoms.rg).toBeLessThan(1.2);
+    expect(iceA.rg / aAtoms.rg).toBeGreaterThan(0.8);
+    expect(iceA.rg / aAtoms.rg).toBeLessThan(1.38);
+    expect(ligG.rg / lAtoms.rg).toBeGreaterThan(0.8);
+    expect(ligG.rg / lAtoms.rg).toBeLessThan(1.35);
   });
 });

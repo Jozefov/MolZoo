@@ -219,8 +219,17 @@ export const ION_RESIDUES = new Set([
 
 export const BUFFER_ARTIFACTS = new Set([
   'SO4', 'PO4', 'GOL', 'EDO', 'PEG', 'PGE', 'PG4', '1PE', 'P6G', 'DMS', 'DMSO', 'ACT', 'ACY',
-  'FMT', 'TRS', 'MES', 'EPE', 'CIT', 'TLA', 'MPD', 'BME', 'DTT', 'CIT', 'NO3', 'CO3', 'SCN',
+  'FMT', 'TRS', 'MES', 'EPE', 'CIT', 'TLA', 'MPD', 'BME', 'DTT', 'NO3', 'CO3', 'SCN',
   'AZI', 'IMD', 'UNL', 'UNX', 'MLI', 'BTB', 'IPA', 'EOH', 'MOH', 'BU1', 'PG0', 'P33', '12P',
+  'IRI', 'NCO',
+]);
+
+/** Common small-molecule cofactors/nucleotides that carry a CA or P/C4' atom and must be classified as ligands, not 1-residue polymers. */
+export const KNOWN_COFACTOR_LIGANDS = new Set([
+  'SAM', 'SAH', 'SFG', 'ATP', 'ADP', 'AMP', 'GDP', 'GMP', 'CTP', 'CDP', 'CMP', 'UTP', 'UDP', 'UMP',
+  'ANP', 'GNP', 'ACP', 'GCP', 'NAD', 'NAI', 'NAP', 'NDP', 'FAD', 'FMN', 'COA', 'ACO',
+  'HEM', 'HEC', 'HEA', 'PLP', 'PMP', 'TPP', 'BTN', 'THF', 'FOL', 'MTX', 'B12', 'CNC',
+  'SF4', 'FES', 'F3S',
 ]);
 
 export const GLYCAN_RESIDUES = new Set([
@@ -238,6 +247,9 @@ export function classifyCompId(compIdRaw: string, hasCA: boolean, hasPOrC4p: boo
   const c = compIdRaw.trim().toUpperCase();
   if (WATER_RESIDUES.has(c)) {
     return { kind: 'water', oneLetter: 'w', hydro: 0, isModified: false, isPurine: false };
+  }
+  if (KNOWN_COFACTOR_LIGANDS.has(c)) {
+    return { kind: 'ligand', oneLetter: 'L', hydro: 0, isModified: false, isPurine: false };
   }
   if (STANDARD_AA[c]) {
     const info = STANDARD_AA[c];

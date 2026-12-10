@@ -15,7 +15,7 @@ import type { EntityKind, Modality } from '../model/biomolecule';
 import type { Representation } from '../geometry/moleculeMesh';
 import { allStyles, getStyle, styleGroupOf } from '../art/registry';
 import { CameraState, MacroColorScheme, EntityRenderConfig, MAX_LIGHTS, MolartRenderer, RENDERER_VERSION } from '../renderer/renderer';
-import { ZooItem, ZooView } from './zoo';
+import { ZooItem, ZooKey, ZooView, ZOO_DECKS } from './zoo';
 
 interface Settings {
   style: string;
@@ -210,6 +210,12 @@ export class App {
     const uniprotParam = params.get('uniprot') ?? params.get('af');
     const directStudio = params.has('empty') || params.has('studio') || params.has('style') || params.has('sample') || !!cidParam || !!npParam || !!bioParam || !!pdbParam || !!uniprotParam;
     const startInZoo = params.has('zoo') || !directStudio;
+    const zooParamRaw = (params.get('zoo') ?? '').toLowerCase();
+    const initialZoo: ZooKey | undefined = ZOO_DECKS.some((d) => d.key === zooParamRaw) ? (zooParamRaw as ZooKey) : undefined;
+    const layoutParam = (params.get('layout') ?? '').toLowerCase();
+    if (layoutParam === 'circle' || layoutParam === 'orbit') {
+      this.zoo.setLayout(layoutParam);
+    }
     const sample = params.get('sample') ?? (params.has('empty') || cidParam || npParam || bioParam || pdbParam || uniprotParam ? null : 'paclitaxel');
     if (pdbParam) void this.fetchRCSB(pdbParam, params.get('assembly') === '1');
     else if (uniprotParam) void this.fetchAlphaFold(uniprotParam);
@@ -219,7 +225,7 @@ export class App {
     else if (sample) void this.loadSample(sample).then(() => this.safeStartNote && this.showError(this.safeStartNote));
     else if (this.safeStartNote) this.showError(this.safeStartNote);
 
-    if (startInZoo) void this.zoo.open();
+    if (startInZoo) void this.zoo.open(initialZoo);
   }
 
   private buildPanel(): { top: HTMLElement; dock: HTMLElement; drawer: HTMLElement; scrim: HTMLElement } {
@@ -1064,6 +1070,71 @@ export class App {
     this.r.setEntityConfigs(this.entityOverrides);
   }
 
+  getEntitiesInfo() {
+    const bio = this.molecule?.bio;
+    if (!bio) return [];
+    const assigned = this.chainAssign();
+    return bio.entities.map((e) => {
+      const ov = this.entityOverrides[e.id];
+      const defaultVis = e.kind !== 'water' && !e.isBufferArtifact && e.kind !== 'pocket';
+      return {
+        id: e.id,
+        kind: e.kind,
+        chainId: e.chainId,
+        label: e.label,
+        residues: e.residueIndices.length,
+        heavyAtoms: e.heavyCount,
+        visible: ov?.visible ?? defaultVis,
+        style: ov?.style?.id ?? assigned[e.id] ?? this.settings.style,
+        colorScheme: ov?.colorScheme ?? this.settings.colorScheme ?? 'style',
+      };
+    });
+  }
+
+  /** Match exact entity ID, multi-copy ligand/pocket siblings (e.g. "HEM" -> HEM, HEM_2..4), or prefix. */
+  resolveEntityIds(query: string): string[] {
+    const bio = this.molecule?.bio;
+    if (!bio) return [];
+    const exact = bio.entities.filter((e) => e.id === query);
+    if (exact.length) {
+      if (exact[0].kind === 'ligand' || exact[0].kind === 'pocket') {
+        const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(`^${escaped}_\\d+$`);
+        const copies = bio.entities.filter((e) => e.id === query || re.test(e.id));
+        if (copies.length > exact.length) return copies.map((e) => e.id);
+      }
+      return exact.map((e) => e.id);
+    }
+    const byPrefix = bio.entities.filter((e) => e.id.startsWith(query) || (e.kind !== 'pocket' && e.chainId === query));
+    return byPrefix.map((e) => e.id);
+  }
+
+  setEntityStyleByQuery(
+    query: string,
+    styleId: string | null,
+    extra: Partial<Omit<EntityRenderConfig, 'style'>> = {},
+  ): string[] {
+    const targets = this.resolveEntityIds(query);
+    const ids = targets.length ? targets : [query];
+    for (const id of ids) {
+      this.setEntityStyle(id, styleId, extra);
+    }
+    return ids;
+  }
+
+  applyMixPresetById(idOrIndex: string | number): boolean {
+    const entry = CURATED_BIO_SAMPLES.find((s) => s.id === this.activeBioSampleId);
+    const presets = entry?.mixPresets;
+    if (!presets || presets.length === 0) return false;
+    const preset =
+      typeof idOrIndex === 'number'
+        ? presets[idOrIndex]
+        : presets.find((p) => p.id === idOrIndex || p.label.toLowerCase() === idOrIndex.toLowerCase());
+    if (!preset) return false;
+    this.applyMixPreset(preset);
+    return true;
+  }
+
   setEntityStyle(
     entityId: string,
     styleId: string | null,
@@ -1413,7 +1484,7 @@ export class App {
     if (!m) return;
     this.els.info.innerHTML = '';
     const bio = m.bio;
-    const mod: Modality = bio ? bio.modality : 'small-molecule';
+    const mod: Modality = this.activeModality;
     const th = MODALITY_THEMES[mod];
     const formulaPretty = formatSubscripts(m.formula);
     this.els.name.textContent = bio
@@ -1686,6 +1757,10 @@ export class App {
       const pdbId = this.activePdbId || m.bio?.pdbId || undefined;
       const uniprotId = this.activeUniProtId || m.bio?.uniprotId || undefined;
       const modality: Modality = m.bio ? m.bio.modality : 'small-molecule';
+      const zooGroup: ZooItem['zooGroup'] =
+        modality === 'nucleic'
+          ? (m.bio && m.bio.summary.rna > m.bio.summary.dna ? 'rna' : 'dna')
+          : modality;
       const entityStyles: ZooItem['entityStyles'] = m.bio && Object.keys(this.entityOverrides).length
         ? Object.fromEntries(
             Object.entries(this.entityOverrides).map(([k, v]) => [
@@ -1704,6 +1779,7 @@ export class App {
         formula: m.bio ? this.bioSummaryText(m) : m.formula,
         mw: Math.round(m.molecularWeight),
         modality,
+        zooGroup,
         sampleId,
         bioSampleId,
         pdbId,
@@ -1763,6 +1839,10 @@ export class App {
       await this.fetchPubChem(String(item.pubchemCid));
     } else {
       await this.fetchPubChem(item.name);
+    }
+    if (item.modality) {
+      this.setActiveModality(item.modality);
+      this.refreshInfo();
     }
     if (item.entityStyles && this.molecule?.bio) {
       const chainMap: Record<string, string> = {};

@@ -1,63 +1,89 @@
-# MolArt (Small Molecules & Natural Products)
+# MolArt
 
-Artist-inspired 3D renderings of small molecules and natural products in the browser, adapted from [martin-steinegger/molart](https://github.com/martin-steinegger/molart) (MIT).
+Artist-inspired 3D biomolecular visualization in the browser and on the command line, adapted and expanded from [martin-steinegger/molart](https://github.com/martin-steinegger/molart) (MIT).
 
-MolArt loads small-molecule structures from **PubChem**, **Natural Products** databases (20 bundled 3D natural products + ChEMBL Natural Products, NPAtlas, and NCI Cactus 3D conformer generation), or local files (`.sdf`/`.mol` V2000 & V3000, `.mol2`, `.cif`/`.mmcif` Cartesian & fractional, `.xyz` incl. QM atomic numbers & trajectories, `.pdb`, `.smi`), exports high-res PNGs (up to 4K) and `.sdf` structures, and renders across **35 artist-inspired & 3D sculptural styles** — keeping atomic coordinates strictly immutable.
+MolArt renders **Small Molecules & Natural Products**, **Proteins & Enzymes**, **DNA & RNA**, and **Mixed-Style Biomolecular Complexes** across **43 artistic, sculptural, folk, food, and scientific styles** using a single WebGL2 engine, while keeping atomic coordinates strictly immutable.
 
-## 35 Sculptural 3D Worlds, Tactile & Artistic Styles
+## Highlights
 
-- **14 Sculptural 3D Worlds & Tactile Objects (real appended 3D micro-architecture, not flat wallpaper):**
-  - **Plush Fur** (18,500+ Cinema4D-grade hair-thin curved 3D velvet fibers radiating off sinuous molecular tubes with Kajiya-Kay sheen & backlit halos)
-  - **Forest Moss** (overgrown floating botanical ruin: weathered stone beams blanketed in 19,500+ 3D grass & moss blades, splintered deadwood stumps, red-cap mushrooms, pink heather flowers & 3 multi-species 3D butterflies: Blue Morpho, Sunset Monarch & Orchid Swallowtail)
-  - **Floral Vine** (slender twisting botanical stems wrapped in curved 3D pointed leaves and multi-layered blooming 3D roses with coiled crimson hearts)
-  - **Coral Reef** (living marine ecosystem: 3D-sculpted brain-coral ridges, branching staghorn coral with rounded ivory buds, ruffled plating shelves, clustered hollow polyp chimneys, blooming sea anemones & swimming 3D Nemo clownfish)
-  - **Origami** (watertight folded Japanese *kami* paper sculpture: continuous V-pleated ribbons, pinwheel ring rosettes & swept crane wings with crisp white undersides)
-  - **Carved Wood** (gnarled 3D driftwood & bonsai timber: deeply furrowed bark limbs, protruding forked twigs & splinters, exposed saw-cut log rings, curling blond wood shavings & woody bracket fungi)
-  - **Balloon** (continuous Jeff Koons twisted sausage chambers with pinched twist-knots, radiating 3D latex pleats & tied balloon tails)
-  - **Gummy Bear** (translucent fruit-candy metaballs with backlit syrup glow, wet sugar-glaze highlights & flavor swatches)
-  - **Silicone** (seamless soft-touch Apple elastomer cushions with powdery matte subsurface scatter & pastel swatches)
-  - **Liquid Chrome** (coalescing mercury sculpture reflecting studio softboxes & chromatic rim dispersion)
-  - **Crystal** (faceted hexagonal quartz spires with depth-peeled mineral refraction)
-  - **Soap Bubble** (coalescing giant iridescent soap bubbles & thin gossamer ring films with thin-film rainbow optics)
-  - **Porcelain** (kiln-fired celadon jade glaze with crazing crackle & stoneware undertones)
-  - **Clay** (hand-squished stop-motion plasticine lumps with sculpted fingerprint ridges)
-- **Classic Artists (15) — 3D Fine-Art Installations in `Auto` Mode:**
-  - **Dalí** (draped 3D melting pocket watches with Roman dials & bent hands, molten drips & wooden Y-crutches), **Van Gogh** (hundreds of 3D thick-oil Starry Night impasto slabs & swirling golden star halos), **Hokusai** (curling 3D Great Wave ocean crests bursting into jagged white foam claws & Edo seal), **Klimt** (floating 3D hammered gold-leaf & jewel mosaic tiles, golden spiral filigree & peacock eyes), **Monet** (600+ floating Impressionist paint flecks & blooming 3D Giverny water-lilies), **Picasso** (exploded 3D cubist canvas & vintage newspaper collage planes + black guitar strings), **Sumi-e** (flying-white dry-brush ink wisps, calligraphic bamboo leaves & vermilion hanko seal), **Kandinsky** (orbiting 3D Bauhaus rings, primary orbs & intersecting black vectors), **Pollock** (flung action-painting enamel skeins & droplets), plus **Egon Schiele**, **Georgia O'Keeffe**, **Andy Warhol**, **Henri Matisse**, **Piet Mondrian**, and **Leonardo da Vinci**.
-  - Switch the bottom Form dock to **Flow**, **Blob**, **Ball & Stick**, **Sticks**, or **Spacefill** at any time to remix any artist onto a clean molecular form!
-- **Scientific & Material (6):** Scientific (CPK pastel-on-paper), Glass (dichroic blown glass — melts into continuous Murano glass in Art mode), Frosted, Surface, Cartoon, and ASCII.
+- **4 Biomolecular Modalities with Color-Coded Navigation:**
+  - **Small Molecules & Natural Products** (20 bundled 3D natural products + live PubChem, ChEMBL, NPAtlas, and NCI Cactus 3D conformer lookup)
+  - **Proteins & Enzymes** (Richardson ribbons, beta-sheet arrowheads, DSSP secondary structure, adaptive Gaussian surfaces, AlphaFold pLDDT confidence, plus live RCSB PDB and AlphaFold DB v6 fetch)
+  - **DNA & RNA** (smooth sugar-phosphate tubes, paired nucleobase slabs, H-bond rungs, and nucleobase coloring across B-DNA, left-handed Z-DNA, G-Quadruplex, tRNA, SAM Riboswitch, and Hammerhead Ribozyme)
+  - **Mixed-Style Biomolecular Complexes** (per-chain, per-ligand, per-ion, and 4.5 A binding-pocket style mixing with one-click Mix Presets, docked ligand `.sdf`/`.mol2` overlay, and shareable `.molart.json` Scene Recipes)
+- **6 Dedicated Pre-Rendered Molecular Zoos:**
+  - Interactive 3D spherical **Orbit** constellation and single-layer **Circle** circular grid with elastic spring entrances, live 3D WebGL2 mini-inspector per specimen, and 4K publication poster export.
+  - Switch instantaneously between **All** (24), **Small Mol** (16), **Proteins** (12), **DNA** (10), **RNA** (10), and **Complexes** (12), each pre-rendered and alpha-normalized for consistent visual scale.
+- **43 Artistic & Sculptural Styles (6 Organized Groups):**
+  - **Scientific:** Scientific (CPK / Ribbon), Glass, Frosted Ice, Surface
+  - **Materials:** Gummy Bear, Silicone, Liquid Chrome, Crystal, Soap Bubble, Porcelain, Clay, Origami, Balloon
+  - **Nature:** Plush Fur, Forest Moss, Floral Vine, Coral Reef, Carved Wood, Borneo Burn
+  - **Food:** Dim Sum, Kompot, Spaghetti
+  - **Folk:** Slovak Folk, Cicmany
+  - **Artists:** Van Gogh, Monet, Klimt, Hokusai, Sumi-e, Dali, Picasso, Kandinsky, Pollock, Schiele, O'Keeffe, Warhol, Matisse, Mondrian, Da Vinci, Basquiat
+  - **Playful:** Cartoon (3D emoji faces), Children Drawing, ASCII
+- **Strict Scientific & Coordinate Integrity:**
+  - Atomic coordinates (`mol.coords`) are never mutated by any style, deformation, or art mode.
+  - Supports `.cif` / `.mmcif`, `.cif.gz`, BinaryCIF (`.bcif`), `.pdb` / `.pdb.gz`, `.sdf` / `.mol` (V2000 & V3000), `.mol2`, `.xyz`, `.smi`, and `.molart.json` Scene Recipes.
+  - Export full-resolution PNGs (up to 4K, white or transparent), `.sdf` / `.pdb` coordinates, and reproducible `.molart.json` recipes.
 
-## Small-Molecule Features
+## Quick Start
 
-- **PubChem Lookup:** Fetch 3D conformers directly by compound name (`caffeine`, `curcumin`, `paclitaxel`), PubChem CID (`2519`), InChIKey, or SMILES — with automatic NCI Cactus 3D conformer fallback and 2D fallback when no precomputed 3D conformer exists.
-- **Natural Products Gallery & Search:** 15 bundled real 3D natural-product SDFs (*Paclitaxel / Taxol*, *Artemisinin*, *Strychnine*, *Morphine*, *Quinine*, *Penicillin G*, *Erythromycin*, *Heme b*, *Colchicine*, *EGCG*, *Curcumin*, *Capsaicin*, *Psilocybin*, *Resveratrol*, *Caffeine*) plus live natural-product search (ChEMBL Natural Products, NPAtlas, PubChem) with biosynthetic class & organism metadata.
-- **Universal Form × Style Matrix:** Combine ANY of the 35 styles with ANY 3D form right in the dock — **Auto** (each style's signature geometry), **Flow** (unbroken Catmull-Rom calligraphic ribbons with zero atom/bond seams), **Blob** (one unified organic metaball sculpture), **Ball & Stick**, **Sticks**, or **Spacefill** — plus toggle hydrogens (`H`).
-- **Science | Art Mode:** Science mode keeps faithful molecular geometry; Art mode (opt-in, clearly labelled) reshapes rings into sculpted medallions, discs, or cubist planes without ever mutating coordinates.
-- **Multi-Component Support:** Per-component styling for salts, co-crystals, and host-guest complexes.
-- **Lighting & Export:** 4-light draggable sun pad with cast shadows, same-view 21-style comparison gallery, and PNG export up to 4K (opaque white or transparent background).
-
-## Run
-
-Requires Node 20 or newer.
+Requires Node.js 20 or newer.
 
 ```sh
 npm install
-npm run dev        # http://localhost:5173
-npm run build      # type-check + static build in dist/
-npm test           # unit tests (parsers, ring perception, geometry, immutability)
+npm run dev        # Launch interactive app at http://localhost:5173
+npm run build      # TypeScript check + production static bundle in dist/
+npm test           # Unit & 3D scale calibration tests (Vitest)
+npm run build:zoo  # Regenerate all 6 modality Zoos in public/zoo/
 ```
 
-## Command Line
+## Command Line (Humans & AI Agents)
 
-Renders with headless Chromium (`npx playwright-core install chromium`) using the same WebGL2 renderer as the interactive app:
+The CLI drives headless Chromium (`npx playwright-core install chromium`) using the exact same WebGL2 renderer as the interactive Studio.
 
 ```sh
-node cli/molart.mjs render public/samples/paclitaxel.sdf --style klimt --width 2400 --output taxol-klimt.png
+# Discover all 43 styles and all bundled small-molecule / biomolecular samples (machine-readable JSON)
+node cli/molart.mjs styles --json
+node cli/molart.mjs samples --json
+
+# Inspect chains, ligands, binding pockets, and coordinate fingerprint of any structure
+node cli/molart.mjs inspect --bio 1hsg
+node cli/molart.mjs inspect --pdb 4OO8
+
+# Render a small molecule or natural product
+node cli/molart.mjs render --sample paclitaxel --style klimt --width 2400 --output taxol-klimt.png
 node cli/molart.mjs render --pubchem caffeine --style glass --rep sticks --output caffeine-glass.png
-node cli/molart.mjs render --np artemisinin --style vangogh --art --output artemisinin-vangogh.png
-node cli/molart.mjs gallery public/samples/strychnine.sdf --size 1024 --output-dir outputs/
-node cli/molart.mjs styles
+
+# Render a protein, AlphaFold model, DNA, or RNA structure
+node cli/molart.mjs render --bio 1tim --style dimsum --width 2048 --output tim-dimsum.png
+node cli/molart.mjs render --alphafold P01308 --color-scheme plddt --output insulin-plddt.png
+node cli/molart.mjs render --bio 1dcg --style hokusai --output zdna-hokusai.png
+node cli/molart.mjs render --bio 2oeu --style slovakfolk --output ribozyme-folk.png
+
+# Render a mixed-style biomolecular complex (prefix matching on ligands & pockets!)
+node cli/molart.mjs render --bio 1hsg \
+  --chain-style A=frosted,B=ceramic,MK1=gummy,POCKET=coral \
+  --width 2400 --output hiv-protease-mix.png
+
+# Isolate one biological copy in a multi-copy asymmetric unit (e.g. CRISPR-Cas9)
+node cli/molart.mjs render --bio 4oo8 \
+  --chain-style A=ceramic,B=glass,C=gummy \
+  --hide D,E,F --frame A,B,C --output crispr-mix.png
+
+# Render directly from a saved .molart.json Scene Recipe
+node cli/molart.mjs render --recipe scene.molart.json --width 3072 --output figure.png
 ```
+
+## Documentation & Automation API
+
+See [docs/API.md](docs/API.md) for the complete reference covering:
+- **Browser Automation API (`window.molart`)** for AI agents and scripts
+- **CLI Reference (`cli/molart.mjs`)** with all flags and JSON outputs
+- **URL Deep-Links** (`?zoo=dna`, `?bio=1hsg`, `?pdb=1TIM`, `?af=P04637`, `?sample=paclitaxel`)
+- **Scene Recipe Schema (`.molart.json`)** for reproducible publication figures
 
 ## Credits & License
 
-Adapted from [martin-steinegger/molart](https://github.com/martin-steinegger/molart) by Martin Steinegger (MIT License). See [LICENSE](LICENSE).
+Adapted and expanded from [martin-steinegger/molart](https://github.com/martin-steinegger/molart) by Martin Steinegger (MIT License). See [LICENSE](LICENSE).

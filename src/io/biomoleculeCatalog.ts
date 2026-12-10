@@ -76,6 +76,7 @@ export interface BioSampleEntry {
   shortName: string;
   file: string;
   modality: Modality;
+  nucleicType?: 'dna' | 'rna';
   pdbId?: string;
   uniprotId?: string;
   tag: string;
@@ -159,9 +160,34 @@ export const CURATED_BIO_SAMPLES: BioSampleEntry[] = [
     shortName: 'B-DNA',
     file: 'bio/1BNA.cif.gz',
     modality: 'nucleic',
+    nucleicType: 'dna',
     pdbId: '1BNA',
-    tag: 'Double Helix',
+    tag: 'B-DNA Helix',
     description: 'Iconic 12-bp Watson-Crick B-DNA dodecamer double helix',
+    defaultColorScheme: 'base',
+  },
+  {
+    id: '1dcg',
+    name: 'Left-Handed Z-DNA (1DCG)',
+    shortName: 'Z-DNA',
+    file: 'bio/1DCG.cif.gz',
+    modality: 'nucleic',
+    nucleicType: 'dna',
+    pdbId: '1DCG',
+    tag: 'Z-DNA Helix',
+    description: 'First crystal structure of left-handed zigzag Z-DNA double helix',
+    defaultColorScheme: 'base',
+  },
+  {
+    id: '1kf1',
+    name: 'Human Telomeric G-Quadruplex (1KF1)',
+    shortName: 'G-Quadruplex',
+    file: 'bio/1KF1.cif.gz',
+    modality: 'nucleic',
+    nucleicType: 'dna',
+    pdbId: '1KF1',
+    tag: '4-Strand DNA',
+    description: 'Parallel human telomeric DNA G-quadruplex stabilized by K+ ions',
     defaultColorScheme: 'base',
   },
   {
@@ -170,6 +196,7 @@ export const CURATED_BIO_SAMPLES: BioSampleEntry[] = [
     shortName: 'tRNA',
     file: 'bio/1EHZ.cif.gz',
     modality: 'nucleic',
+    nucleicType: 'rna',
     pdbId: '1EHZ',
     tag: 'L-Shaped RNA',
     description: 'Transfer RNA tertiary L-fold with anticodon loop and Mg2+ ions',
@@ -181,6 +208,7 @@ export const CURATED_BIO_SAMPLES: BioSampleEntry[] = [
     shortName: 'Riboswitch',
     file: 'bio/2GIS.cif.gz',
     modality: 'nucleic',
+    nucleicType: 'rna',
     pdbId: '2GIS',
     tag: 'RNA + SAM',
     description: 'Structured regulatory RNA aptamer bound to S-adenosylmethionine',
@@ -199,14 +227,15 @@ export const CURATED_BIO_SAMPLES: BioSampleEntry[] = [
     ],
   },
   {
-    id: '1kf1',
-    name: 'Human Telomeric G-Quadruplex (1KF1)',
-    shortName: 'G-Quadruplex',
-    file: 'bio/1KF1.cif.gz',
+    id: '2oeu',
+    name: 'Hammerhead Ribozyme (2OEU)',
+    shortName: 'Ribozyme',
+    file: 'bio/2OEU.cif.gz',
     modality: 'nucleic',
-    pdbId: '1KF1',
-    tag: '4-Strand DNA',
-    description: 'Parallel human telomeric DNA G-quadruplex stabilized by K+ ions',
+    nucleicType: 'rna',
+    pdbId: '2OEU',
+    tag: 'Catalytic RNA',
+    description: 'Full-length self-cleaving catalytic Hammerhead Ribozyme RNA junction',
     defaultColorScheme: 'base',
   },
 

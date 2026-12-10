@@ -1,0 +1,481 @@
+{
+  "version": 3,
+  "title": "Biomolecular Complexes Zoo",
+  "generatedAt": "2026-12-10",
+  "items": [
+    {
+      "id": "hiv-ice-gummy",
+      "name": "HIV-1 Protease + Drug",
+      "formula": "198 aa · 1 lig",
+      "mw": 22531,
+      "modality": "complex",
+      "zooGroup": "complex",
+      "bioSampleId": "1hsg",
+      "style": "normal",
+      "styleLabel": "Ice + Porcelain + Gummy",
+      "representation": "auto",
+      "entityStyles": {
+        "A": {
+          "style": "frosted",
+          "visible": true
+        },
+        "B": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "POCKET_MK1": {
+          "style": "coral",
+          "visible": true
+        },
+        "MK1": {
+          "style": "gummy",
+          "visible": true
+        }
+      },
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/hiv-ice-gummy.png"
+    },
+    {
+      "id": "hiv-hokusai-origami",
+      "name": "HIV-1 Protease Gallery",
+      "formula": "198 aa · 1 lig",
+      "mw": 22531,
+      "modality": "complex",
+      "zooGroup": "complex",
+      "bioSampleId": "1hsg",
+      "style": "normal",
+      "styleLabel": "Hokusai + Origami + Dim Sum",
+      "representation": "auto",
+      "entityStyles": {
+        "A": {
+          "style": "hokusai",
+          "visible": true
+        },
+        "B": {
+          "style": "origami",
+          "visible": true
+        },
+        "POCKET_MK1": {
+          "style": "normal",
+          "visible": true
+        },
+        "MK1": {
+          "style": "dimsum",
+          "visible": true
+        }
+      },
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/hiv-hokusai-origami.png"
+    },
+    {
+      "id": "zif268-fur-glass",
+      "name": "Zinc Finger + DNA (1ZAA)",
+      "formula": "85 aa · 22 nt",
+      "mw": 18154,
+      "modality": "complex",
+      "zooGroup": "complex",
+      "bioSampleId": "1zaa",
+      "style": "normal",
+      "styleLabel": "Plush + Glass",
+      "representation": "auto",
+      "entityStyles": {
+        "C": {
+          "style": "velvet",
+          "visible": true
+        },
+        "A": {
+          "style": "glass",
+          "visible": true
+        },
+        "B": {
+          "style": "glass",
+          "visible": true
+        },
+        "ZN": {
+          "style": "chrome",
+          "visible": true
+        }
+      },
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/zif268-fur-glass.png"
+    },
+    {
+      "id": "zif268-moss-gummy",
+      "name": "Zinc Finger Botanical",
+      "formula": "85 aa · 22 nt",
+      "mw": 18154,
+      "modality": "complex",
+      "zooGroup": "complex",
+      "bioSampleId": "1zaa",
+      "style": "normal",
+      "styleLabel": "Moss + Gummy DNA",
+      "representation": "auto",
+      "entityStyles": {
+        "C": {
+          "style": "terrarium",
+          "visible": true
+        },
+        "A": {
+          "style": "gummy",
+          "visible": true
+        },
+        "B": {
+          "style": "gummy",
+          "visible": true
+        },
+        "ZN": {
+          "style": "klimt",
+          "visible": true
+        }
+      },
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/zif268-moss-gummy.png"
+    },
+    {
+      "id": "crispr-cas9-mix",
+      "name": "CRISPR-Cas9 + sgRNA + DNA",
+      "formula": "2464 aa · 238 nt",
+      "mw": 324840,
+      "modality": "complex",
+      "zooGroup": "complex",
+      "bioSampleId": "4oo8",
+      "style": "normal",
+      "styleLabel": "Porcelain + Glass + Gummy",
+      "representation": "auto",
+      "entityStyles": {
+        "A": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "B": {
+          "style": "glass",
+          "visible": true
+        },
+        "C": {
+          "style": "gummy",
+          "visible": true
+        },
+        "D": {
+          "visible": false
+        },
+        "E": {
+          "visible": false
+        },
+        "F": {
+          "visible": false
+        }
+      },
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/crispr-cas9-mix.png"
+    },
+    {
+      "id": "crispr-hokusai-mix",
+      "name": "CRISPR-Cas9 Fine Art",
+      "formula": "2464 aa · 238 nt",
+      "mw": 324840,
+      "modality": "complex",
+      "zooGroup": "complex",
+      "bioSampleId": "4oo8",
+      "style": "normal",
+      "styleLabel": "Hokusai + Coral + Dim Sum",
+      "representation": "auto",
+      "entityStyles": {
+        "A": {
+          "style": "hokusai",
+          "visible": true
+        },
+        "B": {
+          "style": "coral",
+          "visible": true
+        },
+        "C": {
+          "style": "dimsum",
+          "visible": true
+        },
+        "D": {
+          "visible": false
+        },
+        "E": {
+          "visible": false
+        },
+        "F": {
+          "visible": false
+        }
+      },
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/crispr-hokusai-mix.png"
+    },
+    {
+      "id": "antibody-velvet-glass",
+      "name": "Antibody + Antigen (7E23)",
+      "formula": "403 aa",
+      "mw": 41320,
+      "modality": "complex",
+      "zooGroup": "complex",
+      "bioSampleId": "7e23",
+      "style": "normal",
+      "styleLabel": "Plush + Porcelain + Glass",
+      "representation": "auto",
+      "entityStyles": {
+        "H": {
+          "style": "velvet",
+          "visible": true
+        },
+        "L": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "A": {
+          "style": "glass",
+          "visible": true
+        }
+      },
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/antibody-velvet-glass.png"
+    },
+    {
+      "id": "antibody-folk-ice",
+      "name": "Antibody Folk Mix",
+      "formula": "403 aa",
+      "mw": 41320,
+      "modality": "complex",
+      "zooGroup": "complex",
+      "bioSampleId": "7e23",
+      "style": "normal",
+      "styleLabel": "Slovak Folk + Ice + Gummy",
+      "representation": "auto",
+      "entityStyles": {
+        "H": {
+          "style": "slovakfolk",
+          "visible": true
+        },
+        "L": {
+          "style": "frosted",
+          "visible": true
+        },
+        "A": {
+          "style": "gummy",
+          "visible": true
+        }
+      },
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/antibody-folk-ice.png"
+    },
+    {
+      "id": "protac-ternary-mix",
+      "name": "PROTAC Ternary (5T35)",
+      "formula": "903 aa",
+      "mw": 98253,
+      "modality": "complex",
+      "zooGroup": "complex",
+      "bioSampleId": "5t35",
+      "style": "normal",
+      "styleLabel": "Ice + Porcelain + Gummy",
+      "representation": "auto",
+      "entityStyles": {
+        "A": {
+          "style": "frosted",
+          "visible": true
+        },
+        "B": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "C": {
+          "style": "silicone",
+          "visible": true
+        },
+        "D": {
+          "style": "glass",
+          "visible": true
+        },
+        "759_D": {
+          "style": "gummy",
+          "visible": true
+        },
+        "POCKET_759_D": {
+          "style": "coral",
+          "visible": true
+        },
+        "E": {
+          "visible": false
+        },
+        "F": {
+          "visible": false
+        },
+        "G": {
+          "visible": false
+        },
+        "H": {
+          "visible": false
+        },
+        "759_H": {
+          "visible": false
+        },
+        "POCKET_759_H": {
+          "visible": false
+        }
+      },
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/protac-ternary-mix.png"
+    },
+    {
+      "id": "protac-wood-glass",
+      "name": "PROTAC Craft Mix",
+      "formula": "903 aa",
+      "mw": 98253,
+      "modality": "complex",
+      "zooGroup": "complex",
+      "bioSampleId": "5t35",
+      "style": "normal",
+      "styleLabel": "Wood + Origami + Chrome",
+      "representation": "auto",
+      "entityStyles": {
+        "A": {
+          "style": "woodcut",
+          "visible": true
+        },
+        "B": {
+          "style": "origami",
+          "visible": true
+        },
+        "C": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "D": {
+          "style": "glass",
+          "visible": true
+        },
+        "759_D": {
+          "style": "chrome",
+          "visible": true
+        },
+        "E": {
+          "visible": false
+        },
+        "F": {
+          "visible": false
+        },
+        "G": {
+          "visible": false
+        },
+        "H": {
+          "visible": false
+        },
+        "759_H": {
+          "visible": false
+        },
+        "POCKET_759_H": {
+          "visible": false
+        }
+      },
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/protac-wood-glass.png"
+    },
+    {
+      "id": "hemoglobin-tetramer",
+      "name": "Hemoglobin (4HHB)",
+      "formula": "574 aa · 4 lig",
+      "mw": 63507,
+      "modality": "complex",
+      "zooGroup": "complex",
+      "bioSampleId": "4hhb",
+      "style": "normal",
+      "styleLabel": "Porcelain + Glass + Heme",
+      "representation": "auto",
+      "entityStyles": {
+        "A": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "B": {
+          "style": "glass",
+          "visible": true
+        },
+        "BUF": {
+          "style": "glass",
+          "visible": true
+        },
+        "C": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "D": {
+          "style": "glass",
+          "visible": true
+        },
+        "HEM": {
+          "style": "gummy",
+          "visible": true
+        },
+        "HEM_2": {
+          "style": "gummy",
+          "visible": true
+        },
+        "HEM_3": {
+          "style": "gummy",
+          "visible": true
+        },
+        "HEM_4": {
+          "style": "gummy",
+          "visible": true
+        }
+      },
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/hemoglobin-tetramer.png"
+    },
+    {
+      "id": "riboswitch-sam-mix",
+      "name": "Riboswitch + SAM (2GIS)",
+      "formula": "94 nt · 1 lig",
+      "mw": 32429,
+      "modality": "complex",
+      "zooGroup": "complex",
+      "bioSampleId": "2gis",
+      "style": "normal",
+      "styleLabel": "Glass + Gummy + Coral",
+      "representation": "auto",
+      "entityStyles": {
+        "A": {
+          "style": "glass",
+          "visible": true
+        },
+        "SAM": {
+          "style": "gummy",
+          "visible": true
+        },
+        "POCKET_SAM": {
+          "style": "coral",
+          "visible": true
+        }
+      },
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/riboswitch-sam-mix.png"
+    }
+  ]
+}

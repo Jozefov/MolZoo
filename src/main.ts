@@ -1,10 +1,14 @@
 import './ui/style.css';
 import { App } from './ui/app';
-import { allStyles, getStyle } from './art/registry';
+import { allStyles, getStyle, styleGroupOf } from './art/registry';
+import { CURATED_SAMPLES } from './io/naturalProducts';
+import { CURATED_BIO_SAMPLES } from './io/biomoleculeCatalog';
+import { parseSceneRecipe, type MolArtSceneRecipe } from './io/sceneRecipe';
 import { coordinateFingerprint } from './model/molecule';
 import type { Representation } from './geometry/moleculeMesh';
 import type { CameraState, MacroColorScheme } from './renderer/renderer';
 import { RENDERER_VERSION } from './renderer/renderer';
+import type { ZooKey } from './ui/zoo';
 
 const app = new App(document.getElementById('app')!);
 
@@ -15,10 +19,46 @@ const blobToBase64 = async (b: Blob) => {
   return btoa(s);
 };
 
-/** Automation API (used by the CLI and browser tests). */
+/** Automation & Scripting API (`window.molart`) used by humans, AI agents, CLI, and browser tests. */
 const api = {
   version: RENDERER_VERSION,
-  styles: () => allStyles().map((s) => ({ id: s.id, label: s.label, deformable: !!s.deformable, technique: s.technique })),
+  styles: () =>
+    allStyles().map((s) => ({
+      id: s.id,
+      label: s.label,
+      group: styleGroupOf(s.id),
+      deformable: !!s.deformable,
+      hasPalette: !!(s.palette || s.glass),
+      hasArt: !!s.art,
+      technique: s.technique,
+    })),
+  samples: () => ({
+    smallMolecules: CURATED_SAMPLES.map((s) => ({
+      id: s.id,
+      name: s.name,
+      mw: s.mw,
+      cid: s.cid,
+      npClass: s.npClass,
+      organism: s.organism,
+      file: s.file,
+    })),
+    bio: CURATED_BIO_SAMPLES.map((s) => ({
+      id: s.id,
+      name: s.name,
+      shortName: s.shortName,
+      modality: s.modality,
+      nucleicType: s.nucleicType,
+      pdbId: s.pdbId,
+      uniprotId: s.uniprotId,
+      tag: s.tag,
+      file: s.file,
+      mixPresets: s.mixPresets?.map((p) => ({ id: p.id, label: p.label, description: p.description })) ?? [],
+    })),
+  }),
+  loadSample: async (id: string) => {
+    await app.loadSample(id);
+    return api.info();
+  },
   loadText: async (text: string, name: string) => {
     await app.loadText(text, name);
     return api.info();
@@ -47,8 +87,15 @@ const api = {
     await app.switchModality(mod);
     return api.info();
   },
+  entities: () => app.getEntitiesInfo(),
+  applyMixPreset: (idOrIndex: string | number) => app.applyMixPresetById(idOrIndex),
   autoMixComplex: () => app.autoMixComplex(),
   exportRecipe: () => app.exportRecipe(),
+  applyRecipe: async (recipe: MolArtSceneRecipe | string) => {
+    const parsed = typeof recipe === 'string' ? parseSceneRecipe(recipe) : recipe;
+    await app.applySceneRecipe(parsed);
+    return api.info();
+  },
   setStyle: (id: string) => app.setStyle(getStyle(id).id),
   setRepresentation: (rep: Representation) => app.setRepresentation(rep),
   setShowHydrogens: (show: boolean) => app.setShowHydrogens(show),
@@ -57,14 +104,23 @@ const api = {
   setDeform: (v: number) => app.setDeform(v, true),
   setColors: (a: string | null, b?: string) => app.setColors(a, b),
   setComponentStyles: (m: Record<string, string | null> | null) => app.setChainStyles(m),
-  setEntityStyle: (entityId: string, styleId: string | null, opts?: { visible?: boolean; rep?: Representation; colorScheme?: MacroColorScheme; colors?: [[number, number, number], [number, number, number]] | null }) => {
-    app.setEntityStyle(entityId, styleId, {
+  /** Accepts an exact entity ID or prefix (e.g. "MK1", "POCKET", "759", "A"). Returns matched IDs. */
+  setEntityStyle: (
+    entityIdOrPrefix: string,
+    styleId: string | null,
+    opts?: {
+      visible?: boolean;
+      rep?: Representation;
+      colorScheme?: MacroColorScheme;
+      colors?: [[number, number, number], [number, number, number]] | null;
+    },
+  ) =>
+    app.setEntityStyleByQuery(entityIdOrPrefix, styleId, {
       ...(opts?.visible !== undefined ? { visible: opts.visible } : {}),
       ...(opts?.rep ? { representation: opts.rep } : {}),
       ...(opts?.colorScheme ? { colorScheme: opts.colorScheme } : {}),
       ...(opts?.colors !== undefined ? { colors: opts.colors } : {}),
-    });
-  },
+    }),
   setColorScheme: (scheme: MacroColorScheme) => app.setColorScheme(scheme),
   setFaces: (on: boolean) => app.setFaces(on),
   setArtMode: (on: boolean) => app.setArtMode(on),
@@ -73,6 +129,30 @@ const api = {
   setCamera: (c: CameraState) => app.r.setCameraState(c),
   resetCamera: () => app.r.resetCamera(),
   frameComponents: (ids: string[]) => app.r.frameComponents(ids),
+  openZoo: async (zooKey?: ZooKey) => {
+    await app.zoo.open(zooKey);
+    return api.zooInfo();
+  },
+  closeZoo: () => app.zoo.close(),
+  switchZoo: async (zooKey: ZooKey) => {
+    await app.zoo.switchZoo(zooKey);
+    return api.zooInfo();
+  },
+  setZooLayout: (layout: 'orbit' | 'circle') => app.zoo.setLayout(layout),
+  setZooLabels: (on: boolean) => app.zoo.setLabels(on),
+  zooInfo: () => ({
+    open: app.zoo.isOpen(),
+    activeZoo: app.zoo.getActiveZoo(),
+    count: app.zoo.getCount(),
+    items: app.zoo.getItems().map((x) => ({
+      id: x.id,
+      name: x.name,
+      modality: x.modality ?? 'small-molecule',
+      zooGroup: x.zooGroup,
+      style: x.style,
+      styleLabel: x.styleLabel,
+    })),
+  }),
   fingerprint: () => (app.molecule ? coordinateFingerprint(app.molecule) : null),
   info: () => {
     const m = app.molecule;
@@ -87,7 +167,7 @@ const api = {
       rings: m.rings.length,
       components: m.components.map((c) => c.id),
       modality: m.bio?.modality ?? 'small-molecule',
-      entities: m.bio?.entities.map((e) => ({ id: e.id, kind: e.kind, label: e.label })) ?? [],
+      entities: app.getEntitiesInfo(),
       pubchemCid: m.pubchemCid,
       organism: m.organism,
       npClass: m.npClass,
