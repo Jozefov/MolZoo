@@ -2,7 +2,7 @@
 
 Artist-inspired 3D biomolecular zoo and studio in the browser and on the command line.
 
-**[Launch Live Web App](https://jozefov.github.io/MolZoo/)** · **[Automation & API Docs](docs/API.md)** · **[HD Promo Video](promo/molzoo-promo.mp4)**
+**[Launch Live Web App](https://jozefov.github.io/MolZoo/)** · **[Automation & API Docs](docs/API.md)**
 
 <p align="center">
   <img src="docs/molzoo-promo.webp" alt="MolZoo 3D Biomolecular Art Studio and Molecular Zoos seamless loop showcase" width="800" />
