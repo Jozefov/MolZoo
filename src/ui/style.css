@@ -62,7 +62,7 @@ input[type='checkbox'] { accent-color: var(--ink); padding: 0; }
 }
 .top > * { pointer-events: auto; }
 .top > .row { flex: none; flex-wrap: nowrap; }
-.brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; flex: 0 1 260px; }
 .brand .name { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand .hint { font-size: 13px; padding: 0; margin-left: -4px; white-space: nowrap; flex: none; }
 .exemplars {
@@ -72,10 +72,11 @@ input[type='checkbox'] { accent-color: var(--ink); padding: 0; }
 }
 .exemplars::-webkit-scrollbar { display: none; }
 .exemplars .ex-pill {
-  flex: none; background: none; color: var(--muted); padding: 4px 11px; font-size: 12px; white-space: nowrap;
+  flex: none; background: none; color: var(--muted); padding: 4px 10px; font-size: 12px; white-space: nowrap;
 }
 .exemplars .ex-pill:hover { color: var(--ink); background: none; }
-.exemplars .ex-pill[aria-pressed='true'] {
+.exemplars .ex-pill[aria-pressed='true'],
+.exemplars .ex-pill[aria-pressed='true']:hover {
   background: var(--paper); color: var(--ink); font-weight: 500; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 @media (max-width: 960px) {
@@ -348,10 +349,11 @@ input[type='checkbox'] { accent-color: var(--ink); padding: 0; }
 .mod-tab {
   display: inline-flex; align-items: center; gap: 5px; flex: none;
   background: none; color: var(--muted); padding: 4px 11px; font-size: 12px; font-weight: 500;
-  white-space: nowrap; transition: background 0.16s, color 0.16s, box-shadow 0.16s;
+  white-space: nowrap; transition: none;
 }
 .mod-tab:hover { color: var(--ink); background: none; }
-.mod-tab[aria-selected='true'] {
+.mod-tab[aria-selected='true'],
+.mod-tab[aria-selected='true']:hover {
   background: var(--paper); color: var(--tab-accent, var(--ink)); font-weight: 600;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12), inset 0 0 0 1px var(--tab-tint, transparent);
 }

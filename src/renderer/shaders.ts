@@ -74,6 +74,8 @@ uniform vec3 uFrameC;
 uniform vec3 uColA;
 uniform vec3 uColB;
 uniform float uColorMode;
+uniform sampler2D tChainTint;
+uniform float uComplexTint;
 uniform sampler2D tShadow;
 uniform mat4 uShadowMat[4];
 uniform vec3 uShadowTile[4];
@@ -116,6 +118,34 @@ void main(){
   s.objKey = normalize(uObjKey);
   s.canvas = vec2(dot(vObjPos - uFrameC, uFrameX), dot(vObjPos - uFrameC, uFrameY));
   vec3 c = shadeSurface(s);
+  if (uColorMode < 0.5 && uComplexTint > 0.5) {
+    // Harmonious per-entity palette tint for multi-subunit complexes sharing one style:
+    // keeps every subunit unmistakably distinct while staying 100% faithful to the style's palette!
+    vec4 tt = texelFetch(tChainTint, ivec2(int(clamp(s.chain, 0.0, 255.0) + 0.5), 0), 0);
+    if (tt.a > 0.01) {
+      float ang = (tt.r - 0.5) * 3.14159265;
+      float valMul = 0.78 + tt.g * 0.44;
+      float satMul = 0.75 + tt.b * 0.50;
+      float ca = cos(ang), sa = sin(ang);
+      vec3 k = vec3(0.57735027);
+      // Rodrigues rotation around the achromatic (1,1,1) axis: preserves whites, greys, and ink cleanly!
+      vec3 rot = c * ca + cross(k, c) * sa + k * dot(k, c) * (1.0 - ca);
+      float lum0 = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      vec3 satC = mix(vec3(lum0), max(rot, vec3(0.0)), satMul);
+      // For low-chroma/neutral styles (Porcelain, Chrome, Ice, Wood, Cicmany), add a subtle warm/cool harmonic wash
+      float mx = max(c.r, max(c.g, c.b));
+      float mn = min(c.r, min(c.g, c.b));
+      float chroma = (mx - mn) / max(mx, 0.08);
+      vec3 baseTint = vec3(
+        0.52 + 0.42 * cos(ang * 1.45 + 0.2),
+        0.52 + 0.42 * cos(ang * 1.45 - 1.85),
+        0.52 + 0.42 * cos(ang * 1.45 + 2.35)
+      );
+      float neutralW = (1.0 - smoothstep(0.08, 0.48, chroma)) * tt.a * 0.34;
+      vec3 washed = mix(satC, satC * mix(vec3(1.0), baseTint * 1.55, neutralW), smoothstep(0.02, 0.14, lum0));
+      c = max(washed * valMul, vec3(0.0));
+    }
+  }
   if (uColorMode > 0.5) {
     // Optional scientific annotation color override (preserving the style's luminance & shading relief!)
     float lum = clamp(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.04, 1.8);

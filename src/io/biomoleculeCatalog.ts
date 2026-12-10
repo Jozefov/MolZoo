@@ -300,7 +300,7 @@ export const CURATED_BIO_SAMPLES: BioSampleEntry[] = [
   {
     id: '7e23',
     name: 'Antibody Nanobody + Spike RBD (7E23)',
-    shortName: 'Antibody + Antigen',
+    shortName: 'Antibody',
     file: 'bio/7E23.cif.gz',
     modality: 'complex',
     pdbId: '7E23',
@@ -323,7 +323,7 @@ export const CURATED_BIO_SAMPLES: BioSampleEntry[] = [
   {
     id: '5t35',
     name: 'VHL + MZ1 PROTAC + BRD4 (5T35)',
-    shortName: 'PROTAC Ternary',
+    shortName: 'PROTAC',
     file: 'bio/5T35.cif.gz',
     modality: 'complex',
     pdbId: '5T35',

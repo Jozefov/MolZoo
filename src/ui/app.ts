@@ -606,10 +606,10 @@ export class App {
       ['auto', 'Auto', 'Use this style’s signature 3D form', 'both'],
       ['ribbon', 'Ribbon', 'Richardson protein cartoon / nucleic base-pair ladder', 'macro'],
       ['surface', 'Surface', 'Adaptive Gaussian molecular surface', 'macro'],
-      ['flow', 'Flow', 'Continuous unbroken calligraphic ribbon', 'both'],
+      ['flow', 'Flow', 'Continuous unbroken calligraphic ribbon', 'small'],
       ['blob', 'Blob', 'One unified organic metaball sculpture', 'small'],
-      ['ball-stick', 'Ball & Stick', 'Classic atoms and bonds', 'both'],
-      ['sticks', 'Sticks', 'Licorice smooth rods', 'both'],
+      ['ball-stick', 'Ball & Stick', 'Classic atoms and bonds', 'atomic'],
+      ['sticks', 'Sticks', 'Licorice smooth rods', 'atomic'],
       ['spacefill', 'Spacefill', 'Van der Waals spheres', 'small'],
     ];
     for (const [id, label, title, scope] of reps) {
@@ -956,14 +956,19 @@ export class App {
       b.setAttribute('aria-pressed', String(on));
       if (on && row.clientWidth > 0) row.scrollLeft = Math.max(0, b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2);
     });
-    this.els.deformBox.classList.toggle('hidden', !st.deformable);
+    const cap = getStyle(shownStyle || st.id);
+    this.els.deformBox.classList.toggle('hidden', !cap.deformable);
     const dt = document.getElementById('deformTitle');
-    if (dt) dt.textContent = st.deformLabel ?? 'Melt';
-    this.els.deform.title = st.deformHint ?? 'Artistic deformation (opt-in)';
+    if (dt) dt.textContent = cap.deformLabel ?? 'Melt';
+    this.els.deform.title = cap.deformHint ?? 'Artistic deformation (opt-in)';
     (this.els.deform as HTMLInputElement).value = String(this.settings.deform);
-    document.getElementById('deformWarn')?.classList.toggle('hidden', !(st.deformable && this.settings.deform > 0));
+    document.getElementById('deformWarn')?.classList.toggle('hidden', !(cap.deformable && this.settings.deform > 0));
 
-    const used = [st, ...Object.values(assigned).map((id) => getStyle(id))];
+    const used = [
+      st,
+      ...Object.values(assigned).map((id) => getStyle(id)),
+      ...Object.values(this.entityOverrides).filter((o) => !!o.style).map((o) => o.style!),
+    ];
     this.els.facesBox.classList.toggle('hidden', !used.some((x) => x.faces));
     const modes = this.chainArtAssign();
     const mainArt = !!this.settings.artMode;
@@ -973,7 +978,6 @@ export class App {
       ? compIds.some((c) => (modes[c] ?? mainArt) && !!getStyle(assigned[c] ?? st.id).art)
       : mainArt && !!st.art;
 
-    const cap = getStyle(shownStyle || st.id);
     this.els.technique.textContent = shownArt && cap.art ? cap.art.note : cap.technique;
     this.els.technique.title = this.els.technique.textContent;
     if (this.els.statement) {
@@ -990,45 +994,102 @@ export class App {
     this.els.modeSci.setAttribute('aria-pressed', String(shownArt === false));
     this.els.modeArt.setAttribute('aria-pressed', String(shownArt === true));
     const hasArt = shownStyle ? !!cap.art : used.some((x) => x.art);
+    // Hide the Science/Art toggle completely when the active style has no Art mode (zero dead/no-op buttons!)
+    this.els.artBox.classList.toggle('hidden', !hasArt);
     this.els.modeArt.classList.toggle('none', !hasArt);
     document.getElementById('artWarn')?.classList.toggle('hidden', !anyArt);
 
-    // Adapt representation pills & scientific color scheme pills cleanly to Small Molecule vs Macromolecule!
-    const isMacro = !!this.molecule?.bio;
+    // Adapt representation pills & scientific color scheme pills strictly to what is clickable & real for the loaded modality!
+    const bio = this.molecule?.bio;
+    const isMacro = !!bio;
+    const visibleBioEntities = bio
+      ? bio.entities.filter((e) => {
+          const ov = this.entityOverrides[e.id];
+          if (ov && typeof ov.visible === 'boolean') return ov.visible;
+          return e.kind !== 'water' && !e.isBufferArtifact && e.kind !== 'pocket';
+        })
+      : [];
+    const visiblePolyAtoms = bio
+      ? visibleBioEntities
+          .filter((e) => e.kind === 'protein' || e.kind === 'dna' || e.kind === 'rna')
+          .reduce((s, e) => s + e.atomIndices.length, 0)
+      : 0;
+    const targetEnt = bio && this.target ? bio.entities.find((e) => e.id === this.target) : null;
+    const supportsAtomicMacro = !isMacro || (targetEnt ? targetEnt.atomIndices.length <= 4500 : visiblePolyAtoms <= 4500);
+
+    // If user switched from a small/compact structure into a large complex while on an unavailable form, snap back to 'auto'
+    const curRep = (this.target && this.entityOverrides[this.target]?.representation) ?? this.settings.representation;
+    const repHiddenNow =
+      (isMacro && (curRep === 'flow' || curRep === 'blob' || curRep === 'spacefill')) ||
+      (!isMacro && (curRep === 'ribbon' || curRep === 'surface')) ||
+      (!supportsAtomicMacro && (curRep === 'ball-stick' || curRep === 'sticks'));
+    if (repHiddenNow) {
+      if (this.target && this.entityOverrides[this.target]?.representation) {
+        delete this.entityOverrides[this.target].representation;
+        this.applyEntityOverrides();
+      } else {
+        this.settings.representation = 'auto';
+        this.r.setParams({ representation: 'auto' });
+      }
+    }
+
+    const activeRep = (this.target && this.entityOverrides[this.target]?.representation) ?? this.settings.representation;
     this.els.repBtns.classList.remove('hidden');
     this.els.repBtns.querySelectorAll<HTMLButtonElement>('button[data-rep]').forEach((b) => {
       const scope = b.dataset.scope ?? 'both';
-      const hide = (isMacro && scope === 'small') || (!isMacro && scope === 'macro');
+      const hide =
+        (isMacro && scope === 'small') ||
+        (!isMacro && scope === 'macro') ||
+        (scope === 'atomic' && !supportsAtomicMacro);
       b.classList.toggle('hidden', hide);
-      b.setAttribute('aria-pressed', String(b.dataset.rep === this.settings.representation));
+      b.setAttribute('aria-pressed', String(b.dataset.rep === activeRep));
     });
+
     if (this.els.schemeBtns) {
       this.els.schemeBtns.classList.toggle('hidden', !isMacro);
-      const curScheme = this.settings.colorScheme ?? 'style';
-      const hasNucleic = !!(this.molecule?.bio && (this.molecule.bio.summary.dna > 0 || this.molecule.bio.summary.rna > 0));
-      const hasProtein = !!(this.molecule?.bio && this.molecule.bio.summary.proteins > 0);
+      const hasNucleic = !!(bio && (bio.summary.dna > 0 || bio.summary.rna > 0));
+      const hasProtein = !!(bio && bio.summary.proteins > 0);
+      const hasPlddt = !!(bio && hasProtein && bio.isPredictedConfidence);
+      const hasMultiEntity = visibleBioEntities.length >= 2;
+      let curScheme = (this.target && this.entityOverrides[this.target]?.colorScheme) ?? this.settings.colorScheme ?? 'style';
+      const schemeUnavailable = (sid: string) =>
+        (sid === 'base' && !hasNucleic) ||
+        ((sid === 'ss' || sid === 'hydrophobicity') && !hasProtein) ||
+        (sid === 'plddt' && !hasPlddt) ||
+        (sid === 'chain' && !hasMultiEntity);
+      if (isMacro && schemeUnavailable(curScheme)) {
+        curScheme = 'style';
+        this.settings.colorScheme = 'style';
+        this.r.setParams({ colorScheme: 'style' });
+      }
       this.els.schemeBtns.querySelectorAll<HTMLButtonElement>('button[data-scheme]').forEach((b) => {
         const sid = b.dataset.scheme!;
-        const hide =
-          (sid === 'base' && !hasNucleic) ||
-          ((sid === 'ss' || sid === 'hydrophobicity' || sid === 'plddt') && !hasProtein);
-        b.classList.toggle('hidden', hide);
+        b.classList.toggle('hidden', schemeUnavailable(sid));
         b.setAttribute('aria-pressed', String(sid === curScheme));
       });
     }
     this.els.hBtn.classList.toggle('hidden', isMacro);
     this.els.hBtn.setAttribute('aria-pressed', String(this.settings.showHydrogens));
     if (this.els.pocketQuickBtn) {
-      const hasPockets = !!(this.molecule?.bio && this.molecule.bio.pockets.length > 0);
+      const hasPockets = !!(bio && bio.pockets.length > 0);
       this.els.pocketQuickBtn.classList.toggle('hidden', !hasPockets);
-      const anyPocketOn = hasPockets && this.molecule!.bio!.pockets.some((pk) => this.entityOverrides[pk.id]?.visible === true);
+      const anyPocketOn = hasPockets && bio!.pockets.some((pk) => this.entityOverrides[pk.id]?.visible === true);
       this.els.pocketQuickBtn.setAttribute('aria-pressed', String(anyPocketOn));
     }
     if (this.els.chainsStudioBtn) {
-      this.els.chainsStudioBtn.classList.toggle('hidden', !isMacro);
+      // Show "Chains & Mix" shortcut in bottom bar for multi-part structures or ligand-bound proteins (single-chain still accessible in More drawer!)
+      const hasComplexParts = !!(bio && (visibleBioEntities.length >= 2 || bio.pockets.length > 0));
+      this.els.chainsStudioBtn.classList.toggle('hidden', !hasComplexParts);
     }
     if (this.els.downloadStructBtn) {
       this.els.downloadStructBtn.textContent = isMacro ? 'Download .pdb' : 'Download .sdf';
+    }
+    if (this.els.hint) {
+      const touch = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
+      this.els.hint.textContent = touch ? 'or open a file' : isMacro ? 'or drop a .cif / .pdb' : 'or drop an .sdf / .xyz';
+      this.els.hint.title = isMacro
+        ? 'Open a local .cif, .mmcif, .bcif, .pdb or .cif.gz biomolecular structure.'
+        : 'Open a local .sdf, .mol, .mol2, .xyz or .pdb file.';
     }
 
     (this.els.faces as HTMLInputElement).checked = this.settings.faces !== false;
@@ -1037,12 +1098,17 @@ export class App {
     (this.els.ascii as HTMLInputElement).value = String(amt);
     this.els.asciiOut.textContent = amt <= 0 ? 'molecule only' : amt >= 1 ? 'text only' : `${Math.round(amt * 100)}% text`;
 
+    const activeScheme = (this.target && this.entityOverrides[this.target]?.colorScheme) ?? this.settings.colorScheme ?? 'style';
     const gs = this.paletteStyleInUse();
     const def = gs?.palette?.colors ?? gs?.glass?.colors;
-    this.els.colorBox.classList.toggle('hidden', !def);
-    if (def && gs) {
+    const hideColorBox = !def || (isMacro && activeScheme !== 'style');
+    this.els.colorBox.classList.toggle('hidden', hideColorBox);
+    if (!hideColorBox && def && gs) {
       const presetList = gs.palette?.presets ?? GLASS_PRESETS;
-      const cur = this.colorsFor(gs.id) ?? [rgbToHex(def[0]), rgbToHex(def[1])];
+      const targetColors = this.target && this.entityOverrides[this.target]?.colors;
+      const cur = targetColors
+        ? [rgbToHex(targetColors[0]), rgbToHex(targetColors[1])]
+        : this.colorsFor(gs.id) ?? [rgbToHex(def[0]), rgbToHex(def[1])];
       (this.els.colA as HTMLInputElement).value = cur[0];
       (this.els.colB as HTMLInputElement).value = cur[1];
       this.els.presets.replaceChildren(
@@ -1207,6 +1273,22 @@ export class App {
   }
 
   private paletteStyleInUse() {
+    if (this.target) {
+      const tOv = this.entityOverrides[this.target]?.style;
+      const tSt = tOv ?? getStyle(this.chainAssign()[this.target] ?? this.settings.style);
+      return tSt.palette || tSt.glass ? tSt : null;
+    }
+    if (this.molecule?.bio) {
+      // Check actually visible entities first (handles multi-style complexes cleanly!)
+      for (const ent of this.molecule.bio.entities) {
+        const ov = this.entityOverrides[ent.id];
+        const defaultVis = ent.kind !== 'water' && !ent.isBufferArtifact && ent.kind !== 'pocket';
+        if ((ov?.visible ?? defaultVis) === false) continue;
+        const s = ov?.style ?? getStyle(this.chainAssign()[ent.id] ?? this.settings.style);
+        if (s.palette || s.glass) return s;
+      }
+      return null;
+    }
     const main = getStyle(this.settings.style);
     if (main.palette || main.glass) return main;
     for (const id of Object.values(this.chainAssign())) {
@@ -1513,14 +1595,17 @@ export class App {
     overlayBtn.addEventListener('click', () => (this.els.overlayLigFile as HTMLInputElement).click());
     presetBtns.push(overlayBtn);
 
-    const resetAllBtn = h('button', { type: 'button', class: 'chip', title: 'Reset every chain back to the global style' }, 'Reset Chains');
-    resetAllBtn.addEventListener('click', () => {
-      this.entityOverrides = {};
-      this.setChainStyles(null);
-      this.applyEntityOverrides();
-      this.refreshChainsStudio();
-    });
-    presetBtns.push(resetAllBtn);
+    const hasOverrides = Object.keys(this.entityOverrides).length > 0 || Object.keys(this.chainAssign()).length > 0;
+    if (hasOverrides) {
+      const resetAllBtn = h('button', { type: 'button', class: 'chip', title: 'Reset every chain back to the global style' }, 'Reset Chains');
+      resetAllBtn.addEventListener('click', () => {
+        this.entityOverrides = {};
+        this.setChainStyles(null);
+        this.applyEntityOverrides();
+        this.refreshChainsStudio();
+      });
+      presetBtns.push(resetAllBtn);
+    }
     mixRow.replaceChildren(...presetBtns);
 
     // 2) Entity rows (Polymers -> Ligands -> Pockets -> Ions -> Waters)
@@ -1612,6 +1697,11 @@ export class App {
         const shortLbl = e.kind === 'pocket' ? 'Pocket' : e.kind === 'protein' || e.kind === 'dna' || e.kind === 'rna' ? `Ch ${e.chainId}` : e.id.split('_')[0];
         chip(e.id, shortLbl, `${e.label} (${stLabel})`, this.entityKindColor(e.kind));
       }
+      if (shown.length > 8) {
+        const more = h('button', { type: 'button', title: `View all ${shown.length} chains in Chains & Mix` }, `+${shown.length - 8} more`);
+        more.addEventListener('click', () => this.openDrawer('chains'));
+        box.append(more);
+      }
       return;
     }
 
@@ -1660,17 +1750,45 @@ export class App {
   setColors(a: string | null, b?: string) {
     const st = this.paletteStyleInUse();
     if (!st) return;
+    if (this.target && this.molecule?.bio) {
+      const rgbA = a ? hexToRgb(a) : null;
+      const rgbB = b ? hexToRgb(b) : null;
+      const prev = this.entityOverrides[this.target] ?? {};
+      const next: EntityRenderConfig = { ...prev };
+      if (rgbA && rgbB) next.colors = [rgbA, rgbB];
+      else delete next.colors;
+      this.entityOverrides[this.target] = next;
+      this.applyEntityOverrides();
+      this.refreshStyleUI();
+      this.saveSettings();
+      return;
+    }
     const colors = { ...(this.settings.colors ?? {}) };
     if (a && b && hexToRgb(a) && hexToRgb(b)) colors[st.id] = [a, b];
     else delete colors[st.id];
     this.settings.colors = colors;
+    // Clear stale per-entity color overrides for entities sharing this style when setting global colors
+    if (this.molecule?.bio) {
+      for (const cfg of Object.values(this.entityOverrides)) {
+        if (!cfg.style || cfg.style.id === st.id) delete cfg.colors;
+      }
+      this.applyEntityOverrides();
+    }
     this.r.setParams({ colors: this.activeColors() });
     this.refreshStyleUI();
     this.saveSettings();
   }
 
   setRepresentation(rep: Representation) {
+    if (this.target && this.molecule?.bio) {
+      this.setEntityStyle(this.target, undefined as unknown as string | null, { representation: rep });
+      return;
+    }
     this.settings.representation = rep;
+    if (this.molecule?.bio) {
+      for (const cfg of Object.values(this.entityOverrides)) delete cfg.representation;
+      this.applyEntityOverrides();
+    }
     this.r.setParams({ representation: rep });
     this.refreshStyleUI();
     this.saveSettings();

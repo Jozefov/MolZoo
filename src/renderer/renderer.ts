@@ -132,6 +132,7 @@ export class MolartRenderer {
   private chainArt = new Map<number, boolean>();
   private entityConfigs = new Map<number, EntityRenderConfig>();
   private chainTex = new THREE.DataTexture(new Uint8Array(1024), 1024, 1, THREE.RedFormat, THREE.UnsignedByteType);
+  private chainTintTex = new THREE.DataTexture(new Uint8Array(256 * 4), 256, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
   private geomCache = new Map<string, THREE.BufferGeometry>();
   private matCache = new Map<string, THREE.RawShaderMaterial>();
   private sunU = {
@@ -676,6 +677,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
         uniforms: {
           tChainGroup: { value: this.chainTex }, uGroup: { value: -1 }, uSeed: { value: 0 },
           uColA: { value: new THREE.Vector3(1, 1, 1) }, uColB: { value: new THREE.Vector3(1, 1, 1) }, uColorMode: { value: 0 },
+          tChainTint: { value: this.chainTintTex }, uComplexTint: { value: 0 },
           uObjKey: { value: new THREE.Vector3(0, 1, 0) }, uKey: { value: new THREE.Vector3(-0.42, 0.62, 0.66) },
           uSun: { value: new THREE.Vector3(1, 1, 1) }, uSunAmt: { value: style.glass ? 0.3 : 1 },
           ...this.sunU,
@@ -698,6 +700,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
         uniforms: {
           tChainGroup: { value: this.chainTex }, uGroup: { value: -1 }, uSeed: { value: 0 },
           uColA: { value: new THREE.Vector3(1, 1, 1) }, uColB: { value: new THREE.Vector3(1, 1, 1) }, uColorMode: { value: 0 },
+          tChainTint: { value: this.chainTintTex }, uComplexTint: { value: 0 },
           uObjKey: { value: new THREE.Vector3() }, uKey: { value: new THREE.Vector3(-0.42, 0.62, 0.66) },
           uSun: { value: new THREE.Vector3(1, 1, 1) }, uSunAmt: { value: style.glass ? 0.3 : 1 },
           ...this.sunU,
@@ -713,6 +716,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     m.uniforms.uColA.value.copy(front.uniforms.uColA.value);
     m.uniforms.uColB.value.copy(front.uniforms.uColB.value);
     m.uniforms.uColorMode.value = front.uniforms.uColorMode.value;
+    m.uniforms.uComplexTint.value = front.uniforms.uComplexTint.value;
     m.uniforms.uObjKey.value.copy(front.uniforms.uObjKey.value);
     m.uniforms.uKey.value.copy(front.uniforms.uKey.value);
     m.uniforms.uSun.value.copy(front.uniforms.uSun.value);
@@ -835,6 +839,21 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     const multi = groups.length > 1;
     const tex = this.chainTex.image.data as Uint8Array;
     tex.fill(255);
+    const tintData = this.chainTintTex.image.data as Uint8Array;
+    for (let i = 0; i < 256; i++) {
+      tintData[4 * i] = 128;     // 0 deg hue shift
+      tintData[4 * i + 1] = 128; // 1.0 value
+      tintData[4 * i + 2] = 128; // 1.0 saturation
+      tintData[4 * i + 3] = 0;   // identity (no tint)
+    }
+    const setTint = (entIdx: number, hueDeg: number, valMul: number, satMul: number, strength: number) => {
+      if (entIdx < 0 || entIdx >= 256) return;
+      const clampB = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
+      tintData[4 * entIdx] = clampB(0.5 + hueDeg / 180);
+      tintData[4 * entIdx + 1] = clampB((valMul - 0.78) / 0.44);
+      tintData[4 * entIdx + 2] = clampB((satMul - 0.75) / 0.50);
+      tintData[4 * entIdx + 3] = clampB(strength);
+    };
     const [ax, ay, az] = this.frame!.axes;
     const lights = this.lights();
     this.sunDirs = lights.map((l) => new THREE.Vector3(...lightDir(l.x, l.y)));
@@ -859,6 +878,54 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
         mat.uniforms.uColB.value.set(...layerCols[1]);
       }
       mat.uniforms.uColorMode.value = COLOR_SCHEME_CODE[g.colorScheme] ?? 0;
+
+      // Harmonious per-entity palette shift when >= 2 entities in a biomolecular complex share ONE artistic style:
+      // makes Chain A vs Chain B vs DNA/RNA vs Drug Ligand immediately recognizable while matching the style's palette!
+      const bio = this.molecule!.bio;
+      const useComplexTint = !!(bio && g.colorScheme === 'style' && g.chains.length >= 2);
+      mat.uniforms.uComplexTint.value = useComplexTint ? 1 : 0;
+      if (useComplexTint && bio) {
+        const layerEnts = g.chains.map((ci) => bio.entities[ci]).filter(Boolean);
+        const hasProt = layerEnts.some((e) => e.kind === 'protein');
+        const protSlots: [number, number, number, number][] = [
+          [0, 1.0, 1.0, 0.0],       // Primary subunit: pure canonical style palette
+          [32, 0.91, 1.06, 0.46],   // Subunit 2: harmonious analogous shift + slightly richer depth
+          [-34, 1.06, 1.05, 0.46],  // Subunit 3: opposite-side analogous lift
+          [56, 0.86, 0.98, 0.52],   // Subunit 4: deeper warm/cool complement
+          [-56, 0.96, 1.08, 0.50],  // Subunit 5
+          [18, 1.10, 0.94, 0.42],   // Subunit 6
+        ];
+        let pIdx = 0;
+        let nIdx = 0;
+        let lIdx = 0;
+        for (const e of layerEnts) {
+          if (e.kind === 'protein') {
+            const [h, v, s, str] = protSlots[pIdx % protSlots.length];
+            setTint(e.index, h, v, s, str);
+            pIdx++;
+          } else if (e.kind === 'dna' || e.kind === 'rna') {
+            if (hasProt) {
+              // Nucleic acid paired with protein: distinct cool/warm harmonic band
+              const h = nIdx % 2 === 0 ? -48 : -22;
+              setTint(e.index, h, nIdx % 2 === 0 ? 1.04 : 0.93, 1.12, 0.56);
+            } else {
+              // Pure DNA/RNA duplex strands: strand 1 pure canonical, strand 2 gentle harmonic twin
+              if (nIdx === 0) setTint(e.index, 0, 1.0, 1.0, 0.0);
+              else setTint(e.index, 28 * (nIdx % 2 === 1 ? 1 : -1), 0.92, 1.05, 0.40);
+            }
+            nIdx++;
+          } else if (e.kind === 'ligand' || e.kind === 'glycan') {
+            // Bound drug / cofactor: distinct analogous-warm/berry accent within the style's palette so it pops in the pocket!
+            setTint(e.index, lIdx % 2 === 0 ? -44 : 46, 1.10, 1.20, 0.64);
+            lIdx++;
+          } else if (e.kind === 'pocket') {
+            setTint(e.index, 38, 1.12, 1.14, 0.50);
+          } else if (e.kind === 'ion') {
+            setTint(e.index, -52, 1.14, 1.16, 0.60);
+          }
+        }
+      }
+
       mat.uniforms.uObjKey.value.set(
         ax[0] * k[0] + ay[0] * k[1] + az[0] * k[2],
         ax[1] * k[0] + ay[1] * k[1] + az[1] * k[2],
@@ -882,6 +949,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       this.layers.push({ style: g.style, chains: g.chains, colors: layerCols, colorScheme: g.colorScheme, mesh, front: mat, depth });
     });
     this.chainTex.needsUpdate = true;
+    this.chainTintTex.needsUpdate = true;
     this.invalidate();
   }
 
