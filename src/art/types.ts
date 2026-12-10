@@ -16,6 +16,7 @@ import type { BorneoOptions } from '../geometry/borneoMesh';
 import type { DimSumOptions } from '../geometry/dimsumMesh';
 import type { SpaghettiOptions } from '../geometry/spaghettiMesh';
 import type { ChildrenOptions } from '../geometry/childrenMesh';
+import type { ChristmasOptions, HalloweenOptions, ValentineOptions, EasterOptions } from '../geometry/holidayMesh';
 import type { PainterArtKind } from '../geometry/painterArtMesh';
 
 /** Ink (contour) parameters consumed by the shared screen-space composite pass. Widths are in
@@ -39,7 +40,7 @@ export interface InkParams {
   dissolveWidth: number;
 }
 
-export type MeshKind = 'smooth' | 'faceted' | 'melted' | 'splatter' | 'surface' | 'abstract' | 'fur' | 'coral' | 'origami' | 'wood' | 'balloon' | 'terrarium' | 'botanical' | 'ice' | 'slovakfolk' | 'cicmany' | 'kompot' | 'borneo' | 'dimsum' | 'spaghetti' | 'children';
+export type MeshKind = 'smooth' | 'faceted' | 'melted' | 'splatter' | 'surface' | 'abstract' | 'fur' | 'coral' | 'origami' | 'wood' | 'balloon' | 'terrarium' | 'botanical' | 'ice' | 'slovakfolk' | 'cicmany' | 'kompot' | 'borneo' | 'dimsum' | 'spaghetti' | 'children' | 'christmas' | 'halloween' | 'valentine' | 'easter';
 
 export interface PaletteConfig {
   /** Default two sRGB colours (0..1) passed to `uColA` and `uColB`. */
@@ -94,6 +95,14 @@ export interface ArtStyle {
   spaghetti?: SpaghettiOptions;
   /** Hand-drawn colored-pencil and marker children's drawing illustration (for `mesh: 'children'`). */
   children?: ChildrenOptions;
+  /** Festive Christmas 3D pine garland, baubles, candy canes, fairy lights & golden star (for `mesh: 'christmas'`). */
+  christmas?: ChristmasOptions;
+  /** Spooky Halloween 3D deadwood, glowing Jack-o'-Lanterns, bats, cobwebs & witch hat (for `mesh: 'halloween'`). */
+  halloween?: HalloweenOptions;
+  /** Romantic Valentine 3D plush hearts, satin ribbons, velvet roses, pearls & Cupid arrow (for `mesh: 'valentine'`). */
+  valentine?: ValentineOptions;
+  /** Spring Easter 3D willow wicker, painted pastel Easter eggs, daisies & plush bunny ears (for `mesh: 'easter'`). */
+  easter?: EasterOptions;
   /** Fine-art 3D appended sculpture elements activated in `Auto` mode (Dalí watches, Van Gogh starry swirls, Hokusai waves, etc.). */
   painterArt?: PainterArtKind;
   /** Force crisp flat per-triangle normals + facet IDs (e.g. Crystal, Origami). */
@@ -147,6 +156,10 @@ export interface ArtStyle {
     dimsum?: DimSumOptions;
     spaghetti?: SpaghettiOptions;
     children?: ChildrenOptions;
+    christmas?: ChristmasOptions;
+    halloween?: HalloweenOptions;
+    valentine?: ValentineOptions;
+    easter?: EasterOptions;
     surface?: import('../geometry/surface').SurfaceOptions;
     faceted?: boolean;
     stretch?: number;

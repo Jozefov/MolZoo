@@ -252,6 +252,7 @@ describe('Biomolecular parsers, DSSP, and binding pockets', () => {
       'velvet', 'frosted', 'crystal', 'iridescent', 'coral', 'woodcut', 'botanical',
       'matisse', 'picasso', 'warhol', 'klimt', 'vangogh', 'hokusai', 'kandinsky',
       'silicone', 'gummy',
+      'christmas', 'halloween', 'valentine', 'easter',
     ];
 
     for (const mol of [ema, bna, p53]) {

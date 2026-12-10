@@ -58,6 +58,8 @@ import { buildBorneoMesh } from './borneoMesh';
 import { buildDimSumMesh } from './dimsumMesh';
 import { buildSpaghettiMesh } from './spaghettiMesh';
 import { buildChildrenMesh } from './childrenMesh';
+import { buildChristmasMesh, buildHalloweenMesh, buildValentineMesh, buildEasterMesh } from './holidayMesh';
+import { buildMacroChristmas, buildMacroHalloween, buildMacroValentine, buildMacroEaster } from './macroNativeHolidays';
 import { appendPainterArt } from './painterArtMesh';
 import { cubistMesh } from './cubist';
 import { meltMesh } from './dali';
@@ -405,6 +407,14 @@ function buildLigandMeshForStyle(
     m = buildSpaghettiMesh(sub, { ...(style.spaghetti ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
   } else if (rep === 'auto' && style.mesh === 'children') {
     m = buildChildrenMesh(sub, { ...(style.children ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+  } else if (rep === 'auto' && style.mesh === 'christmas') {
+    m = buildChristmasMesh(sub, { ...(style.christmas ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+  } else if (rep === 'auto' && style.mesh === 'halloween') {
+    m = buildHalloweenMesh(sub, { ...(style.halloween ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+  } else if (rep === 'auto' && style.mesh === 'valentine') {
+    m = buildValentineMesh(sub, { ...(style.valentine ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+  } else if (rep === 'auto' && style.mesh === 'easter') {
+    m = buildEasterMesh(sub, { ...(style.easter ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
   } else if (rep === 'flow' || (rep === 'auto' && !!style.flow)) {
     m = buildFlowRibbon(sub, { ...(style.flow ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
   } else if (rep === 'auto' && style.mesh === 'abstract' && style.abstract) {
@@ -512,7 +522,8 @@ export function buildMacroLayerMesh(
         style.mesh === 'wood' || style.mesh === 'balloon' || style.mesh === 'terrarium' ||
         style.mesh === 'botanical' || style.mesh === 'ice' || style.mesh === 'slovakfolk' ||
         style.mesh === 'cicmany' || style.mesh === 'kompot' || style.mesh === 'borneo' ||
-        style.mesh === 'dimsum' || style.mesh === 'spaghetti' || style.mesh === 'children';
+        style.mesh === 'dimsum' || style.mesh === 'spaghetti' || style.mesh === 'children' ||
+        style.mesh === 'christmas' || style.mesh === 'halloween' || style.mesh === 'valentine' || style.mesh === 'easter';
 
       if (isSculptural) {
         // Extract true 1:1 Angstrom macromolecular motifs (per-turn alpha-helices, beta-strands,
@@ -560,6 +571,14 @@ export function buildMacroLayerMesh(
               buildNucleicMesh(mol, { entityIndices: polyIds, scale: 1.08, plump: true }),
             ]);
             nativeMesh = buildMacroFrosted(ribbonCore, motifs, ctx.seed, ctx.frameAxes);
+          } else if (style.mesh === 'christmas') {
+            nativeMesh = buildMacroChristmas(motifs, ctx.seed, ctx.frameAxes, artOn);
+          } else if (style.mesh === 'halloween') {
+            nativeMesh = buildMacroHalloween(motifs, ctx.seed, ctx.frameAxes, artOn);
+          } else if (style.mesh === 'valentine') {
+            nativeMesh = buildMacroValentine(motifs, ctx.seed, ctx.frameAxes, artOn);
+          } else if (style.mesh === 'easter') {
+            nativeMesh = buildMacroEaster(motifs, ctx.seed, ctx.frameAxes, artOn);
           }
         }
 
@@ -609,6 +628,14 @@ export function buildMacroLayerMesh(
             sm = buildDimSumMesh(proxy, { ...(style.dimsum ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
           } else if (style.mesh === 'spaghetti') {
             sm = buildSpaghettiMesh(proxy, { ...(style.spaghetti ?? {}), strands: Math.min(4, style.spaghetti?.strands ?? 4), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else if (style.mesh === 'christmas') {
+            sm = buildChristmasMesh(proxy, { ...(style.christmas ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else if (style.mesh === 'halloween') {
+            sm = buildHalloweenMesh(proxy, { ...(style.halloween ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else if (style.mesh === 'valentine') {
+            sm = buildValentineMesh(proxy, { ...(style.valentine ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else if (style.mesh === 'easter') {
+            sm = buildEasterMesh(proxy, { ...(style.easter ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
           } else {
             sm = buildChildrenMesh(proxy, { ...(style.children ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
           }

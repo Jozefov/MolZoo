@@ -42,8 +42,12 @@ import { davinciStyle } from './davinci';
 import { toonStyle } from './toon';
 import { childrenStyle } from './children';
 import { asciiFoldStyle } from './asciifold';
+import { christmasStyle } from './christmas';
+import { halloweenStyle } from './halloween';
+import { valentineStyle } from './valentine';
+import { easterStyle } from './easter';
 
-export type StyleGroup = 'Classic' | 'Nature' | 'Food' | 'Folk' | 'Materials' | 'Playful' | 'Artists';
+export type StyleGroup = 'Classic' | 'Nature' | 'Food' | 'Folk' | 'Holidays' | 'Materials' | 'Playful' | 'Artists';
 
 interface GroupedStyles {
   group: StyleGroup;
@@ -66,6 +70,10 @@ const GROUPED_STYLES: GroupedStyles[] = [
   {
     group: 'Folk',
     items: [slovakFolkStyle, cicmanyStyle],
+  },
+  {
+    group: 'Holidays',
+    items: [christmasStyle, halloweenStyle, valentineStyle, easterStyle],
   },
   {
     group: 'Materials',
@@ -116,7 +124,7 @@ for (const g of GROUPED_STYLES) {
   for (const st of g.items) GROUP_BY_ID.set(st.id, g.group);
 }
 
-/** Style registry (43 styles organized into 7 consistent groups: Classic, Nature, Food, Folk, Materials, Playful, Artists). */
+/** Style registry (47 styles organized into 8 consistent groups: Classic, Nature, Food, Folk, Holidays, Materials, Playful, Artists). */
 const styles: ArtStyle[] = GROUPED_STYLES.flatMap((g) => g.items);
 
 export function styleGroupOf(id: string): StyleGroup {
