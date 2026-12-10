@@ -4,6 +4,55 @@
   "generatedAt": "2026-12-10",
   "items": [
     {
+      "id": "lysine-rna-base",
+      "name": "Lysine Riboswitch (3DIL)",
+      "formula": "1 aa · 174 nt",
+      "mw": 68444,
+      "modality": "nucleic",
+      "zooGroup": "rna",
+      "bioSampleId": "3dil",
+      "style": "normal",
+      "styleLabel": "Nucleobase",
+      "representation": "auto",
+      "colorScheme": "base",
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/lysine-rna-base.png"
+    },
+    {
+      "id": "lysine-rna-coral",
+      "name": "Lysine RNA Reef",
+      "formula": "1 aa · 174 nt",
+      "mw": 68444,
+      "modality": "nucleic",
+      "zooGroup": "rna",
+      "bioSampleId": "3dil",
+      "style": "coral",
+      "styleLabel": "Coral Reef",
+      "representation": "auto",
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/lysine-rna-coral.png"
+    },
+    {
+      "id": "lysine-rna-origami",
+      "name": "Lysine RNA Origami",
+      "formula": "1 aa · 174 nt",
+      "mw": 68444,
+      "modality": "nucleic",
+      "zooGroup": "rna",
+      "bioSampleId": "3dil",
+      "style": "origami",
+      "styleLabel": "Origami",
+      "representation": "auto",
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/lysine-rna-origami.png"
+    },
+    {
       "id": "trna-toon",
       "name": "Yeast tRNA (1EHZ)",
       "formula": "76 nt",
@@ -164,6 +213,22 @@
       "showHydrogens": false,
       "seed": 7,
       "thumb": "zoo/thumbs/hhrz-spaghetti.png"
+    },
+    {
+      "id": "hhrz-balloon",
+      "name": "Ribozyme Balloon",
+      "formula": "63 nt",
+      "mw": 23119,
+      "modality": "nucleic",
+      "zooGroup": "rna",
+      "bioSampleId": "2oeu",
+      "style": "balloon",
+      "styleLabel": "Balloon",
+      "representation": "auto",
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/hhrz-balloon.png"
     }
   ]
 }

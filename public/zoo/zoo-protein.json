@@ -195,6 +195,38 @@
       "showHydrogens": false,
       "seed": 7,
       "thumb": "zoo/thumbs/gfp-moss.png"
+    },
+    {
+      "id": "tim-mondrian",
+      "name": "TIM Mondrian",
+      "formula": "494 aa",
+      "mw": 49251,
+      "modality": "protein",
+      "zooGroup": "protein",
+      "bioSampleId": "1tim",
+      "style": "mondrian",
+      "styleLabel": "Mondrian",
+      "representation": "auto",
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/tim-mondrian.png"
+    },
+    {
+      "id": "gfp-cicmany",
+      "name": "GFP Čičmany (1EMA)",
+      "formula": "226 aa",
+      "mw": 25032,
+      "modality": "protein",
+      "zooGroup": "protein",
+      "bioSampleId": "1ema",
+      "style": "cicmany",
+      "styleLabel": "Čičmany",
+      "representation": "auto",
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/gfp-cicmany.png"
     }
   ]
 }

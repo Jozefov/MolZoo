@@ -16,7 +16,7 @@ import { getStyle } from '../src/art/registry';
 const bioPath = (file: string) => join(process.cwd(), 'public', 'samples', 'bio', file);
 
 describe('Biomolecular parsers, DSSP, and binding pockets', () => {
-  it('parses all 16 bundled Proteins, DNA, RNA, and Complexes (.cif.gz) cleanly', async () => {
+  it('parses all 22 bundled Proteins, DNA, RNA, and Complexes (.cif.gz) cleanly', async () => {
     const cases: { file: string; modality: string; minRes: number }[] = [
       { file: '1TIM.cif.gz', modality: 'protein', minRes: 400 },
       { file: '1EMA.cif.gz', modality: 'protein', minRes: 200 },
@@ -25,15 +25,21 @@ describe('Biomolecular parsers, DSSP, and binding pockets', () => {
       { file: 'AF-P04637.cif.gz', modality: 'protein', minRes: 350 },
       { file: '1BNA.cif.gz', modality: 'nucleic', minRes: 20 },
       { file: '1DCG.cif.gz', modality: 'nucleic', minRes: 10 },
+      { file: '7YWH.cif.gz', modality: 'nucleic', minRes: 280 },
+      { file: '7U44.cif.gz', modality: 'nucleic', minRes: 210 },
+      { file: '1DCW.cif.gz', modality: 'nucleic', minRes: 36 },
+      { file: '1BWG.cif.gz', modality: 'nucleic', minRes: 30 },
       { file: '1EHZ.cif.gz', modality: 'nucleic', minRes: 70 },
       { file: '2GIS.cif.gz', modality: 'complex', minRes: 80 },
       { file: '2OEU.cif.gz', modality: 'nucleic', minRes: 60 },
+      { file: '3DIL.cif.gz', modality: 'complex', minRes: 165 },
       { file: '1KF1.cif.gz', modality: 'nucleic', minRes: 18 },
       { file: '1HSG.cif.gz', modality: 'complex', minRes: 190 },
       { file: '1ZAA.cif.gz', modality: 'complex', minRes: 90 },
       { file: '7E23.cif.gz', modality: 'complex', minRes: 250 },
       { file: '5T35.cif.gz', modality: 'complex', minRes: 400 },
       { file: '4OO8.cif.gz', modality: 'complex', minRes: 1200 },
+      { file: '1AOI.cif.gz', modality: 'complex', minRes: 1000 },
     ];
 
     for (const c of cases) {

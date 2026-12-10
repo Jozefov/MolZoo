@@ -11,6 +11,16 @@ import {
 } from '../io/biomoleculeCatalog';
 import { fetchFromAlphaFold, fetchFromRCSB, looksLikePdbId, looksLikeUniProtId, searchRCSB } from '../io/macroDatabases';
 import { isSceneRecipeJson, mergeDockedLigand, MolArtSceneRecipe, parseSceneRecipe, serializeEntityConfigs } from '../io/sceneRecipe';
+import {
+  blobToDataUrl,
+  buildIllustratorSVG,
+  buildLayeredPSD,
+  pngBlobToRgba,
+  PsdLayerInput,
+  stampPngBlobDpi,
+  SvgImageLayer,
+  triggerFileDownload,
+} from '../io/designExport';
 import { coordinateFingerprint, Molecule } from '../model/molecule';
 import type { EntityKind, Modality } from '../model/biomolecule';
 import type { Representation } from '../geometry/moleculeMesh';
@@ -660,8 +670,12 @@ export class App {
     clear.checked = !!this.settings.exportTransparent;
     clear.addEventListener('change', () => { this.settings.exportTransparent = clear.checked; this.saveSettings(); });
     const clearBox = h('label', { class: 'check', title: 'Export without the white paper background' }, clear, ' Transparent background');
-    const exportBtn = h('button', { class: 'primary' }, 'Export');
+    const exportBtn = h('button', { class: 'primary', title: 'Export 300-DPI PNG, layered Photoshop (.psd), or Adobe Illustrator (.svg)' }, 'Export');
     exportBtn.addEventListener('click', () => void this.downloadPNG());
+    const psdDrawerBtn = h('button', { type: 'button', title: 'Export layered 300-DPI Adobe Photoshop .psd (separate layers per chain/ligand on complexes)' }, 'Photoshop (.psd)') as HTMLButtonElement;
+    psdDrawerBtn.addEventListener('click', () => void this.downloadPSD(psdDrawerBtn));
+    const svgDrawerBtn = h('button', { type: 'button', title: 'Export editable 300-DPI Adobe Illustrator .svg (separate <g> layers & live vector text)' }, 'Illustrator (.svg)') as HTMLButtonElement;
+    svgDrawerBtn.addEventListener('click', () => void this.downloadSVG(svgDrawerBtn));
     const galleryBtn = h('button', {}, 'Same-view gallery');
     galleryBtn.addEventListener('click', () => void this.showGallery());
     const resetBtn = h('button', {}, 'Reset view');
@@ -842,7 +856,15 @@ export class App {
         h('h2', {}, 'Files & Scene Recipes'),
         h('div', { class: 'row' }, openBtn, downloadSdfBtn, saveRecipeBtn, file, overlayLigFile),
       ),
-      h('section', {}, h('h2', {}, 'Picture'), h('div', { class: 'row' }, h('label', {}, 'Seed ', seed), size), h('div', { class: 'row' }, clearBox), h('div', { class: 'row' }, resetBtn, camBtn, galleryBtn)),
+      h(
+        'section',
+        {},
+        h('h2', {}, 'Picture & Design Export'),
+        h('div', { class: 'row' }, h('label', {}, 'Seed ', seed), size),
+        h('div', { class: 'row' }, clearBox),
+        h('div', { class: 'row' }, psdDrawerBtn, svgDrawerBtn),
+        h('div', { class: 'row' }, resetBtn, camBtn, galleryBtn),
+      ),
       h('section', {}, h('h2', {}, 'Light'), h('div', { class: 'row light' }, lightPad, h('div', { class: 'lightside' }, lightOn, h('div', { class: 'row' }, lightAdd, lightDel, lightColor)))),
       h('section', {}, h('h2', {}, 'Style'), technique),
       h('section', {}, h('h2', {}, 'Specimen Details'), els.info, h('p', { class: 'technique' }, 'Drag to rotate, scroll to zoom, right-drag to pan. R resets view; H toggles hydrogens; keys 1-9 and 0 switch styles.')),
@@ -1203,7 +1225,7 @@ export class App {
         bar.append(b);
       }
     } else {
-      for (const entry of samplesForModality(this.activeModality)) {
+      for (const entry of samplesForModality(this.activeModality).filter((s) => !s.barHidden)) {
         const b = h(
           'button',
           {
@@ -2569,23 +2591,162 @@ export class App {
     if (!this.molecule) return;
     const n = this.settings.exportSize;
     const clear = !!this.settings.exportTransparent;
-    const blob = await this.r.exportPNG(n, n, clear);
+    const rawBlob = await this.r.exportPNG(n, n, clear);
+    const blob = await stampPngBlobDpi(rawBlob, 300);
     const slug = this.molecule.id.replace(/[^A-Za-z0-9._-]+/g, '-');
-    const name = `${slug}-${this.settings.style}-seed${this.settings.seed}-${n}${clear ? '-transparent' : ''}.png`;
-    this.showImageDialog(blob, name, `${name} · ${n} × ${n} px · ${clear ? 'transparent background' : 'opaque white background'}`, `Exported ${this.settings.style} rendering of ${this.molecule.id}`);
+    const name = `${slug}-${this.settings.style}-seed${this.settings.seed}-${n}-300dpi${clear ? '-transparent' : ''}.png`;
+    this.showImageDialog(
+      blob,
+      name,
+      `${name} · ${n} × ${n} px · 300 DPI · ${clear ? 'transparent' : 'white paper'}`,
+      `Exported ${this.settings.style} rendering of ${this.molecule.id}`,
+    );
+  }
+
+  /**
+   * Capture transparent PNG blobs per visible entity (for Complexes with 2..10 visible entities)
+   * or a single transparent artwork layer (for single molecules/proteins), restoring exact camera & state!
+   */
+  private async captureExportLayers(targetSize: number): Promise<{ id: string; label: string; blob: Blob }[]> {
+    const m = this.molecule;
+    if (!m) return [];
+    const bio = m.bio;
+    if (bio) {
+      const visEnts = bio.entities.filter((e) => {
+        const ov = this.entityOverrides[e.id];
+        if (ov && typeof ov.visible === 'boolean') return ov.visible;
+        return e.kind !== 'water' && !e.isBufferArtifact && e.kind !== 'pocket';
+      });
+      if (visEnts.length >= 2 && visEnts.length <= 10) {
+        const layerSize = visEnts.length >= 5 ? Math.min(targetSize, 1536) : Math.min(targetSize, 2048);
+        const savedConfigs = this.r.getAllEntityConfigs();
+        const savedCam = this.r.getCameraState();
+        const out: { id: string; label: string; blob: Blob }[] = [];
+        try {
+          for (const ent of visEnts) {
+            const iso: Record<string, EntityRenderConfig> = {};
+            for (const other of bio.entities) {
+              const prev = savedConfigs[other.id] ?? {};
+              iso[other.id] = { ...prev, visible: other.id === ent.id };
+            }
+            this.r.setEntityConfigs(iso);
+            this.r.setCameraState(savedCam);
+            const raw = await this.r.exportPNG(layerSize, layerSize, true);
+            out.push({ id: ent.id, label: ent.label, blob: await stampPngBlobDpi(raw, 300) });
+          }
+        } finally {
+          this.r.setEntityConfigs(savedConfigs);
+          this.r.setCameraState(savedCam);
+        }
+        return out;
+      }
+    }
+    const raw = await this.r.exportPNG(targetSize, targetSize, true);
+    return [{ id: 'Artwork', label: m.id, blob: await stampPngBlobDpi(raw, 300) }];
+  }
+
+  /** Export a layered 300-DPI Adobe Photoshop `.psd` (separate named layers per complex subunit/ligand + toggleable Background!). */
+  async downloadPSD(btn?: HTMLButtonElement) {
+    if (!this.molecule) return;
+    const prevTxt = btn?.textContent ?? 'Photoshop (.psd)';
+    if (btn) { btn.disabled = true; btn.textContent = 'Building PSD…'; }
+    try {
+      const reqSize = Math.min(2048, this.settings.exportSize);
+      const captured = await this.captureExportLayers(reqSize);
+      const isMulti = captured.length > 1;
+      const size = isMulti && captured.length >= 5 ? Math.min(reqSize, 1536) : reqSize;
+      const clear = !!this.settings.exportTransparent;
+
+      const psdLayers: PsdLayerInput[] = [];
+      const bgRgba = new Uint8ClampedArray(size * size * 4);
+      bgRgba.fill(255);
+      psdLayers.push({ name: 'Background', left: 0, top: 0, width: size, height: size, rgba: bgRgba, visible: !clear });
+
+      for (const item of captured) {
+        const rgba = await pngBlobToRgba(item.blob, size, size);
+        psdLayers.push({ name: item.label, left: 0, top: 0, width: size, height: size, rgba, visible: true });
+      }
+
+      const psdBytes = buildLayeredPSD(size, size, psdLayers, 300);
+      const slug = this.molecule.id.replace(/[^A-Za-z0-9._-]+/g, '-');
+      triggerFileDownload(
+        new Blob([psdBytes.buffer as ArrayBuffer], { type: 'image/vnd.adobe.photoshop' }),
+        `${slug}-${this.settings.style}-${isMulti ? `${captured.length}layers-` : ''}300dpi.psd`,
+      );
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = prevTxt; }
+    }
+  }
+
+  /** Export an Adobe Illustrator-native 300-DPI `.svg` (separate `<g>` layers per subunit + live editable vector caption!). */
+  async downloadSVG(btn?: HTMLButtonElement) {
+    if (!this.molecule) return;
+    const prevTxt = btn?.textContent ?? 'Illustrator (.svg)';
+    if (btn) { btn.disabled = true; btn.textContent = 'Building SVG…'; }
+    try {
+      const reqSize = Math.min(2048, this.settings.exportSize);
+      const captured = await this.captureExportLayers(reqSize);
+      const size = captured.length >= 5 ? Math.min(reqSize, 1536) : reqSize;
+      const clear = !!this.settings.exportTransparent;
+
+      const svgLayers: SvgImageLayer[] = [];
+      for (const item of captured) {
+        svgLayers.push({
+          id: item.id,
+          label: item.label,
+          dataUrl: await blobToDataUrl(item.blob),
+          x: 0,
+          y: 0,
+          width: size,
+          height: size,
+        });
+      }
+
+      const subtitle = this.molecule.bio
+        ? `${this.bioSummaryText(this.molecule)} · ${getStyle(this.settings.style).label} · MolArt 300 DPI`
+        : `${this.molecule.formula} · ${Math.round(this.molecule.molecularWeight)} Da · ${getStyle(this.settings.style).label}`;
+      const svgText = buildIllustratorSVG({
+        width: size,
+        height: size,
+        dpi: 300,
+        background: clear ? null : '#ffffff',
+        title: this.molecule.id,
+        subtitle,
+        layers: svgLayers,
+      });
+      const slug = this.molecule.id.replace(/[^A-Za-z0-9._-]+/g, '-');
+      triggerFileDownload(
+        new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }),
+        `${slug}-${this.settings.style}-illustrator.svg`,
+      );
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = prevTxt; }
+    }
   }
 
   private showImageDialog(blob: Blob, name: string, title: string, alt: string) {
     const url = URL.createObjectURL(blob);
     const close = h('button', {}, 'Close');
-    const dl = h('a', { href: url, download: name }, 'Download');
+    const dl = h('a', { href: url, download: name }, 'PNG (300 DPI)');
     dl.className = 'primary';
-    dl.setAttribute('style', 'font-size:13px;padding:6px 12px;border-radius:8px;background:var(--ink);color:var(--on-ink);text-decoration:none');
+    dl.setAttribute('style', 'font-size:13px;padding:6px 12px;border-radius:999px;background:var(--ink);color:var(--on-ink);text-decoration:none');
+    const psdBtn = h('button', { type: 'button', title: 'Download layered 300-DPI Adobe Photoshop .psd' }, 'Photoshop (.psd)') as HTMLButtonElement;
+    psdBtn.addEventListener('click', () => void this.downloadPSD(psdBtn));
+    const svgBtn = h('button', { type: 'button', title: 'Download editable 300-DPI Adobe Illustrator .svg' }, 'Illustrator (.svg)') as HTMLButtonElement;
+    svgBtn.addEventListener('click', () => void this.downloadSVG(svgBtn));
+    const hasMultiLayers = !!(this.molecule?.bio && this.molecule.bio.entities.filter((e) => {
+      const ov = this.entityOverrides[e.id];
+      if (ov && typeof ov.visible === 'boolean') return ov.visible;
+      return e.kind !== 'water' && !e.isBufferArtifact && e.kind !== 'pocket';
+    }).length >= 2);
+    const noteText = hasMultiLayers
+      ? 'Ready for Photoshop & Adobe Illustrator at 300 DPI. Photoshop (.psd) and Illustrator (.svg) export each visible chain, ligand, and binding pocket on its own separate editable layer.'
+      : 'Ready for Photoshop & Adobe Illustrator at 300 DPI. Photoshop (.psd) exports transparent artwork over a toggleable white background; Illustrator (.svg) adds editable vector labels.';
     const box = h(
       'div',
       { class: 'exportbox', role: 'dialog', 'aria-label': title },
-      h('header', {}, h('h2', {}, title), h('div', { class: 'row' }, dl, close)),
-      h('p', {}, 'If the download button does nothing here, right-click the image and save it. The saved file is the full-resolution PNG.'),
+      h('header', {}, h('h2', {}, title), h('div', { class: 'row' }, dl, psdBtn, svgBtn, close)),
+      h('p', {}, noteText),
       h('div', { class: 'frame' }, h('img', { src: url, alt })),
     );
     const done = () => { box.remove(); URL.revokeObjectURL(url); document.removeEventListener('keydown', esc, true); };

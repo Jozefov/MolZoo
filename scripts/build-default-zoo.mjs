@@ -59,32 +59,42 @@ const PROTEIN_SPECS = [
   { id: 'tim-vangogh',     modality: 'protein', zooGroup: 'protein', bioSampleId: '1tim',   file: 'bio/1TIM.cif.gz',      name: 'TIM Starry Night',   style: 'vangogh',   styleLabel: 'Van Gogh',         seed: 7 },
   { id: 'ubq-origami',     modality: 'protein', zooGroup: 'protein', bioSampleId: '1ubq',   file: 'bio/1UBQ.cif.gz',      name: 'Ubiquitin Origami',  style: 'origami',   styleLabel: 'Origami',          seed: 7 },
   { id: 'gfp-moss',        modality: 'protein', zooGroup: 'protein', bioSampleId: '1ema',   file: 'bio/1EMA.cif.gz',      name: 'GFP Moss (1EMA)',    style: 'terrarium', styleLabel: 'Forest Moss',      seed: 7 },
+  { id: 'tim-mondrian',    modality: 'protein', zooGroup: 'protein', bioSampleId: '1tim',   file: 'bio/1TIM.cif.gz',      name: 'TIM Mondrian',       style: 'mondrian',  styleLabel: 'Mondrian',         seed: 7 },
+  { id: 'gfp-cicmany',     modality: 'protein', zooGroup: 'protein', bioSampleId: '1ema',   file: 'bio/1EMA.cif.gz',      name: 'GFP Čičmany (1EMA)', style: 'cicmany',   styleLabel: 'Čičmany',          seed: 7 },
 ];
 
 const DNA_SPECS = [
-  { id: 'bdna-hokusai',    modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1bna', file: 'bio/1BNA.cif.gz', name: 'B-DNA (1BNA)',         style: 'hokusai',    styleLabel: 'Hokusai',     seed: 7 },
-  { id: 'bdna-slovakfolk', modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1bna', file: 'bio/1BNA.cif.gz', name: 'B-DNA Folk (1BNA)',    style: 'slovakfolk', styleLabel: 'Slovak Folk', seed: 7 },
-  { id: 'bdna-glass',      modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1bna', file: 'bio/1BNA.cif.gz', name: 'B-DNA Glass (1BNA)',   style: 'glass',      styleLabel: 'Glass',       seed: 7 },
-  { id: 'bdna-basquiat',   modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1bna', file: 'bio/1BNA.cif.gz', name: 'B-DNA Basquiat',       style: 'basquiat',   styleLabel: 'Basquiat',    seed: 7 },
-  { id: 'zdna-base',       modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1dcg', file: 'bio/1DCG.cif.gz', name: 'Z-DNA (1DCG)',         style: 'normal',     styleLabel: 'Nucleobase',  colorScheme: 'base', seed: 7 },
-  { id: 'zdna-gummy',      modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1dcg', file: 'bio/1DCG.cif.gz', name: 'Z-DNA Gummy (1DCG)',   style: 'gummy',      styleLabel: 'Gummy Bear',  seed: 7 },
-  { id: 'zdna-klimt',      modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1dcg', file: 'bio/1DCG.cif.gz', name: 'Z-DNA Klimt (1DCG)',   style: 'klimt',      styleLabel: 'Klimt',       seed: 7 },
-  { id: 'gquad-base',      modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1kf1', file: 'bio/1KF1.cif.gz', name: 'G-Quadruplex (1KF1)',  style: 'normal',     styleLabel: 'Nucleobase',  colorScheme: 'base', seed: 7 },
-  { id: 'gquad-coral',     modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1kf1', file: 'bio/1KF1.cif.gz', name: 'G-Quadruplex Reef',    style: 'coral',      styleLabel: 'Coral Reef',  seed: 7 },
-  { id: 'gquad-cicmany',   modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1kf1', file: 'bio/1KF1.cif.gz', name: 'G-Quadruplex Čičmany', style: 'cicmany',    styleLabel: 'Čičmany',     seed: 7 },
+  { id: 'dna-nanopore-base',    modality: 'nucleic', zooGroup: 'dna', bioSampleId: '7ywh', file: 'bio/7YWH.cif.gz', name: '6-Helix DNA Nanopore (7YWH)', style: 'normal',     styleLabel: 'Nucleobase',  colorScheme: 'base', seed: 7 },
+  { id: 'dna-nanopore-coral',   modality: 'nucleic', zooGroup: 'dna', bioSampleId: '7ywh', file: 'bio/7YWH.cif.gz', name: 'DNA Nanopore Reef',           style: 'coral',      styleLabel: 'Coral Reef',  seed: 7 },
+  { id: 'dna-triangle-glass',   modality: 'nucleic', zooGroup: 'dna', bioSampleId: '7u44', file: 'bio/7U44.cif.gz', name: '3D DNA Triangle (7U44)',      style: 'glass',      styleLabel: 'Glass',       seed: 7 },
+  { id: 'dna-triangle-origami', modality: 'nucleic', zooGroup: 'dna', bioSampleId: '7u44', file: 'bio/7U44.cif.gz', name: 'DNA Triangle Origami',        style: 'origami',    styleLabel: 'Origami',     seed: 7 },
+  { id: 'dna-holliday-dimsum',  modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1dcw', file: 'bio/1DCW.cif.gz', name: '4-Way Holliday Jct (1DCW)',   style: 'dimsum',     styleLabel: 'Dim Sum',     seed: 7 },
+  { id: 'dna-triplex-spaghetti',modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1bwg', file: 'bio/1BWG.cif.gz', name: 'DNA Triple Helix (1BWG)',     style: 'spaghetti',  styleLabel: 'Spaghetti',   seed: 7 },
+  { id: 'bdna-hokusai',         modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1bna', file: 'bio/1BNA.cif.gz', name: 'B-DNA (1BNA)',                style: 'hokusai',    styleLabel: 'Hokusai',     seed: 7 },
+  { id: 'bdna-slovakfolk',      modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1bna', file: 'bio/1BNA.cif.gz', name: 'B-DNA Folk (1BNA)',           style: 'slovakfolk', styleLabel: 'Slovak Folk', seed: 7 },
+  { id: 'bdna-glass',           modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1bna', file: 'bio/1BNA.cif.gz', name: 'B-DNA Glass (1BNA)',          style: 'glass',      styleLabel: 'Glass',       seed: 7 },
+  { id: 'bdna-basquiat',        modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1bna', file: 'bio/1BNA.cif.gz', name: 'B-DNA Basquiat',              style: 'basquiat',   styleLabel: 'Basquiat',    seed: 7 },
+  { id: 'zdna-base',            modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1dcg', file: 'bio/1DCG.cif.gz', name: 'Z-DNA (1DCG)',                style: 'normal',     styleLabel: 'Nucleobase',  colorScheme: 'base', seed: 7 },
+  { id: 'zdna-klimt',           modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1dcg', file: 'bio/1DCG.cif.gz', name: 'Z-DNA Klimt (1DCG)',          style: 'klimt',      styleLabel: 'Klimt',       seed: 7 },
+  { id: 'gquad-base',           modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1kf1', file: 'bio/1KF1.cif.gz', name: 'G-Quadruplex (1KF1)',         style: 'normal',     styleLabel: 'Nucleobase',  colorScheme: 'base', seed: 7 },
+  { id: 'gquad-cicmany',        modality: 'nucleic', zooGroup: 'dna', bioSampleId: '1kf1', file: 'bio/1KF1.cif.gz', name: 'G-Quadruplex Čičmany',        style: 'cicmany',    styleLabel: 'Čičmany',     seed: 7 },
 ];
 
 const RNA_SPECS = [
-  { id: 'trna-toon',      modality: 'nucleic', zooGroup: 'rna', bioSampleId: '1ehz', file: 'bio/1EHZ.cif.gz', name: 'Yeast tRNA (1EHZ)',         style: 'toon',      styleLabel: 'Cartoon',     seed: 7 },
-  { id: 'trna-base',      modality: 'nucleic', zooGroup: 'rna', bioSampleId: '1ehz', file: 'bio/1EHZ.cif.gz', name: 'Yeast tRNA Base',           style: 'normal',    styleLabel: 'Nucleobase',  colorScheme: 'base', seed: 7 },
-  { id: 'trna-moss',      modality: 'nucleic', zooGroup: 'rna', bioSampleId: '1ehz', file: 'bio/1EHZ.cif.gz', name: 'Yeast tRNA Moss',           style: 'terrarium', styleLabel: 'Forest Moss', seed: 7 },
-  { id: 'trna-ceramic',   modality: 'nucleic', zooGroup: 'rna', bioSampleId: '1ehz', file: 'bio/1EHZ.cif.gz', name: 'Yeast tRNA Porcelain',      style: 'ceramic',   styleLabel: 'Porcelain',   seed: 7 },
-  { id: 'ribo-glass',     modality: 'nucleic', zooGroup: 'rna', bioSampleId: '2gis', file: 'bio/2GIS.cif.gz', name: 'SAM Riboswitch (2GIS)',     style: 'glass',     styleLabel: 'Glass',       seed: 7 },
-  { id: 'ribo-gummy',     modality: 'nucleic', zooGroup: 'rna', bioSampleId: '2gis', file: 'bio/2GIS.cif.gz', name: 'SAM Riboswitch Gummy',      style: 'gummy',     styleLabel: 'Gummy Bear',  seed: 7 },
-  { id: 'ribo-floral',    modality: 'nucleic', zooGroup: 'rna', bioSampleId: '2gis', file: 'bio/2GIS.cif.gz', name: 'SAM Riboswitch Vine',       style: 'botanical', styleLabel: 'Floral Vine', seed: 7 },
-  { id: 'hhrz-base',      modality: 'nucleic', zooGroup: 'rna', bioSampleId: '2oeu', file: 'bio/2OEU.cif.gz', name: 'Hammerhead Ribozyme (2OEU)', style: 'normal',    styleLabel: 'Nucleobase',  colorScheme: 'base', seed: 7 },
-  { id: 'hhrz-hokusai',   modality: 'nucleic', zooGroup: 'rna', bioSampleId: '2oeu', file: 'bio/2OEU.cif.gz', name: 'Ribozyme Hokusai',          style: 'hokusai',   styleLabel: 'Hokusai',     seed: 7 },
-  { id: 'hhrz-spaghetti', modality: 'nucleic', zooGroup: 'rna', bioSampleId: '2oeu', file: 'bio/2OEU.cif.gz', name: 'Ribozyme Spaghetti',        style: 'spaghetti', styleLabel: 'Spaghetti',   seed: 7 },
+  { id: 'lysine-rna-base',    modality: 'nucleic', zooGroup: 'rna', bioSampleId: '3dil', file: 'bio/3DIL.cif.gz', name: 'Lysine Riboswitch (3DIL)',   style: 'normal',    styleLabel: 'Nucleobase',  colorScheme: 'base', seed: 7 },
+  { id: 'lysine-rna-coral',   modality: 'nucleic', zooGroup: 'rna', bioSampleId: '3dil', file: 'bio/3DIL.cif.gz', name: 'Lysine RNA Reef',            style: 'coral',     styleLabel: 'Coral Reef',  seed: 7 },
+  { id: 'lysine-rna-origami', modality: 'nucleic', zooGroup: 'rna', bioSampleId: '3dil', file: 'bio/3DIL.cif.gz', name: 'Lysine RNA Origami',         style: 'origami',   styleLabel: 'Origami',     seed: 7 },
+  { id: 'trna-toon',          modality: 'nucleic', zooGroup: 'rna', bioSampleId: '1ehz', file: 'bio/1EHZ.cif.gz', name: 'Yeast tRNA (1EHZ)',          style: 'toon',      styleLabel: 'Cartoon',     seed: 7 },
+  { id: 'trna-base',          modality: 'nucleic', zooGroup: 'rna', bioSampleId: '1ehz', file: 'bio/1EHZ.cif.gz', name: 'Yeast tRNA Base',            style: 'normal',    styleLabel: 'Nucleobase',  colorScheme: 'base', seed: 7 },
+  { id: 'trna-moss',          modality: 'nucleic', zooGroup: 'rna', bioSampleId: '1ehz', file: 'bio/1EHZ.cif.gz', name: 'Yeast tRNA Moss',            style: 'terrarium', styleLabel: 'Forest Moss', seed: 7 },
+  { id: 'trna-ceramic',       modality: 'nucleic', zooGroup: 'rna', bioSampleId: '1ehz', file: 'bio/1EHZ.cif.gz', name: 'Yeast tRNA Porcelain',       style: 'ceramic',   styleLabel: 'Porcelain',   seed: 7 },
+  { id: 'ribo-glass',         modality: 'nucleic', zooGroup: 'rna', bioSampleId: '2gis', file: 'bio/2GIS.cif.gz', name: 'SAM Riboswitch (2GIS)',      style: 'glass',     styleLabel: 'Glass',       seed: 7 },
+  { id: 'ribo-gummy',         modality: 'nucleic', zooGroup: 'rna', bioSampleId: '2gis', file: 'bio/2GIS.cif.gz', name: 'SAM Riboswitch Gummy',       style: 'gummy',     styleLabel: 'Gummy Bear',  seed: 7 },
+  { id: 'ribo-floral',        modality: 'nucleic', zooGroup: 'rna', bioSampleId: '2gis', file: 'bio/2GIS.cif.gz', name: 'SAM Riboswitch Vine',        style: 'botanical', styleLabel: 'Floral Vine', seed: 7 },
+  { id: 'hhrz-base',          modality: 'nucleic', zooGroup: 'rna', bioSampleId: '2oeu', file: 'bio/2OEU.cif.gz', name: 'Hammerhead Ribozyme (2OEU)', style: 'normal',    styleLabel: 'Nucleobase',  colorScheme: 'base', seed: 7 },
+  { id: 'hhrz-hokusai',       modality: 'nucleic', zooGroup: 'rna', bioSampleId: '2oeu', file: 'bio/2OEU.cif.gz', name: 'Ribozyme Hokusai',           style: 'hokusai',   styleLabel: 'Hokusai',     seed: 7 },
+  { id: 'hhrz-spaghetti',     modality: 'nucleic', zooGroup: 'rna', bioSampleId: '2oeu', file: 'bio/2OEU.cif.gz', name: 'Ribozyme Spaghetti',         style: 'spaghetti', styleLabel: 'Spaghetti',   seed: 7 },
+  { id: 'hhrz-balloon',       modality: 'nucleic', zooGroup: 'rna', bioSampleId: '2oeu', file: 'bio/2OEU.cif.gz', name: 'Ribozyme Balloon',           style: 'balloon',   styleLabel: 'Balloon',     seed: 7 },
 ];
 
 const COMPLEX_SPECS = [
@@ -313,6 +323,52 @@ const COMPLEX_SPECS = [
       POCKET: { style: 'coral', visible: true },
     },
   },
+  {
+    id: 'nucleosome-porcelain-glass',
+    modality: 'complex',
+    zooGroup: 'complex',
+    bioSampleId: '1aoi',
+    file: 'bio/1AOI.cif.gz',
+    name: 'Nucleosome + 146bp DNA (1AOI)',
+    style: 'normal',
+    styleLabel: 'Porcelain + Glass DNA',
+    seed: 7,
+    entityStyles: {
+      A: { style: 'ceramic', visible: true },
+      B: { style: 'ceramic', visible: true },
+      C: { style: 'ceramic', visible: true },
+      D: { style: 'ceramic', visible: true },
+      E: { style: 'ceramic', visible: true },
+      F: { style: 'ceramic', visible: true },
+      G: { style: 'ceramic', visible: true },
+      H: { style: 'ceramic', visible: true },
+      I: { style: 'glass', visible: true },
+      J: { style: 'glass', visible: true },
+    },
+  },
+  {
+    id: 'nucleosome-wood-coral',
+    modality: 'complex',
+    zooGroup: 'complex',
+    bioSampleId: '1aoi',
+    file: 'bio/1AOI.cif.gz',
+    name: 'Nucleosome Reef (1AOI)',
+    style: 'normal',
+    styleLabel: 'Wood + Coral DNA',
+    seed: 7,
+    entityStyles: {
+      A: { style: 'woodcut', visible: true },
+      B: { style: 'woodcut', visible: true },
+      C: { style: 'woodcut', visible: true },
+      D: { style: 'woodcut', visible: true },
+      E: { style: 'woodcut', visible: true },
+      F: { style: 'woodcut', visible: true },
+      G: { style: 'woodcut', visible: true },
+      H: { style: 'woodcut', visible: true },
+      I: { style: 'coral', visible: true },
+      J: { style: 'coral', visible: true },
+    },
+  },
 ];
 
 // Curated 24-specimen "All" Zoo (8 Small Mol + 4 Proteins + 4 DNA + 4 RNA + 4 Complexes)
@@ -321,13 +377,13 @@ const ALL_ZOO_IDS = [
   'taxol-dimsum', 'artemisinin-pasta', 'b12-coral', 'rapamycin-borneo',
   'okadaic-moss', 't2-kompot', 'morphine-folk', 'taxol-children',
   // Proteins (4)
-  'tim-dimsum', 'ubq-borneo', 'gfp-glass', 'af-p53-plddt',
+  'tim-dimsum', 'tim-mondrian', 'gfp-coral', 'af-p53-plddt',
   // DNA (4)
-  'bdna-hokusai', 'bdna-slovakfolk', 'zdna-base', 'gquad-base',
+  'dna-nanopore-coral', 'dna-triangle-glass', 'dna-holliday-dimsum', 'bdna-hokusai',
   // RNA (4)
-  'trna-toon', 'trna-moss', 'ribo-glass', 'hhrz-base',
+  'lysine-rna-base', 'trna-toon', 'ribo-glass', 'hhrz-spaghetti',
   // Complexes (4)
-  'hiv-ice-gummy', 'zif268-fur-glass', 'crispr-cas9-mix', 'antibody-velvet-glass',
+  'hiv-ice-gummy', 'zif268-fur-glass', 'crispr-cas9-mix', 'nucleosome-porcelain-glass',
 ];
 
 const UNIQUE_SPECS = [

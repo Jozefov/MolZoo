@@ -82,6 +82,8 @@ export interface BioSampleEntry {
   tag: string;
   description: string;
   defaultColorScheme?: 'style' | 'ss' | 'chain' | 'plddt' | 'hydrophobicity' | 'rainbow' | 'base';
+  /** If true, stays in Galleries & Zoos without crowding the compact top quick-pill bar. */
+  barHidden?: boolean;
   mixPresets?: ComplexMixPreset[];
 }
 
@@ -177,6 +179,57 @@ export const CURATED_BIO_SAMPLES: BioSampleEntry[] = [
     tag: 'Z-DNA Helix',
     description: 'First crystal structure of left-handed zigzag Z-DNA double helix',
     defaultColorScheme: 'base',
+    barHidden: true,
+  },
+  {
+    id: '7ywh',
+    name: '6-Helix DNA Origami Nanopore (7YWH)',
+    shortName: 'DNA Nanopore',
+    file: 'bio/7YWH.cif.gz',
+    modality: 'nucleic',
+    nucleicType: 'dna',
+    pdbId: '7YWH',
+    tag: '300-nt DNA Origami',
+    description: 'Cryo-EM six-helix DNA origami bundle nanopore (6 strands, 300 nucleotides)',
+    defaultColorScheme: 'base',
+  },
+  {
+    id: '7u44',
+    name: '3D DNA Tensegrity Triangle (7U44)',
+    shortName: 'DNA Triangle',
+    file: 'bio/7U44.cif.gz',
+    modality: 'nucleic',
+    nucleicType: 'dna',
+    pdbId: '7U44',
+    tag: '230-nt DNA Cage',
+    description: 'Self-assembling 3D DNA tensegrity triangle crystal motif (7 strands, 230 nucleotides)',
+    defaultColorScheme: 'base',
+  },
+  {
+    id: '1dcw',
+    name: '4-Way DNA Holliday Junction (1DCW)',
+    shortName: 'Holliday Jct',
+    file: 'bio/1DCW.cif.gz',
+    modality: 'nucleic',
+    nucleicType: 'dna',
+    pdbId: '1DCW',
+    tag: '4-Way DNA Cross',
+    description: 'Branched 4-strand DNA Holliday recombination junction (40 nucleotides)',
+    defaultColorScheme: 'base',
+    barHidden: true,
+  },
+  {
+    id: '1bwg',
+    name: 'DNA Triple Helix (1BWG)',
+    shortName: 'DNA Triplex',
+    file: 'bio/1BWG.cif.gz',
+    modality: 'nucleic',
+    nucleicType: 'dna',
+    pdbId: '1BWG',
+    tag: '3-Strand DNA',
+    description: 'Three-stranded intermolecular DNA triple helix with 5-prime and 3-prime junctions',
+    defaultColorScheme: 'base',
+    barHidden: true,
   },
   {
     id: '1kf1',
@@ -213,6 +266,7 @@ export const CURATED_BIO_SAMPLES: BioSampleEntry[] = [
     tag: 'RNA + SAM',
     description: 'Structured regulatory RNA aptamer bound to S-adenosylmethionine',
     defaultColorScheme: 'base',
+    barHidden: true,
     mixPresets: [
       {
         id: 'ribo-mix',
@@ -237,6 +291,19 @@ export const CURATED_BIO_SAMPLES: BioSampleEntry[] = [
     tag: 'Catalytic RNA',
     description: 'Full-length self-cleaving catalytic Hammerhead Ribozyme RNA junction',
     defaultColorScheme: 'base',
+  },
+  {
+    id: '3dil',
+    name: 'Lysine Riboswitch RNA (3DIL)',
+    shortName: 'Lysine RNA',
+    file: 'bio/3DIL.cif.gz',
+    modality: 'nucleic',
+    nucleicType: 'rna',
+    pdbId: '3DIL',
+    tag: '173-nt 5-Way RNA',
+    description: 'Large 173-nucleotide 5-way junction Lysine Riboswitch regulatory RNA fold',
+    defaultColorScheme: 'base',
+    barHidden: true,
   },
 
   // ---- BIOMOLECULAR COMPLEXES ----
@@ -385,6 +452,53 @@ export const CURATED_BIO_SAMPLES: BioSampleEntry[] = [
           D: { visible: false },
           E: { visible: false },
           F: { visible: false },
+        },
+      },
+    ],
+  },
+  {
+    id: '1aoi',
+    name: 'Nucleosome Core + 146-bp DNA (1AOI)',
+    shortName: 'Nucleosome',
+    file: 'bio/1AOI.cif.gz',
+    modality: 'complex',
+    pdbId: '1AOI',
+    tag: 'Histones + 146bp DNA',
+    description: 'Chromatin nucleosome octamer wrapped by a 146-base-pair superhelical DNA ring',
+    barHidden: true,
+    mixPresets: [
+      {
+        id: 'nuc-porcelain-glass',
+        label: 'Porcelain Histones + Glass Superhelical DNA',
+        description: 'Kiln-fired Porcelain histone octamer wrapped by iridescent Glass 146-bp DNA',
+        entities: {
+          A: { style: 'ceramic', visible: true },
+          B: { style: 'ceramic', visible: true },
+          C: { style: 'ceramic', visible: true },
+          D: { style: 'ceramic', visible: true },
+          E: { style: 'ceramic', visible: true },
+          F: { style: 'ceramic', visible: true },
+          G: { style: 'ceramic', visible: true },
+          H: { style: 'ceramic', visible: true },
+          I: { style: 'glass', visible: true },
+          J: { style: 'glass', visible: true },
+        },
+      },
+      {
+        id: 'nuc-wood-coral',
+        label: 'Carved Wood Histones + Coral DNA Ring',
+        description: 'Gnarled Carved Wood histone core encircled by a Great Barrier Coral Reef DNA superhelix',
+        entities: {
+          A: { style: 'woodcut', visible: true },
+          B: { style: 'woodcut', visible: true },
+          C: { style: 'woodcut', visible: true },
+          D: { style: 'woodcut', visible: true },
+          E: { style: 'woodcut', visible: true },
+          F: { style: 'woodcut', visible: true },
+          G: { style: 'woodcut', visible: true },
+          H: { style: 'woodcut', visible: true },
+          I: { style: 'coral', visible: true },
+          J: { style: 'coral', visible: true },
         },
       },
     ],

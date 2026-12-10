@@ -413,6 +413,10 @@
           "style": "glass",
           "visible": true
         },
+        "BUF": {
+          "style": "glass",
+          "visible": true
+        },
         "C": {
           "style": "ceramic",
           "visible": true
@@ -472,6 +476,122 @@
       "showHydrogens": false,
       "seed": 7,
       "thumb": "zoo/thumbs/riboswitch-sam-mix.png"
+    },
+    {
+      "id": "nucleosome-porcelain-glass",
+      "name": "Nucleosome + 146bp DNA (1AOI)",
+      "formula": "805 aa · 292 nt",
+      "mw": 170866,
+      "modality": "complex",
+      "zooGroup": "complex",
+      "bioSampleId": "1aoi",
+      "style": "normal",
+      "styleLabel": "Porcelain + Glass DNA",
+      "representation": "auto",
+      "entityStyles": {
+        "A": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "B": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "C": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "D": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "E": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "F": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "G": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "H": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "I": {
+          "style": "glass",
+          "visible": true
+        },
+        "J": {
+          "style": "glass",
+          "visible": true
+        }
+      },
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/nucleosome-porcelain-glass.png"
+    },
+    {
+      "id": "nucleosome-wood-coral",
+      "name": "Nucleosome Reef (1AOI)",
+      "formula": "805 aa · 292 nt",
+      "mw": 170866,
+      "modality": "complex",
+      "zooGroup": "complex",
+      "bioSampleId": "1aoi",
+      "style": "normal",
+      "styleLabel": "Wood + Coral DNA",
+      "representation": "auto",
+      "entityStyles": {
+        "A": {
+          "style": "woodcut",
+          "visible": true
+        },
+        "B": {
+          "style": "woodcut",
+          "visible": true
+        },
+        "C": {
+          "style": "woodcut",
+          "visible": true
+        },
+        "D": {
+          "style": "woodcut",
+          "visible": true
+        },
+        "E": {
+          "style": "woodcut",
+          "visible": true
+        },
+        "F": {
+          "style": "woodcut",
+          "visible": true
+        },
+        "G": {
+          "style": "woodcut",
+          "visible": true
+        },
+        "H": {
+          "style": "woodcut",
+          "visible": true
+        },
+        "I": {
+          "style": "coral",
+          "visible": true
+        },
+        "J": {
+          "style": "coral",
+          "visible": true
+        }
+      },
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/nucleosome-wood-coral.png"
     }
   ]
 }

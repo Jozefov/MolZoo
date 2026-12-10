@@ -21,6 +21,14 @@ import { CURATED_BIO_SAMPLES } from '../io/biomoleculeCatalog';
 import { fetchFromPubChem } from '../io/databases';
 import { fetchFromRCSB, fetchFromAlphaFold } from '../io/macroDatabases';
 import { loadMolecule, loadMoleculeFromBytes } from '../io/load';
+import {
+  buildIllustratorSVG,
+  buildLayeredPSD,
+  PsdLayerInput,
+  stampPngBlobDpi,
+  SvgImageLayer,
+  triggerFileDownload,
+} from '../io/designExport';
 import { MacroColorScheme, EntityRenderConfig, MolartRenderer } from '../renderer/renderer';
 
 export type ZooKey = 'all' | 'small-molecule' | 'protein' | 'dna' | 'rna' | 'complex';
@@ -413,8 +421,14 @@ export class ZooView {
     this.exportLabelsChk = h('input', { type: 'checkbox', checked: 'true' }) as HTMLInputElement;
     this.exportTitleChk = h('input', { type: 'checkbox', checked: 'true' }) as HTMLInputElement;
 
-    const dlPngBtn = h('button', { type: 'button', class: 'primary' }, 'Download PNG');
+    const dlPngBtn = h('button', { type: 'button', class: 'primary', title: '300-DPI print-ready PNG for slides, web, and print' }, 'PNG (300 DPI)');
     dlPngBtn.addEventListener('click', () => void this.downloadPublicationPNG());
+
+    const dlPsdBtn = h('button', { type: 'button', title: 'Layered 300-DPI Adobe Photoshop .psd (each specimen on its own layer)' }, 'Photoshop (.psd)');
+    dlPsdBtn.addEventListener('click', () => void this.downloadPublicationPSD(dlPsdBtn as HTMLButtonElement));
+
+    const dlSvgBtn = h('button', { type: 'button', title: 'Editable 300-DPI Adobe Illustrator .svg (independent movable groups & live text labels)' }, 'Illustrator (.svg)');
+    dlSvgBtn.addEventListener('click', () => void this.downloadPublicationSVG(dlSvgBtn as HTMLButtonElement));
 
     const saveJsonBtn = h('button', { type: 'button' }, 'Save .json');
     saveJsonBtn.addEventListener('click', () => this.downloadJson());
@@ -451,7 +465,8 @@ export class ZooView {
         h('label', { class: 'check' }, this.exportLabelsChk, ' Molecule labels'),
         h('label', { class: 'check' }, this.exportTitleChk, ' Header title'),
       ),
-      h('div', { class: 'row' }, dlPngBtn, saveJsonBtn, importBtn, importFile),
+      h('div', { class: 'row' }, dlPngBtn, dlPsdBtn, dlSvgBtn),
+      h('div', { class: 'row' }, saveJsonBtn, importBtn, importFile),
       h('div', { class: 'row zoo-danger-row' }, resetBtn, clearBtn),
     );
 
@@ -460,7 +475,8 @@ export class ZooView {
 
     const filterBar = h('div', { class: 'zoo-filter', role: 'tablist', 'aria-label': 'Select Molecular Zoo' });
     for (const deck of ZOO_DECKS) {
-      const fb = h('button', { type: 'button', role: 'tab', 'data-zoo': deck.key, 'aria-pressed': String(deck.key === 'all'), 'aria-selected': String(deck.key === 'all'), title: deck.defaultTitle }, deck.label);
+      const isInit = deck.key === this.activeZoo;
+      const fb = h('button', { type: 'button', role: 'tab', 'data-zoo': deck.key, 'aria-pressed': String(isInit), 'aria-selected': String(isInit), title: deck.defaultTitle }, deck.label);
       fb.addEventListener('click', () => void this.switchZoo(deck.key));
       filterBar.append(fb);
     }
@@ -1550,14 +1566,195 @@ export class ZooView {
       forExport: true,
     });
 
-    const blob = await new Promise<Blob>((res, rej) => off.toBlob((b) => (b ? res(b) : rej(new Error('PNG export failed'))), 'image/png'));
+    const rawBlob = await new Promise<Blob>((res, rej) => off.toBlob((b) => (b ? res(b) : rej(new Error('PNG export failed'))), 'image/png'));
+    const blob = await stampPngBlobDpi(rawBlob, 300);
     const slug = (this.titleInput.value.trim() || 'molart-zoo').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${slug}-${this.items.length}mol-${size}px-${bg}.png`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    triggerFileDownload(blob, `${slug}-${this.items.length}mol-${size}px-300dpi-${bg}.png`);
     this.exportPopover.classList.add('hidden');
+  }
+
+  private async ensureAllThumbsLoaded(): Promise<void> {
+    await Promise.all(
+      this.items.map(
+        (it) =>
+          new Promise<void>((res) => {
+            const img = this.preloadImage(it.thumb);
+            if (!img || (img.complete && img.naturalWidth > 0)) return res();
+            img.addEventListener('load', () => res(), { once: true });
+            img.addEventListener('error', () => res(), { once: true });
+          }),
+      ),
+    );
+  }
+
+  /** Export a real multi-layer 300-DPI Adobe Photoshop `.psd` with every Zoo specimen on its own named layer! */
+  private async downloadPublicationPSD(btn?: HTMLButtonElement): Promise<void> {
+    const prevTxt = btn?.textContent ?? 'Photoshop (.psd)';
+    if (btn) { btn.disabled = true; btn.textContent = 'Building PSD…'; }
+    try {
+      const size = Math.min(2400, parseInt(this.resSelect.value, 10) || 2400);
+      const bg = (this.bgSelect.value as 'white' | 'transparent' | 'obsidian') || 'white';
+      const labels = this.exportLabelsChk.checked;
+      const headerTitle = this.exportTitleChk.checked ? (this.titleInput.value.trim() || 'MolArt Molecular Zoo') : undefined;
+      await this.ensureAllThumbsLoaded();
+
+      const layers: PsdLayerInput[] = [];
+      // 1) Toggleable Background layer
+      const bgRgba = new Uint8ClampedArray(size * size * 4);
+      const isDark = bg === 'obsidian';
+      const r0 = isDark ? 16 : 255, g0 = isDark ? 18 : 255, b0 = isDark ? 24 : 255;
+      for (let i = 0; i < size * size; i++) {
+        bgRgba[4 * i] = r0;
+        bgRgba[4 * i + 1] = g0;
+        bgRgba[4 * i + 2] = b0;
+        bgRgba[4 * i + 3] = 255;
+      }
+      layers.push({ name: 'Background', left: 0, top: 0, width: size, height: size, rgba: bgRgba, visible: bg !== 'transparent' });
+
+      // 2) One independent named Photoshop layer per Zoo specimen (exact Orbit/Circle coordinates!)
+      const projected = this.projectAll(size, size, performance.now(), true);
+      const labelCanvas = document.createElement('canvas');
+      labelCanvas.width = size;
+      labelCanvas.height = size;
+      const lctx = labelCanvas.getContext('2d')!;
+
+      for (const p of projected) {
+        const img = this.preloadImage(p.item.thumb);
+        if (!img || !img.complete || img.naturalWidth <= 0) continue;
+        const lw = Math.max(8, Math.round(p.drawSize));
+        const lh = lw;
+        const left = Math.round(p.sx - lw * 0.5);
+        const top = Math.round(p.sy - lh * 0.5);
+        const sc = document.createElement('canvas');
+        sc.width = lw;
+        sc.height = lh;
+        const sctx = sc.getContext('2d', { willReadFrequently: true })!;
+        sctx.imageSmoothingEnabled = true;
+        sctx.imageSmoothingQuality = 'high';
+        sctx.drawImage(img, 0, 0, lw, lh);
+        layers.push({
+          name: `${p.item.name} - ${p.item.styleLabel}`,
+          left,
+          top,
+          width: lw,
+          height: lh,
+          rgba: sctx.getImageData(0, 0, lw, lh).data,
+          opacity: Math.round(Math.max(0.25, Math.min(1, p.alpha)) * 255),
+        });
+
+        if (labels) {
+          const fs = Math.max(18, Math.round(size * 0.0115));
+          lctx.font = `600 ${fs}px -apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif`;
+          lctx.textAlign = 'center';
+          lctx.fillStyle = isDark ? '#f5f5f7' : '#1d1d1f';
+          lctx.fillText(p.item.name, p.sx, top + lh + fs * 1.05);
+          lctx.font = `400 ${Math.round(fs * 0.82)}px -apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif`;
+          lctx.fillStyle = isDark ? '#a1a1aa' : '#6e6e73';
+          lctx.fillText(p.item.styleLabel, p.sx, top + lh + fs * 2.1);
+        }
+      }
+
+      // 3) Optional crisp Header & Labels overlay layer
+      if (headerTitle) {
+        const hfs = Math.max(36, Math.round(size * 0.025));
+        lctx.font = `600 ${hfs}px -apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif`;
+        lctx.textAlign = 'left';
+        lctx.fillStyle = isDark ? '#ffffff' : '#1d1d1f';
+        lctx.fillText(headerTitle, Math.round(size * 0.04), Math.round(size * 0.055));
+        lctx.font = `400 ${Math.round(hfs * 0.48)}px -apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif`;
+        lctx.fillStyle = isDark ? '#a1a1aa' : '#6e6e73';
+        lctx.fillText(`${this.items.length} specimens · MolArt 300 DPI Layered PSD`, Math.round(size * 0.04), Math.round(size * 0.055 + hfs * 0.72));
+      }
+      if (labels || headerTitle) {
+        layers.push({
+          name: 'Header and Labels',
+          left: 0,
+          top: 0,
+          width: size,
+          height: size,
+          rgba: lctx.getImageData(0, 0, size, size).data,
+        });
+      }
+
+      const psdBytes = buildLayeredPSD(size, size, layers, 300);
+      const slug = (this.titleInput.value.trim() || 'molart-zoo').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      triggerFileDownload(
+        new Blob([psdBytes.buffer as ArrayBuffer], { type: 'image/vnd.adobe.photoshop' }),
+        `${slug}-${this.items.length}mol-layered-300dpi.psd`,
+      );
+      this.exportPopover.classList.add('hidden');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = prevTxt; }
+    }
+  }
+
+  /** Export an Adobe Illustrator-native 300-DPI `.svg` with every Zoo specimen as a movable `<g>` + editable `<text>` labels! */
+  private async downloadPublicationSVG(btn?: HTMLButtonElement): Promise<void> {
+    const prevTxt = btn?.textContent ?? 'Illustrator (.svg)';
+    if (btn) { btn.disabled = true; btn.textContent = 'Building SVG…'; }
+    try {
+      const size = parseInt(this.resSelect.value, 10) || 2400;
+      const bg = (this.bgSelect.value as 'white' | 'transparent' | 'obsidian') || 'white';
+      const labels = this.exportLabelsChk.checked;
+      const headerTitle = this.exportTitleChk.checked ? (this.titleInput.value.trim() || 'MolArt Molecular Zoo') : undefined;
+      await this.ensureAllThumbsLoaded();
+
+      const projected = this.projectAll(size, size, performance.now(), true);
+      const isDark = bg === 'obsidian';
+      const svgLayers: SvgImageLayer[] = [];
+
+      for (const p of projected) {
+        const img = this.preloadImage(p.item.thumb);
+        if (!img || !img.complete || img.naturalWidth <= 0) continue;
+        // Re-encode each crisp thumbnail as an inline lossless PNG data URL
+        const tc = document.createElement('canvas');
+        tc.width = img.naturalWidth;
+        tc.height = img.naturalHeight;
+        tc.getContext('2d')!.drawImage(img, 0, 0);
+        const dataUrl = tc.toDataURL('image/png');
+        const lw = p.drawSize;
+        const left = p.sx - lw * 0.5;
+        const top = p.sy - lw * 0.5;
+        const fs = Math.max(18, Math.round(size * 0.0115));
+        svgLayers.push({
+          id: p.item.id,
+          label: p.item.name,
+          dataUrl,
+          x: left,
+          y: top,
+          width: lw,
+          height: lw,
+          ...(labels
+            ? {
+                caption: p.item.name,
+                subCaption: p.item.styleLabel,
+                captionX: p.sx,
+                captionY: top + lw + fs * 1.05,
+                captionFontSize: fs,
+                captionColor: isDark ? '#f5f5f7' : '#1d1d1f',
+                subCaptionColor: isDark ? '#a1a1aa' : '#6e6e73',
+              }
+            : {}),
+        });
+      }
+
+      const svgText = buildIllustratorSVG({
+        width: size,
+        height: size,
+        dpi: 300,
+        background: bg === 'transparent' ? null : isDark ? '#101218' : '#ffffff',
+        title: headerTitle,
+        subtitle: headerTitle ? `${this.items.length} specimens · Editable Adobe Illustrator SVG (300 DPI)` : undefined,
+        titleColor: isDark ? '#ffffff' : '#1d1d1f',
+        subtitleColor: isDark ? '#a1a1aa' : '#6e6e73',
+        layers: svgLayers,
+      });
+      const slug = (this.titleInput.value.trim() || 'molart-zoo').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      triggerFileDownload(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }), `${slug}-${this.items.length}mol-illustrator.svg`);
+      this.exportPopover.classList.add('hidden');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = prevTxt; }
+    }
   }
 
   private downloadJson(): void {

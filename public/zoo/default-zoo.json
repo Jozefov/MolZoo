@@ -148,36 +148,36 @@
       "thumb": "zoo/thumbs/tim-dimsum.png"
     },
     {
-      "id": "ubq-borneo",
-      "name": "Ubiquitin (1UBQ)",
-      "formula": "76 aa",
-      "mw": 8859,
+      "id": "tim-mondrian",
+      "name": "TIM Mondrian",
+      "formula": "494 aa",
+      "mw": 49251,
       "modality": "protein",
       "zooGroup": "protein",
-      "bioSampleId": "1ubq",
-      "style": "borneo",
-      "styleLabel": "Borneo Burn",
+      "bioSampleId": "1tim",
+      "style": "mondrian",
+      "styleLabel": "Mondrian",
       "representation": "auto",
       "artMode": false,
       "showHydrogens": false,
       "seed": 7,
-      "thumb": "zoo/thumbs/ubq-borneo.png"
+      "thumb": "zoo/thumbs/tim-mondrian.png"
     },
     {
-      "id": "gfp-glass",
-      "name": "GFP Barrel (1EMA)",
+      "id": "gfp-coral",
+      "name": "GFP Reef (1EMA)",
       "formula": "226 aa",
       "mw": 25032,
       "modality": "protein",
       "zooGroup": "protein",
       "bioSampleId": "1ema",
-      "style": "glass",
-      "styleLabel": "Glass",
+      "style": "coral",
+      "styleLabel": "Coral Reef",
       "representation": "auto",
       "artMode": false,
       "showHydrogens": false,
       "seed": 7,
-      "thumb": "zoo/thumbs/gfp-glass.png"
+      "thumb": "zoo/thumbs/gfp-coral.png"
     },
     {
       "id": "af-p53-plddt",
@@ -197,6 +197,54 @@
       "thumb": "zoo/thumbs/af-p53-plddt.png"
     },
     {
+      "id": "dna-nanopore-coral",
+      "name": "DNA Nanopore Reef",
+      "formula": "300 nt",
+      "mw": 88348,
+      "modality": "nucleic",
+      "zooGroup": "dna",
+      "bioSampleId": "7ywh",
+      "style": "coral",
+      "styleLabel": "Coral Reef",
+      "representation": "auto",
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/dna-nanopore-coral.png"
+    },
+    {
+      "id": "dna-triangle-glass",
+      "name": "3D DNA Triangle (7U44)",
+      "formula": "230 nt",
+      "mw": 68168,
+      "modality": "nucleic",
+      "zooGroup": "dna",
+      "bioSampleId": "7u44",
+      "style": "glass",
+      "styleLabel": "Glass",
+      "representation": "auto",
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/dna-triangle-glass.png"
+    },
+    {
+      "id": "dna-holliday-dimsum",
+      "name": "4-Way Holliday Jct (1DCW)",
+      "formula": "40 nt",
+      "mw": 13103,
+      "modality": "nucleic",
+      "zooGroup": "dna",
+      "bioSampleId": "1dcw",
+      "style": "dimsum",
+      "styleLabel": "Dim Sum",
+      "representation": "auto",
+      "artMode": false,
+      "showHydrogens": false,
+      "seed": 7,
+      "thumb": "zoo/thumbs/dna-holliday-dimsum.png"
+    },
+    {
       "id": "bdna-hokusai",
       "name": "B-DNA (1BNA)",
       "formula": "24 nt",
@@ -213,29 +261,13 @@
       "thumb": "zoo/thumbs/bdna-hokusai.png"
     },
     {
-      "id": "bdna-slovakfolk",
-      "name": "B-DNA Folk (1BNA)",
-      "formula": "24 nt",
-      "mw": 8276,
+      "id": "lysine-rna-base",
+      "name": "Lysine Riboswitch (3DIL)",
+      "formula": "1 aa · 174 nt",
+      "mw": 68444,
       "modality": "nucleic",
-      "zooGroup": "dna",
-      "bioSampleId": "1bna",
-      "style": "slovakfolk",
-      "styleLabel": "Slovak Folk",
-      "representation": "auto",
-      "artMode": false,
-      "showHydrogens": false,
-      "seed": 7,
-      "thumb": "zoo/thumbs/bdna-slovakfolk.png"
-    },
-    {
-      "id": "zdna-base",
-      "name": "Z-DNA (1DCG)",
-      "formula": "12 nt",
-      "mw": 4880,
-      "modality": "nucleic",
-      "zooGroup": "dna",
-      "bioSampleId": "1dcg",
+      "zooGroup": "rna",
+      "bioSampleId": "3dil",
       "style": "normal",
       "styleLabel": "Nucleobase",
       "representation": "auto",
@@ -243,24 +275,7 @@
       "artMode": false,
       "showHydrogens": false,
       "seed": 7,
-      "thumb": "zoo/thumbs/zdna-base.png"
-    },
-    {
-      "id": "gquad-base",
-      "name": "G-Quadruplex (1KF1)",
-      "formula": "22 nt",
-      "mw": 7899,
-      "modality": "nucleic",
-      "zooGroup": "dna",
-      "bioSampleId": "1kf1",
-      "style": "normal",
-      "styleLabel": "Nucleobase",
-      "representation": "auto",
-      "colorScheme": "base",
-      "artMode": false,
-      "showHydrogens": false,
-      "seed": 7,
-      "thumb": "zoo/thumbs/gquad-base.png"
+      "thumb": "zoo/thumbs/lysine-rna-base.png"
     },
     {
       "id": "trna-toon",
@@ -279,22 +294,6 @@
       "thumb": "zoo/thumbs/trna-toon.png"
     },
     {
-      "id": "trna-moss",
-      "name": "Yeast tRNA Moss",
-      "formula": "76 nt",
-      "mw": 26878,
-      "modality": "nucleic",
-      "zooGroup": "rna",
-      "bioSampleId": "1ehz",
-      "style": "terrarium",
-      "styleLabel": "Forest Moss",
-      "representation": "auto",
-      "artMode": false,
-      "showHydrogens": false,
-      "seed": 7,
-      "thumb": "zoo/thumbs/trna-moss.png"
-    },
-    {
       "id": "ribo-glass",
       "name": "SAM Riboswitch (2GIS)",
       "formula": "94 nt · 1 lig",
@@ -311,21 +310,20 @@
       "thumb": "zoo/thumbs/ribo-glass.png"
     },
     {
-      "id": "hhrz-base",
-      "name": "Hammerhead Ribozyme (2OEU)",
+      "id": "hhrz-spaghetti",
+      "name": "Ribozyme Spaghetti",
       "formula": "63 nt",
       "mw": 23119,
       "modality": "nucleic",
       "zooGroup": "rna",
       "bioSampleId": "2oeu",
-      "style": "normal",
-      "styleLabel": "Nucleobase",
+      "style": "spaghetti",
+      "styleLabel": "Spaghetti",
       "representation": "auto",
-      "colorScheme": "base",
       "artMode": false,
       "showHydrogens": false,
       "seed": 7,
-      "thumb": "zoo/thumbs/hhrz-base.png"
+      "thumb": "zoo/thumbs/hhrz-spaghetti.png"
     },
     {
       "id": "hiv-ice-gummy",
@@ -435,26 +433,54 @@
       "thumb": "zoo/thumbs/crispr-cas9-mix.png"
     },
     {
-      "id": "antibody-velvet-glass",
-      "name": "Antibody + Antigen (7E23)",
-      "formula": "403 aa",
-      "mw": 41320,
+      "id": "nucleosome-porcelain-glass",
+      "name": "Nucleosome + 146bp DNA (1AOI)",
+      "formula": "805 aa · 292 nt",
+      "mw": 170866,
       "modality": "complex",
       "zooGroup": "complex",
-      "bioSampleId": "7e23",
+      "bioSampleId": "1aoi",
       "style": "normal",
-      "styleLabel": "Plush + Porcelain + Glass",
+      "styleLabel": "Porcelain + Glass DNA",
       "representation": "auto",
       "entityStyles": {
-        "H": {
-          "style": "velvet",
-          "visible": true
-        },
-        "L": {
+        "A": {
           "style": "ceramic",
           "visible": true
         },
-        "A": {
+        "B": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "C": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "D": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "E": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "F": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "G": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "H": {
+          "style": "ceramic",
+          "visible": true
+        },
+        "I": {
+          "style": "glass",
+          "visible": true
+        },
+        "J": {
           "style": "glass",
           "visible": true
         }
@@ -462,7 +488,7 @@
       "artMode": false,
       "showHydrogens": false,
       "seed": 7,
-      "thumb": "zoo/thumbs/antibody-velvet-glass.png"
+      "thumb": "zoo/thumbs/nucleosome-porcelain-glass.png"
     }
   ]
 }
