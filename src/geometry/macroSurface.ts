@@ -79,10 +79,19 @@ export function buildMacroSurface(mol: Molecule, options: MacroSurfaceOptions = 
 
   const subMol: Molecule = {
     ...mol,
+    bio: undefined,
     coords: subCoords,
     atoms: subAtoms,
     bonds: [], // macromolecular surfaces don't need explicit bond bridges
     rings: [],
+    components: [{
+      index: 0,
+      id: targets[0].id,
+      atomIndices: subAtoms.map((a) => a.index),
+      bondIndices: [],
+      heavyCount: subAtoms.length,
+      formula: '',
+    }],
   };
 
   const surfOpts: SurfaceOptions = {

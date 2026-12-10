@@ -7,7 +7,7 @@
  *   - Polymer entities (`protein`, `dna`, `rna`) render via native Richardson Protein Ribbons,
  *     Nucleic Base-Pair Ladders, Adaptive Molecular Surfaces, and scale-normalized 3D sculptural
  *     proxies so every motif (fur, mushrooms, butterflies, orangutan, clownfish, bamboo steamers,
- *     meatballs, cherry jars, folk blossoms, 3D storybook house/bow/kids, Dali watches, Hokusai
+ *     meatballs, cherry jars, folk blossoms, 3D storybook house/bow/figures, Dali watches, Hokusai
  *     waves, Basquiat crowns, Mondrian orthogonal blocks) is proportioned organically to the fold!
  *   - Non-polymer `ligand` / `glycan` / `ion` entities run our exact full-detail small-molecule
  *     engines on their extracted sub-molecule!
@@ -546,16 +546,33 @@ export function buildMacroLayerMesh(
           buildNucleicMesh(mol, { entityIndices: polyIds, scale: lushScale * 0.98, plump: isPlumpMaterial }),
         ]);
 
-        // Set crisp low-AO volumetric phys weights for surface-AO styles (preserving pLDDT/hydro in `elem.zw`!)
+        // Set calibrated volumetric phys weights for surface-AO styles (preserving pLDDT/hydro in `elem.zw`!)
         if (style.mesh === 'surface') {
+          const isCeramic = style.id === 'ceramic';
+          const isClay = style.id === 'clay';
           const PH = new Float32Array(base.vertexCount * 4);
           const SU = new Float32Array(base.surf);
           for (let i = 0; i < base.vertexCount; i++) {
             const ss = base.surf[4 * i + 3];
-            PH[4 * i] = 0.12;
-            PH[4 * i + 1] = 0.14;
-            PH[4 * i + 2] = 0.12;
-            PH[4 * i + 3] = ss > 1.5 ? 0.88 : ss > 0.5 ? 0.56 : 0.14;
+            const across = base.surf[4 * i + 2];
+            if (isCeramic) {
+              // Kiln-fired celadon glaze pools rich jade across protein sheets/helices + cobalt underglaze accents!
+              const groove = 0.56 + 0.36 * Math.abs(across - 0.5) * 2.0;
+              PH[4 * i] = groove;
+              PH[4 * i + 1] = Math.min(1.0, groove + 0.16);
+              PH[4 * i + 2] = groove;
+              PH[4 * i + 3] = ss > 1.5 ? 0.92 : ss > 0.5 ? 0.68 : 0.28;
+            } else if (isClay) {
+              PH[4 * i] = 0.24;
+              PH[4 * i + 1] = 0.28;
+              PH[4 * i + 2] = 0.22;
+              PH[4 * i + 3] = ss > 1.5 ? 0.85 : ss > 0.5 ? 0.54 : 0.16;
+            } else {
+              PH[4 * i] = 0.12;
+              PH[4 * i + 1] = 0.14;
+              PH[4 * i + 2] = 0.12;
+              PH[4 * i + 3] = ss > 1.5 ? 0.88 : ss > 0.5 ? 0.56 : 0.14;
+            }
             SU[4 * i + 2] = ss > 1.5 ? 0.85 : ss > 0.5 ? 0.65 : 0.20;
           }
           base = { ...base, phys: PH, surf: SU };

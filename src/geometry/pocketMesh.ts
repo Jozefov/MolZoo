@@ -113,7 +113,7 @@ export function buildContactDashes(mol: Molecule, pocket: BindingPocket, entityI
     const b1 = norm(cross(ref, ax));
     const b2 = norm(cross(ax, b1));
 
-    const rDash = c.kind === 'metal' ? 0.085 : 0.065;
+    const rDash = c.kind === 'metal' ? 0.145 : 0.115;
     const nDashes = Math.max(3, Math.round(L / 0.55));
     const ssCode = c.kind === 'metal' ? 2 : 1;
 
@@ -175,8 +175,8 @@ export function buildPocketMesh(
   const sticks = buildMoleculeMesh(subMol, {
     representation: 'ball-stick',
     showHydrogens: options.showHydrogens ?? false,
-    atomScale: 0.78,
-    bondScale: 0.85,
+    atomScale: 0.84,
+    bondScale: 1.16,
     frameAxes: options.frameAxes,
   });
   // Ensure `info.x` carries exact entityIndex

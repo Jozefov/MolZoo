@@ -113,6 +113,12 @@ describe('Biomolecular parsers, DSSP, and binding pockets', () => {
     const surf = buildMacroSurface(tim, { frameAxes: frameTim.axes, frameCentre: frameTim.centre });
     expect(surf.vertexCount).toBeGreaterThan(1000);
 
+    // Regression: adaptive molecular surface must work cleanly on structures with waters & ligands (1UBQ, 1BNA, 1HSG)
+    const ubq = await loadMoleculeFromBytes(readFileSync(bioPath('1UBQ.cif.gz')), '1UBQ.cif.gz');
+    expect(buildMacroSurface(ubq, { entityIndices: [0] }).vertexCount).toBeGreaterThan(500);
+    const dnaSurfMol = await loadMoleculeFromBytes(readFileSync(bioPath('1BNA.cif.gz')), '1BNA.cif.gz');
+    expect(buildMacroSurface(dnaSurfMol, { entityIndices: [0, 1] }).vertexCount).toBeGreaterThan(400);
+
     for (const styleId of ['gummy', 'terrarium', 'dimsum', 'children', 'dali', 'mondrian', 'basquiat']) {
       const m = buildMacroLayerMesh(tim, [0], getStyle(styleId), {
         rep: 'auto', artOn: false, showH: false, seed: 7, deform: 0, withFaces: true,

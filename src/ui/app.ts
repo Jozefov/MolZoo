@@ -97,6 +97,7 @@ const onPad = (x: number, y: number) => {
 };
 
 function formatSubscripts(formula: string): string {
+  if (/\baa\b|\bnt\b|\bProtein\b|\bDNA\b|\bRNA\b|\bLigand\b|\bPocket\b/.test(formula)) return formula;
   const subs = '₀₁₂₃₄₅₆₇₈₉';
   return formula.replace(/\d/g, (d) => subs[Number(d)] ?? d);
 }
@@ -731,7 +732,15 @@ export class App {
   private refreshStyleUI() {
     const st = getStyle(this.settings.style);
     const assigned = this.chainAssign();
-    const shownStyle = this.target ? assigned[this.target] ?? st.id : Object.keys(assigned).length ? '' : st.id;
+    const hasEntityMix = this.molecule?.bio
+      ? Object.values(this.entityOverrides).some((o) => !!o.style && o.style.id !== st.id)
+      : false;
+    const targetOverride = this.target ? this.entityOverrides[this.target]?.style?.id : undefined;
+    const shownStyle = this.target
+      ? targetOverride ?? assigned[this.target] ?? st.id
+      : Object.keys(assigned).length || hasEntityMix
+        ? ''
+        : st.id;
     const row = this.els.styleBtns;
     row.querySelectorAll('button').forEach((b) => {
       const on = b.dataset.style === shownStyle;
@@ -1138,6 +1147,19 @@ export class App {
     this.settings.colorScheme = 'style';
     this.r.setParams({ colorScheme: 'style' });
     this.applyEntityOverrides();
+    // If preset isolates one biological copy (hides others), frame cleanly on the visible entities!
+    const hiddenSome = Object.values(next).some((v) => v.visible === false);
+    if (hiddenSome) {
+      const visIds = bio.entities
+        .filter((e) => {
+          if (e.kind === 'water' || e.isBufferArtifact) return false;
+          const ov = next[e.id];
+          if (ov && typeof ov.visible === 'boolean') return ov.visible;
+          return e.kind !== 'pocket';
+        })
+        .map((e) => e.id);
+      if (visIds.length > 0) this.r.frameComponents(visIds);
+    }
     this.refreshChainUI();
     this.refreshChainsStudio();
     this.refreshStyleUI();
@@ -1169,6 +1191,19 @@ export class App {
     this.settings.colorScheme = 'style';
     this.r.setParams({ colorScheme: 'style' });
     this.applyEntityOverrides();
+    // If preset isolates one biological copy (hides others), frame cleanly on the visible entities!
+    const hiddenSome = Object.values(next).some((v) => v.visible === false);
+    if (hiddenSome) {
+      const visIds = bio.entities
+        .filter((e) => {
+          if (e.kind === 'water' || e.isBufferArtifact) return false;
+          const ov = next[e.id];
+          if (ov && typeof ov.visible === 'boolean') return ov.visible;
+          return e.kind !== 'pocket';
+        })
+        .map((e) => e.id);
+      if (visIds.length > 0) this.r.frameComponents(visIds);
+    }
     this.refreshChainUI();
     this.refreshChainsStudio();
     this.refreshStyleUI();
@@ -1730,19 +1765,39 @@ export class App {
       await this.fetchPubChem(item.name);
     }
     if (item.entityStyles && this.molecule?.bio) {
+      const chainMap: Record<string, string> = {};
+      let hiddenSome = false;
       for (const [eid, ec] of Object.entries(item.entityStyles)) {
+        if (ec.visible === false) hiddenSome = true;
         this.entityOverrides[eid] = {
           ...(ec.style ? { style: getStyle(ec.style) } : {}),
           ...(typeof ec.visible === 'boolean' ? { visible: ec.visible } : {}),
           ...(ec.colorScheme ? { colorScheme: ec.colorScheme } : {}),
         };
+        if (ec.style) chainMap[eid] = ec.style;
       }
+      this.settings.chainStyles = { ...(this.settings.chainStyles ?? {}), [this.molecule.id]: chainMap };
       this.applyEntityOverrides();
+      if (hiddenSome) {
+        const visIds = this.molecule.bio.entities
+          .filter((e) => {
+            if (e.kind === 'water' || e.isBufferArtifact) return false;
+            const ov = this.entityOverrides[e.id];
+            if (ov && typeof ov.visible === 'boolean') return ov.visible;
+            return e.kind !== 'pocket';
+          })
+          .map((e) => e.id);
+        if (visIds.length > 0) this.r.frameComponents(visIds);
+        else this.r.resetCamera();
+      } else {
+        this.r.resetCamera();
+      }
       this.refreshChainUI();
       this.refreshChainsStudio();
       this.refreshStyleUI();
+    } else {
+      this.r.resetCamera();
     }
-    this.r.resetCamera();
   }
 
   private deformFor(id: string): number {

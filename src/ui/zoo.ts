@@ -66,7 +66,7 @@ export interface ZooCallbacks {
   onCountChange: (count: number) => void;
 }
 
-const STORAGE_KEY = 'molart.zoo.v1';
+const STORAGE_KEY = 'molart.zoo.v2';
 
 type V3 = [number, number, number];
 const norm3 = (v: V3): V3 => {
@@ -75,6 +75,8 @@ const norm3 = (v: V3): V3 => {
 };
 
 function formatSubscripts(formula: string): string {
+  // Only subscript digits inside chemical formulas (e.g. C47H51NO14), not macromolecular counts ("2464 aa · 238 nt")
+  if (/\baa\b|\bnt\b|\bProtein\b|\bDNA\b|\bRNA\b|\bLigand\b|\bPocket\b/.test(formula)) return formula;
   const subs = '₀₁₂₃₄₅₆₇₈₉';
   return formula.replace(/\d/g, (d) => subs[Number(d)] ?? d);
 }
@@ -572,6 +574,8 @@ export class ZooView {
   async open(): Promise<void> {
     await this.initLoad();
     this.openState = true;
+    this.selectedId = null;
+    this.hoverId = null;
     this.el.classList.remove('hidden');
     this.exportPopover.classList.add('hidden');
     this.resizeCanvas();
@@ -583,6 +587,8 @@ export class ZooView {
 
   close(): void {
     this.openState = false;
+    this.selectedId = null;
+    this.hoverId = null;
     this.el.classList.add('hidden');
     this.exportPopover.classList.add('hidden');
     this.closeInspector();
@@ -922,14 +928,30 @@ export class ZooView {
       if (opts.labels && p.z > -0.05) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, p.alpha * 1.15);
-        const fSize = Math.max(10, Math.round(p.drawSize * 0.080));
-        const subSize = Math.max(9, Math.round(fSize * 0.80));
-        const subText = `${formatSubscripts(p.item.formula)} · ${p.item.styleLabel}`;
-        ctx.font = `600 ${fSize}px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`;
-        const w1 = ctx.measureText(p.item.name).width;
-        ctx.font = `400 ${subSize}px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`;
+        const fSize = Math.max(9.5, Math.min(15, Math.round(p.drawSize * 0.072)));
+        const subSize = Math.max(8.5, Math.round(fSize * 0.80));
+        const padX = Math.max(5, fSize * 0.52);
+        // Keep caption cleanly within each cell width in Circle mode so adjacent labels never overlap!
+        const maxTextW = this.layout === 'circle' ? Math.max(70, p.drawSize * 0.88 - padX * 2) : Math.max(120, p.drawSize * 1.15);
+        const fitText = (txt: string, font: string) => {
+          ctx.font = font;
+          if (ctx.measureText(txt).width <= maxTextW) return txt;
+          let lo = 4, hi = txt.length;
+          while (lo < hi) {
+            const mid = (lo + hi + 1) >> 1;
+            if (ctx.measureText(txt.slice(0, mid) + '…').width <= maxTextW) lo = mid;
+            else hi = mid - 1;
+          }
+          return txt.slice(0, lo) + '…';
+        };
+        const fontMain = `600 ${fSize}px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`;
+        const fontSub = `400 ${subSize}px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`;
+        const titleText = fitText(p.item.name, fontMain);
+        const subText = fitText(`${formatSubscripts(p.item.formula)} · ${p.item.styleLabel}`, fontSub);
+        ctx.font = fontMain;
+        const w1 = ctx.measureText(titleText).width;
+        ctx.font = fontSub;
         const w2 = ctx.measureText(subText).width;
-        const padX = Math.max(6, fSize * 0.6);
         const boxW = Math.max(w1, w2) + padX * 2;
         const boxH = fSize + subSize * 1.35 + 8;
         const labelY = p.sy + p.hopY + p.drawSize * 0.45;
@@ -940,10 +962,10 @@ export class ZooView {
           ctx.fill();
         }
         ctx.textAlign = 'center';
-        ctx.font = `600 ${fSize}px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`;
+        ctx.font = fontMain;
         ctx.fillStyle = opts.bg === 'obsidian' ? '#f5f5f7' : '#1d1d1f';
-        ctx.fillText(p.item.name, p.sx, labelY);
-        ctx.font = `400 ${subSize}px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`;
+        ctx.fillText(titleText, p.sx, labelY);
+        ctx.font = fontSub;
         ctx.fillStyle = opts.bg === 'obsidian' ? '#a1a1a6' : '#6e6e73';
         ctx.fillText(subText, p.sx, labelY + fSize * 1.12);
         ctx.restore();
@@ -1250,7 +1272,9 @@ export class ZooView {
       });
       if (item.entityStyles) {
         const cfgMap: Record<string, EntityRenderConfig> = {};
+        let hiddenSome = false;
         for (const [eid, ec] of Object.entries(item.entityStyles)) {
+          if (ec.visible === false) hiddenSome = true;
           cfgMap[eid] = {
             ...(ec.style ? { style: getStyle(ec.style) } : {}),
             ...(typeof ec.visible === 'boolean' ? { visible: ec.visible } : {}),
@@ -1258,8 +1282,23 @@ export class ZooView {
           };
         }
         r.setEntityConfigs(cfgMap);
+        if (hiddenSome && mol.bio) {
+          const visIds = mol.bio.entities
+            .filter((e) => {
+              if (e.kind === 'water' || e.isBufferArtifact) return false;
+              const ov = cfgMap[e.id];
+              if (ov && typeof ov.visible === 'boolean') return ov.visible;
+              return e.kind !== 'pocket';
+            })
+            .map((e) => e.id);
+          if (visIds.length > 0) r.frameComponents(visIds);
+          else r.resetCamera();
+        } else {
+          r.resetCamera();
+        }
+      } else {
+        r.resetCamera();
       }
-      r.resetCamera();
       statusLine.classList.add('hidden');
       updateAngleBtn.disabled = false;
     } catch (err) {
