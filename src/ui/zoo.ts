@@ -172,11 +172,11 @@ function invRotatePoint(p: V3, yaw: number, pitch: number): V3 {
   return [x2, y1, z2];
 }
 
-/** Underdamped Apple-Messages elastic bounce curve (0 -> ~1.22 -> ~0.95 -> 1.0). */
+/** Underdamped Apple-Messages elastic bounce curve (0 -> ~1.25 -> ~0.94 -> 1.0). */
 function emojiSpring(t: number): number {
   if (t <= 0) return 0;
   if (t >= 1) return 1;
-  return 1 - Math.exp(-6.2 * t) * Math.cos(11.5 * t);
+  return 1 - Math.exp(-5.5 * t) * Math.cos(12.0 * t);
 }
 
 interface CircleLayout {
@@ -356,7 +356,8 @@ export class ZooView {
   private lastPointer: [number, number] = [0, 0];
   private rafId = 0;
   private lastFrame = 0;
-  private loaded = false;
+  private lastDt = 1 / 60;
+  private initPromise: Promise<void> | null = null;
 
   constructor(private cb: ZooCallbacks) {
     this.canvas = h('canvas', { class: 'zoo-canvas', 'aria-label': 'Interactive 3D Molecular Zoo sphere' }) as HTMLCanvasElement;
@@ -495,22 +496,56 @@ export class ZooView {
     void this.initLoad();
   }
 
-  /** Load persisted custom additions and the active curated Zoo manifest. */
-  async initLoad(): Promise<void> {
-    if (this.loaded) return;
-    this.loaded = true;
-    try {
-      const saved = localStorage.getItem(CUSTOM_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as { customItems?: ZooItem[] };
-        if (parsed && Array.isArray(parsed.customItems)) {
-          this.customItems = parsed.customItems;
+  /** Load persisted custom additions and the active curated Zoo manifest (deduplicated promise so open() never races). */
+  initLoad(): Promise<void> {
+    if (this.initPromise) return this.initPromise;
+    this.initPromise = (async () => {
+      try {
+        const saved = localStorage.getItem(CUSTOM_STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved) as { customItems?: ZooItem[] };
+          if (parsed && Array.isArray(parsed.customItems)) {
+            this.customItems = parsed.customItems;
+          }
         }
+      } catch {
+        /* ignore corrupt storage */
       }
-    } catch {
-      /* ignore corrupt storage */
-    }
-    await this.switchZoo(this.activeZoo, false);
+      await this.switchZoo(this.activeZoo, false);
+    })();
+    return this.initPromise;
+  }
+
+  /** Wait briefly for active Zoo thumbnails to decode so the Emoji Jump reveals crisp art instead of placeholder orbs. */
+  private waitThumbsReady(items: ZooItem[], timeoutMs = 260): Promise<void> {
+    const imgs = items.map((it) => this.preloadImage(it.thumb)).filter((im): im is HTMLImageElement => !!im);
+    if (imgs.every((im) => im.complete && im.naturalWidth > 0)) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      const timer = window.setTimeout(done, timeoutMs);
+      let remaining = imgs.filter((im) => !(im.complete && im.naturalWidth > 0)).length;
+      if (remaining === 0) {
+        clearTimeout(timer);
+        done();
+        return;
+      }
+      const onOne = () => {
+        if (--remaining <= 0) {
+          clearTimeout(timer);
+          done();
+        }
+      };
+      for (const im of imgs) {
+        if (im.complete && im.naturalWidth > 0) continue;
+        im.addEventListener('load', onOne, { once: true });
+        im.addEventListener('error', onOne, { once: true });
+      }
+    });
   }
 
   private async fetchDeckManifest(key: ZooKey): Promise<ZooManifest | null> {
@@ -572,10 +607,16 @@ export class ZooView {
       this.titleInput.value = manifest?.title || meta.defaultTitle;
     }
 
+    // Preload & briefly decode the new deck's thumbnails BEFORE swapping so the Emoji Jump starts cleanly from 0 with zero flicker!
+    for (const item of list) this.preloadImage(item.thumb);
+    if (triggerAnimation) {
+      await this.waitThumbsReady(list, 260);
+      if (this.activeZoo !== validKey) return;
+    }
+
     this.items = list;
     this.panX = 0;
     this.panY = 0;
-    this.preloadThumbs();
     this.syncHeader();
     if (triggerAnimation) this.triggerJump();
   }
@@ -692,6 +733,8 @@ export class ZooView {
     this.el.classList.remove('hidden');
     this.exportPopover.classList.add('hidden');
     this.resizeCanvas();
+    await this.waitThumbsReady(this.items, 320);
+    if (!this.openState) return;
     this.triggerJump();
     this.lastFrame = performance.now();
     cancelAnimationFrame(this.rafId);
@@ -850,29 +893,31 @@ export class ZooView {
       const sx = orbitSx + (circleSx - orbitSx) * ease;
       const sy = orbitSy + (circleSy - orbitSy) * ease;
 
-      // Apple Messages "Emoji Jump" staggered spring entrance (center pops first, rippling outward!)
+      // Apple Messages "Emoji Jump" staggered spring entrance (center pops first, rippling smoothly outward!)
       const orbitRad = Math.hypot(rp[0], rp[1]);
       const circleRad = Math.hypot(cp[0], cp[1]);
       const radialDist = orbitRad + (circleRad - orbitRad) * ease;
-      const delay = forExport ? 0 : Math.min(0.55, radialDist * 0.34 + i * 0.022);
+      const delay = forExport ? 0 : Math.min(0.62, radialDist * 0.38 + (i / Math.max(1, n)) * 0.22);
       const jt = Math.max(0, Math.min(1, (jumpElapsed - delay) / 0.72));
       const spring = forExport ? 1 : emojiSpring(jt);
-      const hopY = forExport || jt >= 1 ? 0 : -Math.sin(jt * Math.PI) * minDim * 0.055 * (1 - jt * 0.5);
-      const jumpTilt = forExport || jt >= 1 ? 0 : Math.sin(jt * Math.PI * 2.5) * (1 - jt) * 0.24 * (i % 2 === 0 ? 1 : -1);
+      const hopY = forExport || jt >= 1 ? 0 : -Math.sin(jt * Math.PI) * minDim * 0.072 * (1 - jt * 0.38);
+      const jumpTilt = forExport || jt >= 1 ? 0 : Math.sin(jt * Math.PI * 2.5) * (1 - jt) * 0.26 * (i % 2 === 0 ? 1 : -1);
 
-      // Smooth hover spring boost
+      // Frame-rate independent smooth hover spring boost
       const targetHover = !forExport && (this.hoverId === item.id || this.selectedId === item.id) ? 1 : 0;
       const curHover = this.hoverBoost.get(item.id) ?? 0;
-      const nextHover = forExport ? 0 : curHover + (targetHover - curHover) * 0.18;
+      const hoverStep = 1 - Math.exp(-14 * this.lastDt);
+      const nextHover = forExport ? 0 : curHover + (targetHover - curHover) * hoverStep;
       if (!forExport) this.hoverBoost.set(item.id, nextHover);
 
-      // Motion: gentle sway in Orbit, continuous individual 360-degree rotation per molecule in Circle!
+      // Motion: gentle sway/breathing in Orbit, continuous individual 360-degree rotation per molecule in Circle.
+      // Because tSec (indivSpinTime) pauses cleanly when rotating === false, pausing freezes molecules in place with zero snap!
       const phase = i * 1.618;
-      const orbitWobble = !forExport && this.rotating ? Math.sin(tSec * 0.95 + phase) * 0.09 : 0;
-      const orbitSquash = !forExport && this.rotating ? 0.94 + 0.06 * Math.cos(tSec * 0.85 + phase) : 1.0;
+      const orbitWobble = !forExport ? Math.sin(tSec * 0.95 + phase) * 0.095 : 0;
+      const orbitSquash = !forExport ? 0.94 + 0.06 * Math.cos(tSec * 0.85 + phase) : 1.0;
       const circleAngle = forExport ? 0 : (this.itemAngles.get(item.id) ?? 0);
-      const circleSquash = !forExport && this.rotating ? 0.96 + 0.04 * Math.cos(tSec * 1.15 + phase) : 1.0;
-      const circleFloatY = !forExport && this.rotating ? Math.sin(tSec * 1.1 + phase) * minDim * 0.004 * ease : 0;
+      const circleSquash = !forExport ? 0.96 + 0.04 * Math.cos(tSec * 1.15 + phase) : 1.0;
+      const circleFloatY = !forExport ? Math.sin(tSec * 1.1 + phase) * minDim * 0.004 * ease : 0;
 
       const itemScale = (item.scale ?? 1.0) * (1 + 0.14 * nextHover);
       const orbitSize = baseOrbitPx * persp * itemScale * Math.max(0, spring);
@@ -880,8 +925,10 @@ export class ZooView {
       const drawSize = orbitSize + (circleSize - orbitSize) * ease;
 
       const depthNorm = (rp[2] + 1) * 0.5; // 0 = far back, 1 = front
-      const orbitAlpha = Math.max(0.28, Math.min(1.0, (forExport ? 0.45 + 0.55 * depthNorm : 0.36 + 0.64 * depthNorm) * Math.min(1, jt * 3.5)));
-      const circleAlpha = Math.max(0.0, Math.min(1.0, Math.min(1, jt * 3.5)));
+      const fadeIn = forExport ? 1 : Math.min(1, jt * 3.5);
+      const baseOrbitAlpha = Math.max(0.28, Math.min(1.0, forExport ? 0.45 + 0.55 * depthNorm : 0.36 + 0.64 * depthNorm));
+      const orbitAlpha = baseOrbitAlpha * fadeIn;
+      const circleAlpha = fadeIn;
       const alpha = orbitAlpha + (circleAlpha - orbitAlpha) * ease;
 
       // In Circle mode every molecule sits on the single front layer (hovered/selected pops cleanly to top)
@@ -1093,6 +1140,7 @@ export class ZooView {
   private tick(now: number): void {
     if (!this.openState) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrame) * 0.001));
+    this.lastDt = dt;
     this.lastFrame = now;
 
     // Smooth morph blend between Orbit (0) and Circle (1)
