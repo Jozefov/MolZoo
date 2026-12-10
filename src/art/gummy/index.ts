@@ -53,15 +53,25 @@ vec3 shadeSurface(Surface s){
   float recess = clamp(0.45 * sstep(0.10, 0.75, near) + 0.55 * sstep(0.08, 0.65, far) + 0.35 * sstep(0.08, 0.50, wide), 0.0, 1.0);
 
   // Inner syrup core deepens in creases; thin grazing edges glow neon-juicy
-  vec3 c = mix(deepTint, base * 1.18, wrap * (1.0 - 0.55 * recess));
-  float e = 1.0 - clamp(dot(s.n, s.v), 0.0, 1.0);
-  vec3 backlit = mix(sqrt(base), vec3(1.0, 0.96, 0.88), 0.28);
-  c = mix(c, backlit, pow(e, 1.85) * (0.68 - 0.38 * recess));
+  vec3 c = mix(deepTint, base * 1.18, wrap * (1.0 - 0.52 * recess));
+  float ndv = clamp(dot(s.n, s.v), 0.0, 1.0);
+  float e = 1.0 - ndv;
+  vec3 backlit = mix(sqrt(base), vec3(1.0, 0.96, 0.88), 0.30);
+  c = mix(c, backlit, pow(e, 1.85) * (0.66 - 0.36 * recess));
 
-  // Subtle gummy-mold micro-dimple & wet sugar sparkle
+  // Curved candy-studio overhead softbox & bouncy wet-jelly clearcoat highlights
+  vec3 r = reflect(-s.v, s.n);
+  float softbox = sstep(-0.74, -0.20, r.x) * (1.0 - sstep(0.10, 0.48, r.x))
+                * sstep(0.18, 0.52, r.y) * (1.0 - sstep(0.84, 0.98, r.y));
+  float rimStrip = sstep(0.42, 0.58, r.x) * (1.0 - sstep(0.76, 0.90, r.x)) * sstep(-0.32, 0.76, r.y);
+  float coatFres = 0.05 + 0.95 * pow(e, 3.3);
+  c = mix(c, mix(backlit, vec3(1.0, 0.99, 0.98), 0.62), coatFres * (0.48 - 0.25 * recess));
+
+  // Subtle gummy-mold micro-dimple + crisp wet sugar-glaze reflections
   float micro = vnoise2(s.canvas * 14.0 + s.on.xy * 4.0 + s.seed);
-  c *= 0.96 + 0.08 * micro;
-  c += vec3(0.9, 0.92, 0.96) * blinn(s.n, s.v, 110.0) * 0.42;
+  c *= 0.97 + 0.06 * micro;
+  c += vec3(1.0, 0.99, 0.97) * (softbox * 0.56 + rimStrip * 0.32) * (1.0 - 0.48 * recess);
+  c += vec3(1.0, 0.99, 0.98) * (blinn(s.n, s.v, 190.0) * 0.92 + blinn(s.n, s.v, 36.0) * 0.24) * (1.0 - 0.42 * recess);
   return c;
 }`,
   ink: { ...baseInk, color: [0.68, 0.12, 0.20], color2: [0.76, 0.42, 0.05], width: 0.45, opacity: 0.12, softness: 1.4 },

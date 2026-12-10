@@ -525,6 +525,10 @@
           "style": "glass",
           "visible": true
         },
+        "IONS": {
+          "style": "glass",
+          "visible": true
+        },
         "J": {
           "style": "glass",
           "visible": true
@@ -580,6 +584,10 @@
           "visible": true
         },
         "I": {
+          "style": "coral",
+          "visible": true
+        },
+        "IONS": {
           "style": "coral",
           "visible": true
         },

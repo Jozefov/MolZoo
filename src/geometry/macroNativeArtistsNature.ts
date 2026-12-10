@@ -19,6 +19,7 @@ import {
   vAdd,
   vCross,
   vDot,
+  vLen,
   vLerp,
   vMul,
   vNorm,
@@ -1135,4 +1136,475 @@ export function buildMacroPainterNative(
   }
 
   return null;
+}
+
+// =========================================================================
+// 7. SMOOTH ELASTIC APPLE SILICONE & GUMMY BEAR (`silicone`, `gummy`):
+//    Hyper-smooth C2 Catmull-Rom capsule rails with hemispherical dome caps,
+//    rhythmic bouncy nucleotide swells, and taut elastic twin-pillow / jelly-bean
+//    base-pair bridges (ZERO boxy Lego slabs, ZERO flat-cut hollow pipe ends!).
+// =========================================================================
+function subdivideCatmullRom(pts: V3[], subPerSeg: number): V3[] {
+  const n = pts.length;
+  if (n < 2 || subPerSeg <= 1) return pts;
+  const out: V3[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(n - 1, i + 2)];
+    for (let s = 0; s < subPerSeg; s++) {
+      const f = s / subPerSeg;
+      const f2 = f * f;
+      const f3 = f2 * f;
+      const evalC = (a: number, b: number, c: number, d: number) =>
+        0.5 * (2 * b + (-a + c) * f + (2 * a - 5 * b + 4 * c - d) * f2 + (-a + 3 * b - 3 * c + d) * f3);
+      out.push([
+        evalC(p0[0], p1[0], p2[0], p3[0]),
+        evalC(p0[1], p1[1], p2[1], p3[1]),
+        evalC(p0[2], p1[2], p2[2], p3[2]),
+      ]);
+    }
+  }
+  out.push(pts[n - 1]);
+  return out;
+}
+
+function baseLetterCode(ch: string): number {
+  const c = (ch || 'A').toUpperCase();
+  if (c === 'A') return 0;
+  if (c === 'T' || c === 'U') return 1;
+  if (c === 'G') return 2;
+  return 3;
+}
+
+function complementBaseCode(ch: string): number {
+  const c = (ch || 'A').toUpperCase();
+  if (c === 'A') return 1; // T / U
+  if (c === 'T' || c === 'U') return 0; // A
+  if (c === 'G') return 3; // C
+  return 2; // G
+}
+
+function addElasticCapsuleTube(
+  b: MacroMeshBuilder,
+  pts: V3[],
+  segs: number,
+  ss: number,
+  pid: number,
+  entityIdx: number,
+  opts: {
+    radiusFn: (f: number, ang: number) => number;
+    elliptical?: [number, number];
+    hints?: V3[];
+    elem?: [number, number, number, number];
+    hetW?: (f: number, ang: number) => number;
+    acrossFn?: (f: number, ang: number) => number;
+    aoFn?: (f: number, ang: number) => number;
+  },
+): void {
+  const M = pts.length;
+  if (M < 2) return;
+  const [ex, ey] = opts.elliptical ?? [1, 1];
+  const elem = opts.elem ?? [0.5, 0.5, 0.5, 0];
+  const capRings = 5;
+  const stride = segs + 1;
+
+  // Build parallel-transport frames cleanly along the upsampled spine
+  const tans: V3[] = new Array(M);
+  const uAxes: V3[] = new Array(M);
+  const vAxes: V3[] = new Array(M);
+  let [uAx, vAx] = basisFromDir(vSub(pts[1], pts[0]), opts.hints?.[0]);
+  for (let i = 0; i < M; i++) {
+    const tan = vNorm(
+      i === 0 ? vSub(pts[1], pts[0]) : i === M - 1 ? vSub(pts[M - 1], pts[M - 2]) : vSub(pts[i + 1], pts[i - 1]),
+    );
+    if (opts.hints?.[i]) {
+      const h = opts.hints[i];
+      const proj = vSub(h, vMul(tan, vDot(h, tan)));
+      if (vLen(proj) > 1e-4) {
+        const cand = vNorm(proj);
+        uAx = vDot(cand, uAx) < 0 ? vMul(cand, -1) : cand;
+        vAx = vNorm(vCross(tan, uAx));
+      }
+    } else {
+      const proj = vSub(uAx, vMul(tan, vDot(uAx, tan)));
+      if (vLen(proj) > 1e-4) {
+        uAx = vNorm(proj);
+        vAx = vNorm(vCross(tan, uAx));
+      } else {
+        [uAx, vAx] = basisFromDir(tan);
+      }
+    }
+    tans[i] = tan;
+    uAxes[i] = uAx;
+    vAxes[i] = vAx;
+  }
+
+  const vStart = b.P.length / 3;
+  const triStart = b.IDX.length;
+  let totalRings = 0;
+
+  const emitRing = (
+    ctr: V3,
+    uA: V3,
+    vA: V3,
+    tan: V3,
+    f: number,
+    rMul: number,
+    zShift: number,
+    aoExtra = 0,
+  ) => {
+    const cPos = zShift !== 0 ? vAdd(ctr, vMul(tan, zShift)) : ctr;
+    for (let j = 0; j <= segs; j++) {
+      const ang = ((j % segs) / segs) * Math.PI * 2;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const r = Math.max(0.005, opts.radiusFn(f, ang) * rMul);
+      const off = vAdd(vMul(uA, ca * r * ex), vMul(vA, sa * r * ey));
+      const nrm = vNorm(vAdd(vMul(uA, ca / Math.max(0.18, ex)), vMul(vA, sa / Math.max(0.18, ey))));
+      const pos = vAdd(cPos, off);
+      const hw = opts.hetW ? opts.hetW(f, ang) : 0.2;
+      const across = opts.acrossFn ? opts.acrossFn(f, ang) : hw * 0.85;
+      const ao = Math.min(0.65, (opts.aoFn ? opts.aoFn(f, ang) : 0.14) + aoExtra);
+      b.pushV(pos, nrm, tan, ss, f, across, pid, entityIdx, 1, [ao, ao, ao * 0.72, hw], elem, 0, f);
+    }
+    totalRings++;
+  };
+
+  // Start silky hemispherical dome cap (pole -> equator at i = 0)
+  const rStartAvg = opts.radiusFn(0, 0) * Math.min(ex, ey);
+  for (let k = capRings; k >= 1; k--) {
+    const theta = (k / capRings) * (Math.PI * 0.5);
+    const rMul = k === capRings ? 0.004 : Math.cos(theta);
+    const zShift = -Math.sin(theta) * rStartAvg * 0.92;
+    emitRing(pts[0], uAxes[0], vAxes[0], tans[0], 0, rMul, zShift, 0);
+  }
+
+  // Smooth elastic body rings
+  for (let i = 0; i < M; i++) {
+    emitRing(pts[i], uAxes[i], vAxes[i], tans[i], i / (M - 1), 1.0, 0, 0);
+  }
+
+  // End silky hemispherical dome cap (equator at i = M - 1 -> pole)
+  const rEndAvg = opts.radiusFn(1, 0) * Math.min(ex, ey);
+  for (let k = 1; k <= capRings; k++) {
+    const theta = (k / capRings) * (Math.PI * 0.5);
+    const rMul = k === capRings ? 0.004 : Math.cos(theta);
+    const zShift = Math.sin(theta) * rEndAvg * 0.92;
+    emitRing(pts[M - 1], uAxes[M - 1], vAxes[M - 1], tans[M - 1], 1, rMul, zShift, 0);
+  }
+
+  for (let i = 0; i < totalRings - 1; i++) {
+    for (let j = 0; j < segs; j++) {
+      const a = vStart + i * stride + j;
+      b.IDX.push(a, a + 1, a + stride, a + 1, a + stride + 1, a + stride);
+    }
+  }
+  b.recomputeNormals(vStart, totalRings * stride, triStart, totalRings, stride);
+}
+
+function fairCurvePts(pts: V3[], passes: number): V3[] {
+  if (pts.length < 3 || passes <= 0) return pts;
+  let cur = pts;
+  for (let p = 0; p < passes; p++) {
+    const next: V3[] = [cur[0]];
+    for (let i = 1; i < cur.length - 1; i++) {
+      const a = cur[i - 1], m = cur[i], c = cur[i + 1];
+      next.push([
+        0.25 * a[0] + 0.5 * m[0] + 0.25 * c[0],
+        0.25 * a[1] + 0.5 * m[1] + 0.25 * c[1],
+        0.25 * a[2] + 0.5 * m[2] + 0.25 * c[2],
+      ]);
+    }
+    next.push(cur[cur.length - 1]);
+    cur = next;
+  }
+  return cur;
+}
+
+export function buildMacroElastic(
+  motifs: MacroMotifs,
+  isGummy: boolean,
+  seed: number,
+  artOn: boolean,
+): MeshData {
+  const b = new MacroMeshBuilder();
+  const lodScale = Math.max(0.76, Math.min(1.0, 0.72 + 0.28 * motifs.lod));
+  const tubeSegs = motifs.lod < 0.48 ? 12 : motifs.lod < 0.72 ? 16 : 22;
+  const rungSegs = motifs.lod < 0.48 ? 12 : motifs.lod < 0.72 ? 16 : 20;
+  const artMul = artOn ? 1.16 : 1.0;
+
+  // ---- 1) DNA & RNA: Apple-Smooth Faired Elastic Helical Rails + Plump Bouncy Twin-Pillow Rungs ----
+  // Keep a lookup from raw sugar anchor positions -> smoothed rail spine positions so every
+  // elastic base-pair bridge docks dead-center inside the silky faired backbone rail with zero gaps!
+  const railBaseR = (isGummy ? 1.44 : 1.32) * lodScale * artMul;
+  const railSnaps: { raw: V3; smooth: V3 }[] = [];
+
+  for (const rail of motifs.rails) {
+    if (rail.spine.length < 2) continue;
+    const rawPts = rail.spine.map((s) => s.pos);
+    // 2 passes of Laplacian curve-fairing eliminate jagged sugar-pucker zig-zags while preserving
+    // true helical pitch and 3D fold -> molten Apple liquid-silicone / smooth gummy curves!
+    const fairedPts = fairCurvePts(rawPts, 2);
+    for (let i = 0; i < rawPts.length; i++) {
+      railSnaps.push({ raw: rawPts[i], smooth: fairedPts[i] });
+    }
+    const subStep = motifs.lod < 0.5 ? 2 : 3;
+    const smoothPts = subdivideCatmullRom(fairedPts, subStep);
+    const ntCount = Math.max(2, Math.round(rail.spine.length / 2));
+    // Subtle, silky elastic breathing pulse (no bumpy jitter!)
+    const swellAmp = isGummy ? (artOn ? 0.13 : 0.085) : (artOn ? 0.10 : 0.055);
+    const railElem: [number, number, number, number] = [0.5, rail.isRna ? 3.0 : 2.0, 0.5, 0];
+
+    addElasticCapsuleTube(b, smoothPts, tubeSegs, 0, b.nextPiece(), rail.entityIdx, {
+      radiusFn: (f) => {
+        const pulse = 1.0 + swellAmp * Math.cos(f * ntCount * Math.PI * 1.0);
+        const endSoft = 0.92 + 0.08 * Math.sin(Math.min(1, Math.max(0, f)) * Math.PI);
+        return railBaseR * pulse * endSoft;
+      },
+      elem: railElem,
+      hetW: (f) => 0.11 + 0.06 * Math.sin(f * Math.PI),
+      acrossFn: () => 0.14,
+      aoFn: () => 0.09,
+    });
+  }
+
+  const snapToFairedRail = (p: V3): V3 => {
+    let bestD2 = 16.0;
+    let bestP = p;
+    for (let i = 0; i < railSnaps.length; i++) {
+      const r = railSnaps[i].raw;
+      const dx = r[0] - p[0], dy = r[1] - p[1], dz = r[2] - p[2];
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestP = railSnaps[i].smooth;
+      }
+    }
+    return bestP;
+  };
+
+  // Paired & unpaired plump elastic twin-pillow / jelly-bean rungs
+  const bpStep = motifs.basePairs.length > 260 ? 2 : 1;
+  for (let bi = 0; bi < motifs.basePairs.length; bi += bpStep) {
+    const bp = motifs.basePairs[bi];
+    const codeA = baseLetterCode(bp.oneLetter);
+    const codeB = complementBaseCode(bp.oneLetter);
+    const isRnaVal = bp.isRna ? 3.0 : 2.0;
+    // Playful "jumpy" elastic bounce rhythm along the ladder (amplified in Art mode!)
+    const jumpWave = Math.sin(bi * 1.45 + seed * 0.7);
+    const bounceVar = 1.0 + (artOn ? 0.15 : 0.065) * jumpWave;
+    const tightScale = Math.min(1.0, Math.max(0.65, bp.length / 13.4)) * lodScale;
+    const pid = b.nextPiece();
+
+    if (bp.isPaired) {
+      const anchorA = snapToFairedRail(bp.pA);
+      const anchorB = snapToFairedRail(bp.pB);
+      const chord = vSub(anchorB, anchorA);
+      const chordLen = Math.max(3.5, vLen(chord));
+      const dir = vNorm(chord);
+      // Dock cleanly into the inner half of each faired rail so there is ZERO gap and a lush molded meniscus!
+      const inset = Math.min(chordLen * 0.12, railBaseR * 0.30);
+      const startP = vAdd(anchorA, vMul(dir, inset));
+      const endP = vSub(anchorB, vMul(dir, inset));
+      const chordMid = vLerp(startP, endP, 0.5);
+      // Add subtle elastic spring arch along `bp.normal` when Art mode is active for joyful "jumpy" bounce!
+      const springArch = vMul(bp.normal, (artOn ? 0.55 : 0.18) * jumpWave * lodScale);
+      const ctrlP = vAdd(vLerp(chordMid, bp.mid, 1.15), springArch);
+
+      const evalBez = (u: number): V3 => {
+        const om = 1 - u;
+        return [
+          om * om * startP[0] + 2 * om * u * ctrlP[0] + u * u * endP[0],
+          om * om * startP[1] + 2 * om * u * ctrlP[1] + u * u * endP[1],
+          om * om * startP[2] + 2 * om * u * ctrlP[2] + u * u * endP[2],
+        ];
+      };
+      const evalTan = (u: number): V3 => {
+        const om = 1 - u;
+        return vNorm([
+          2 * om * (ctrlP[0] - startP[0]) + 2 * u * (endP[0] - ctrlP[0]),
+          2 * om * (ctrlP[1] - startP[1]) + 2 * u * (endP[1] - ctrlP[1]),
+          2 * om * (ctrlP[2] - startP[2]) + 2 * u * (endP[2] - ctrlP[2]),
+        ]);
+      };
+
+      // Lush, plump, Apple-smooth twin-pillow elastomer bridge profile:
+      // Smooth rounded meniscus at both rails -> full bouncy pillow domes -> supple elastic waist!
+      const waistW = isGummy ? (artOn ? 0.72 : 0.68) : (artOn ? 0.62 : 0.58);
+      const waistT = isGummy ? (artOn ? 0.70 : 0.66) : (artOn ? 0.60 : 0.56);
+      const stations: [number, number, number, number, number][] = [
+        // [u, widthMul (binormal), thickMul (normal), ao, hetW]
+        [0.00, 0.02,   0.02,   0.22, 0.16],
+        [0.03, 0.68,   0.74,   0.18, 0.24],
+        [0.07, 0.86,   0.88,   0.14, 0.42],
+        [0.13, 0.96,   0.94,   0.10, 0.72],
+        [0.21, 1.06,   1.02,   0.07, 0.90],
+        [0.28, 1.10,   1.05,   0.06, 0.96], // Lush bouncy cushion A crest
+        [0.36, 1.03,   0.98,   0.08, 0.94],
+        [0.43, 0.84,   0.82,   0.15, 0.88],
+        [0.47, waistW + 0.08, waistT + 0.08, 0.21, 0.82],
+        [0.50, waistW, waistT, 0.24, 0.78], // Supple elastic waist pinch!
+        [0.53, waistW + 0.08, waistT + 0.08, 0.21, 0.82],
+        [0.57, 0.84,   0.82,   0.15, 0.88],
+        [0.64, 1.03,   0.98,   0.08, 0.94],
+        [0.72, 1.10,   1.05,   0.06, 0.96], // Lush bouncy cushion B crest
+        [0.79, 1.06,   1.02,   0.07, 0.90],
+        [0.87, 0.96,   0.94,   0.10, 0.72],
+        [0.93, 0.86,   0.88,   0.14, 0.42],
+        [0.97, 0.68,   0.74,   0.18, 0.24],
+        [1.00, 0.02,   0.02,   0.22, 0.16],
+      ];
+
+      // Plump pillow dimensions: generous width + juicy thickness while keeping crisp airy light gaps on 3.4 A B-DNA pitch!
+      const maxWidthR = (isGummy ? 1.88 : 1.72) * tightScale * bounceVar * (artOn ? 1.08 : 1.0);
+      const maxThickR = Math.min(1.26, (isGummy ? 1.18 : 1.08) * tightScale * bounceVar * (artOn ? 1.06 : 1.0));
+      const purineBiasA = bp.isPurine ? 1.05 : 0.96;
+      const purineBiasB = bp.isPurine ? 0.96 : 1.05;
+
+      const stride = rungSegs + 1;
+      const vStart = b.P.length / 3;
+      const triStart = b.IDX.length;
+
+      for (let si = 0; si < stations.length; si++) {
+        const [u, wMul, tMul, ao, hetW] = stations[si];
+        const cPos = evalBez(u);
+        const tan = evalTan(u);
+        const nProj = vSub(bp.normal, vMul(tan, vDot(bp.normal, tan)));
+        const nAx = vLen(nProj) > 1e-4 ? vNorm(nProj) : basisFromDir(tan)[0];
+        const bAx = vNorm(vCross(tan, nAx));
+        const asym = u < 0.5 ? purineBiasA : purineBiasB;
+        const rw = Math.max(0.005, maxWidthR * wMul * asym);
+        const rh = Math.max(0.005, maxThickR * tMul);
+        const elemCode = u < 0.5 ? codeA : codeB;
+        const elem: [number, number, number, number] = [0.5, isRnaVal, elemCode / 3.0, 0];
+
+        for (let j = 0; j <= rungSegs; j++) {
+          const ang = ((j % rungSegs) / rungSegs) * Math.PI * 2;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          // Apple Industrial Design superellipse squircle cushion!
+          const sq = 1.0 + 0.045 * Math.cos(ang * 4);
+          const off = vAdd(vMul(bAx, ca * rw * sq), vMul(nAx, sa * rh * sq));
+          const nrm = vNorm(vAdd(vMul(bAx, ca / Math.max(0.15, rw)), vMul(nAx, sa / Math.max(0.15, rh))));
+          const pos = vAdd(cPos, off);
+          b.pushV(pos, nrm, tan, 2, u, hetW * 0.9, pid, bp.entityIdx, 1, [ao, ao, ao * 0.68, hetW], elem, 0, u);
+        }
+      }
+
+      for (let si = 0; si < stations.length - 1; si++) {
+        for (let j = 0; j < rungSegs; j++) {
+          const a = vStart + si * stride + j;
+          b.IDX.push(a, a + 1, a + stride, a + 1, a + stride + 1, a + stride);
+        }
+      }
+      b.recomputeNormals(vStart, stations.length * stride, triStart, stations.length, stride);
+    } else {
+      // Unpaired base (tRNA loops, riboswitch bulges, G-quadruplexes): plump glossy jelly-bean droplet!
+      const anchorA = snapToFairedRail(bp.pA);
+      const dir = vLen(vSub(bp.pB, anchorA)) > 0.25 ? vNorm(vSub(bp.pB, anchorA)) : bp.dir;
+      const inset = Math.min(bp.length * 0.14, railBaseR * 0.30);
+      const startP = vAdd(anchorA, vMul(dir, inset));
+      const tipP = vAdd(bp.pB, vMul(dir, 1.05 * lodScale));
+      const maxW = (isGummy ? 1.62 : 1.48) * lodScale * bounceVar;
+      const maxH = Math.min(1.12, (isGummy ? 1.06 : 0.96) * lodScale * bounceVar);
+      const elem: [number, number, number, number] = [0.5, isRnaVal, codeA / 3.0, 0];
+
+      const dropStations: [number, number, number, number, number][] = [
+        [0.00, 0.02,  0.02,  0.22, 0.16],
+        [0.05, 0.64,  0.68,  0.18, 0.28],
+        [0.14, 0.78,  0.78,  0.14, 0.56],
+        [0.32, 0.98,  0.94,  0.09, 0.84],
+        [0.54, 1.10,  1.04,  0.06, 0.96],
+        [0.72, 1.05,  0.98,  0.07, 0.96],
+        [0.84, 0.88,  0.84,  0.08, 0.94],
+        [0.92, 0.64,  0.60,  0.10, 0.92],
+        [0.97, 0.36,  0.34,  0.11, 0.90],
+        [1.00, 0.015, 0.015, 0.11, 0.88],
+      ];
+
+      const stride = rungSegs + 1;
+      const vStart = b.P.length / 3;
+      const triStart = b.IDX.length;
+      const nProj = vSub(bp.normal, vMul(dir, vDot(bp.normal, dir)));
+      const nAx = vLen(nProj) > 1e-4 ? vNorm(nProj) : basisFromDir(dir)[0];
+      const bAx = vNorm(vCross(dir, nAx));
+
+      for (let si = 0; si < dropStations.length; si++) {
+        const [u, wMul, tMul, ao, hetW] = dropStations[si];
+        const cPos = vLerp(startP, tipP, u);
+        const rw = Math.max(0.005, maxW * wMul);
+        const rh = Math.max(0.005, maxH * tMul);
+        for (let j = 0; j <= rungSegs; j++) {
+          const ang = ((j % rungSegs) / rungSegs) * Math.PI * 2;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const off = vAdd(vMul(bAx, ca * rw), vMul(nAx, sa * rh));
+          const nrm = vNorm(vAdd(vMul(bAx, ca / Math.max(0.15, rw)), vMul(nAx, sa / Math.max(0.15, rh))));
+          b.pushV(vAdd(cPos, off), nrm, dir, 2, u, hetW * 0.9, pid, bp.entityIdx, 1, [ao, ao, ao * 0.68, hetW], elem, 0, u);
+        }
+      }
+      for (let si = 0; si < dropStations.length - 1; si++) {
+        for (let j = 0; j < rungSegs; j++) {
+          const a = vStart + si * stride + j;
+          b.IDX.push(a, a + 1, a + stride, a + 1, a + stride + 1, a + stride);
+        }
+      }
+      b.recomputeNormals(vStart, dropStations.length * stride, triStart, dropStations.length, stride);
+    }
+  }
+
+  // ---- 2) PROTEINS: Silky Faired Bouncy Coiled α-Helices, Inflated Cushion β-Strands & Supple Loops ----
+  for (const hx of motifs.helices) {
+    if (hx.spine.length < 2) continue;
+    const faired = fairCurvePts(hx.spine.map((s) => s.pos), 1);
+    const smoothPts = subdivideCatmullRom(faired, motifs.lod < 0.55 ? 2 : 3);
+    const turns = Math.max(1, hx.turns.length);
+    const baseR = (isGummy ? 1.54 : 1.42) * lodScale * artMul;
+    addElasticCapsuleTube(b, smoothPts, tubeSegs, 1, b.nextPiece(), hx.entityIdx, {
+      radiusFn: (f) => {
+        const bounce = 1.0 + (isGummy ? 0.12 : 0.085) * Math.sin(f * turns * Math.PI * 2);
+        const taper = 0.88 + 0.12 * Math.sin(f * Math.PI);
+        return baseR * bounce * taper;
+      },
+      hetW: (f) => 0.78 + 0.16 * Math.sin(f * Math.PI),
+      acrossFn: () => 0.84,
+      aoFn: () => 0.10,
+    });
+  }
+
+  for (const st of motifs.strands) {
+    if (st.spine.length < 2) continue;
+    const faired = fairCurvePts(st.spine.map((s) => s.pos), 1);
+    const smoothPts = subdivideCatmullRom(faired, 2);
+    const hints = smoothPts.map((_, idx) => {
+      const src = Math.min(st.spine.length - 1, Math.floor((idx / Math.max(1, smoothPts.length - 1)) * (st.spine.length - 1)));
+      return st.spine[src].binormal;
+    });
+    const baseR = (isGummy ? 1.16 : 1.05) * lodScale * artMul;
+    addElasticCapsuleTube(b, smoothPts, tubeSegs, 2, b.nextPiece(), st.entityIdx, {
+      radiusFn: (f) => {
+        const swell = 0.84 + 0.22 * Math.sin(f * Math.PI);
+        return baseR * swell;
+      },
+      elliptical: [1.58, 0.74],
+      hints,
+      hetW: (f) => 0.52 + 0.16 * Math.sin(f * Math.PI),
+      acrossFn: () => 0.64,
+      aoFn: () => 0.11,
+    });
+  }
+
+  for (const lp of motifs.loops) {
+    if (lp.spine.length < 2) continue;
+    const faired = fairCurvePts(lp.spine.map((s) => s.pos), 1);
+    const smoothPts = subdivideCatmullRom(faired, motifs.lod < 0.55 ? 1 : 2);
+    const baseR = (isGummy ? 0.96 : 0.86) * lodScale * artMul;
+    addElasticCapsuleTube(b, smoothPts, Math.max(10, tubeSegs - 4), 0, b.nextPiece(), lp.entityIdx, {
+      radiusFn: (f) => baseR * (0.95 + 0.07 * Math.sin(f * Math.PI * 3)),
+      hetW: () => 0.16,
+      acrossFn: () => 0.20,
+      aoFn: () => 0.12,
+    });
+  }
+
+  return b.finish();
 }

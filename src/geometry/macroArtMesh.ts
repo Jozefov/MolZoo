@@ -41,6 +41,7 @@ import {
   buildMacroWood,
   buildMacroBotanical,
   buildMacroPainterNative,
+  buildMacroElastic,
 } from './macroNativeArtistsNature';
 import { buildFurMesh } from './furMesh';
 import { buildCoralMesh } from './coralMesh';
@@ -612,6 +613,24 @@ export function buildMacroLayerMesh(
             sm = buildChildrenMesh(proxy, { ...(style.children ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
           }
           parts.push(transformMesh(sm, ctr, invScale, polymerEnts[0].index));
+        }
+      } else if (style.id === 'silicone' || style.id === 'gummy') {
+        // Dedicated Apple-smooth elastic capsule & twin-pillow jelly-bean builder for Silicone & Gummy Bear!
+        const motifs = extractMacroMotifs(mol, polymerEnts);
+        const hasMotifs =
+          motifs.helices.length > 0 ||
+          motifs.strands.length > 0 ||
+          motifs.loops.length > 0 ||
+          motifs.rails.length > 0;
+        if (hasMotifs) {
+          parts.push(buildMacroElastic(motifs, style.id === 'gummy', ctx.seed, artOn));
+        } else {
+          parts.push(
+            mergeMeshData([
+              buildProteinRibbon(mol, { entityIndices: polyIds, scale: 1.18, plump: true }),
+              buildNucleicMesh(mol, { entityIndices: polyIds, scale: 1.15, plump: true }),
+            ]),
+          );
         }
       } else {
         // Native Protein Ribbon + Nucleic Base-Pair Ladder!

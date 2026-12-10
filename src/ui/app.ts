@@ -1475,7 +1475,20 @@ export class App {
     const prev = this.entityOverrides[entityId] ?? {};
     const next: EntityRenderConfig = { ...prev, ...extra };
     if (styleId === null) delete next.style;
-    else if (styleId) next.style = getStyle(styleId);
+    else if (styleId) {
+      next.style = getStyle(styleId);
+      // When applying an artistic style to an entity while global scheme is auto-scientific (`base`/`plddt`),
+      // default that entity to `style` so the chosen artistic palette shines immediately.
+      if (
+        !extra.colorScheme &&
+        styleId !== 'normal' &&
+        styleId !== 'surface' &&
+        !next.colorScheme &&
+        (this.settings.colorScheme === 'base' || this.settings.colorScheme === 'plddt')
+      ) {
+        next.colorScheme = 'style';
+      }
+    }
     this.entityOverrides[entityId] = next;
     // Also mirror into chainStyles for consistent target bar readout
     if (styleId !== undefined) {
@@ -1831,6 +1844,18 @@ export class App {
     if (this.molecule?.bio) {
       // Clear per-entity style overrides when applying one unified style to All
       for (const cfg of Object.values(this.entityOverrides)) delete cfg.style;
+      // When switching from default scientific Base/pLDDT view into any artistic style,
+      // switch back to Style colors so the artistic material palette appears immediately
+      // (the user can still re-enable Base/pLDDT from the Color bar at any time!).
+      if (
+        id !== 'normal' &&
+        id !== 'surface' &&
+        (this.settings.colorScheme === 'base' || this.settings.colorScheme === 'plddt')
+      ) {
+        this.settings.colorScheme = 'style';
+        for (const cfg of Object.values(this.entityOverrides)) delete cfg.colorScheme;
+        this.r.setParams({ colorScheme: 'style' });
+      }
       this.applyEntityOverrides();
     }
     if (this.molecule && Object.keys(this.chainAssign()).length) this.setChainStyles(null);

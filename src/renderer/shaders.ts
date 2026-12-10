@@ -193,8 +193,9 @@ void main(){
       }
     }
     vec3 sciLin = lin(sci);
-    float shadeScale = clamp(lum / max(0.18, dot(sciLin, vec3(0.2126, 0.7152, 0.0722))), 0.35, 1.75);
-    c = sciLin * mix(shadeScale, 0.78 + 0.35 * max(dot(n, normalize(KEY)), 0.0), 0.42);
+    float specHi = max(0.0, max(c.r, max(c.g, c.b)) - 0.90);
+    float shadeScale = clamp(lum / max(0.18, dot(sciLin, vec3(0.2126, 0.7152, 0.0722))), 0.38, 1.65);
+    c = sciLin * mix(shadeScale, 0.78 + 0.35 * max(dot(n, normalize(KEY)), 0.0), 0.42) + vec3(specHi * 0.62);
   }
   {
     vec3 on = normalize(vObjN) * (gl_FrontFacing ? 1.0 : -1.0);
