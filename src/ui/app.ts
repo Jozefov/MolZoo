@@ -644,7 +644,10 @@ export class App {
     const chainsStudioBtn = h('button', { type: 'button', class: 'chains-open-btn hidden', title: 'Customize per-chain styles, binding pockets, and multi-style mix recipes' }, 'Chains & Mix');
     chainsStudioBtn.addEventListener('click', () => this.openDrawer('chains'));
 
-    Object.assign(els, { facesBox, faces, asciiBox, ascii, asciiOut, artBox, art, modeSci, modeArt, repBtns, schemeBtns, hBtn, pocketQuickBtn, chainsStudioBtn });
+    const resetSceneBtn = h('button', { type: 'button', class: 'quiet reset-scene-btn hidden', title: 'Reset styles, chains, pockets, 3D form & camera back to default' }, 'Reset');
+    resetSceneBtn.addEventListener('click', () => this.resetScene());
+
+    Object.assign(els, { facesBox, faces, asciiBox, ascii, asciiOut, artBox, art, modeSci, modeArt, repBtns, schemeBtns, hBtn, pocketQuickBtn, chainsStudioBtn, resetSceneBtn });
     els.chainBox = h('div', { class: 'mode targets hidden', role: 'group', 'aria-label': 'Apply style to component' });
     els.colA = colA;
     els.colB = colB;
@@ -934,7 +937,7 @@ export class App {
       statement,
       h('div', { class: 'context' }, deformBox, colorBox, facesBox, asciiBox),
       styleBtns,
-      h('div', { class: 'bar' }, artBox, repBtns, schemeBtns, hBtn, pocketQuickBtn, chainsStudioBtn, els.chainBox, artWarn, deformWarn),
+      h('div', { class: 'bar' }, artBox, repBtns, schemeBtns, hBtn, pocketQuickBtn, chainsStudioBtn, els.chainBox, resetSceneBtn, artWarn, deformWarn),
     );
     return { top, dock, drawer, scrim };
   }
@@ -1081,6 +1084,24 @@ export class App {
       // Show "Chains & Mix" shortcut in bottom bar for multi-part structures or ligand-bound proteins (single-chain still accessible in More drawer!)
       const hasComplexParts = !!(bio && (visibleBioEntities.length >= 2 || bio.pockets.length > 0));
       this.els.chainsStudioBtn.classList.toggle('hidden', !hasComplexParts);
+    }
+    if (this.els.resetSceneBtn) {
+      const activeBioSample = CURATED_BIO_SAMPLES.find((s) => s.id === this.activeBioSampleId);
+      const defaultScheme: MacroColorScheme = activeBioSample?.defaultColorScheme ?? (bio?.isPredictedConfidence ? 'plddt' : 'style');
+      const hasEntityOv = Object.values(this.entityOverrides).some(
+        (o) => !!o.style || o.visible !== undefined || !!o.representation || !!o.colorScheme || !!o.colors,
+      );
+      const hasCustomState =
+        hasEntityOv ||
+        Object.keys(assigned).length > 0 ||
+        !!this.target ||
+        this.settings.representation !== 'auto' ||
+        (isMacro && (this.settings.colorScheme ?? 'style') !== defaultScheme) ||
+        (!isMacro && !!this.settings.showHydrogens) ||
+        !!this.settings.artMode ||
+        (cap.deformable && this.settings.deform > 0) ||
+        !!this.colorsFor(st.id);
+      this.els.resetSceneBtn.classList.toggle('hidden', !hasCustomState);
     }
     if (this.els.downloadStructBtn) {
       this.els.downloadStructBtn.textContent = isMacro ? 'Download .pdb' : 'Download .sdf';
@@ -1477,6 +1498,62 @@ export class App {
     this.refreshChainUI();
     this.refreshChainsStudio();
     this.refreshStyleUI();
+  }
+
+  /** Quiet one-click Reset: clears per-chain overrides, pockets, form, scheme, colors & camera back to a clean default view. */
+  resetScene() {
+    const m = this.molecule;
+    const bio = m?.bio;
+    const activeBioSample = CURATED_BIO_SAMPLES.find((s) => s.id === this.activeBioSampleId);
+    const defaultScheme: MacroColorScheme = activeBioSample?.defaultColorScheme ?? (bio?.isPredictedConfidence ? 'plddt' : 'style');
+
+    this.entityOverrides = {};
+    this.target = '';
+    if (m) {
+      const all = { ...(this.settings.chainStyles ?? {}) };
+      delete all[m.id];
+      this.settings.chainStyles = all;
+      const artAll = { ...(this.settings.chainArt ?? {}) };
+      delete artAll[m.id];
+      this.settings.chainArt = artAll;
+    }
+    this.settings.representation = 'auto';
+    this.settings.colorScheme = bio ? defaultScheme : 'style';
+    this.settings.artMode = false;
+    this.settings.deform = 0;
+    this.settings.showHydrogens = false;
+    if (this.settings.colors?.[this.settings.style]) {
+      const colors = { ...this.settings.colors };
+      delete colors[this.settings.style];
+      this.settings.colors = colors;
+    }
+
+    if (bio) {
+      // Re-apply default hidden entities (waters, buffer artifacts, optional pockets)
+      const defaults: Record<string, EntityRenderConfig> = {};
+      for (const e of bio.entities) {
+        if (e.kind === 'water' || e.isBufferArtifact || e.kind === 'pocket') {
+          defaults[e.id] = { visible: false };
+        }
+      }
+      this.r.setEntityConfigs(defaults);
+    } else {
+      this.r.setComponentStyles(null);
+      this.r.setComponentArt(null);
+    }
+    this.r.setParams({
+      representation: 'auto',
+      colorScheme: bio ? defaultScheme : 'style',
+      art: false,
+      deform: 0,
+      showHydrogens: false,
+      colors: null,
+    });
+    this.r.resetCamera();
+    this.refreshChainUI();
+    this.refreshChainsStudio();
+    this.refreshStyleUI();
+    this.saveSettings();
   }
 
   applyMixPreset(preset: ComplexMixPreset) {

@@ -369,6 +369,11 @@ input[type='checkbox'] { accent-color: var(--ink); padding: 0; }
   display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: middle;
 }
 .pocket-btn[aria-pressed='true'] { background: #c8345a; color: #fff; }
+.reset-scene-btn {
+  font-size: 12px; padding: 5px 11px; color: var(--muted);
+  border: 1px solid var(--line); background: rgba(255, 255, 255, 0.85);
+}
+.reset-scene-btn:hover { color: var(--ink); border-color: var(--line-strong); background: var(--field); }
 .chains-open-btn {
   background: var(--mod-tint, var(--field)); color: var(--mod-accent, var(--ink)); font-weight: 500;
 }

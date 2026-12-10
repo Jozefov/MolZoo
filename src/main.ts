@@ -128,6 +128,7 @@ const api = {
   getCamera: () => app.r.getCameraState(),
   setCamera: (c: CameraState) => app.r.setCameraState(c),
   resetCamera: () => app.r.resetCamera(),
+  resetScene: () => app.resetScene(),
   frameComponents: (ids: string[]) => app.r.frameComponents(ids),
   openZoo: async (zooKey?: ZooKey) => {
     await app.zoo.open(zooKey);
