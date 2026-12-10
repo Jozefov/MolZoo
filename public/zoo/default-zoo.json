@@ -480,6 +480,10 @@
           "style": "glass",
           "visible": true
         },
+        "IONS": {
+          "style": "glass",
+          "visible": true
+        },
         "J": {
           "style": "glass",
           "visible": true

@@ -86,11 +86,11 @@ vec3 shadeSurface(Surface s){
   if (s.ss > 3.5) {
     // ss = 4: Da Vinci carved wooden cogwheels & ornithopter wing struts in warm bistre wash + diagonal hatching
     float shade = clamp(1.0 - L + 0.35 * graze, 0.0, 1.0);
-    vec3 woodLit = mix(parchCol * 0.92, vec3(0.84, 0.66, 0.40), 0.55);
-    vec3 woodDk  = mix(inkCol, vec3(0.42, 0.24, 0.10), 0.5);
-    vec3 c = mix(woodLit, woodDk, smoothstep(0.15, 0.88, shade));
-    float h = leoHatch(vObjPos.xy * 3.8, 0.82, 0.22, 0.06, s.seed);
-    c = mix(c, inkCol, h * smoothstep(0.25, 0.75, shade) * 0.75);
+    vec3 woodLit = mix(parchCol * 0.96, vec3(0.86, 0.68, 0.42), 0.55);
+    vec3 woodDk  = mix(inkCol, vec3(0.46, 0.27, 0.12), 0.5);
+    vec3 c = mix(woodLit, woodDk, smoothstep(0.20, 0.90, shade));
+    float h = leoHatch(s.canvas * 1.45, 0.82, 0.22, 0.055, s.seed);
+    c = mix(c, inkCol, h * smoothstep(0.28, 0.78, shade) * 0.72);
     return lin(c);
   }
   if (s.ss > 2.5) {
@@ -99,21 +99,22 @@ vec3 shadeSurface(Surface s){
   }
 
   // Main molecule: luminous parchment-toned highlights -> warm bistre/chalk midtones -> left-handed 45-deg pen hatching!
-  float shade = clamp(1.0 - L + 0.48 * graze * graze, 0.0, 1.15);
-  vec3 litCol = mix(parchCol * 1.06, vec3(0.98, 0.94, 0.84), 0.45);
-  vec3 midCol = mix(parchCol * 0.72, inkCol * 1.65, 0.42);
-  vec3 dkCol  = mix(inkCol, midCol * 0.55, 0.35);
-  vec3 c = mix(litCol, midCol, smoothstep(0.20, 0.62, shade));
-  c = mix(c, dkCol, smoothstep(0.65, 1.05, shade));
-  c *= 0.94 + 0.10 * fbm2(vec2(X * 0.25, Y * 1.2) + s.seed);
+  // Uses scale-invariant s.canvas so Taxol (8 A) and 1TIM (36 A) get identical crisp Renaissance penwork!
+  float shade = clamp(1.0 - L + 0.42 * graze * graze, 0.0, 1.12);
+  vec3 litCol = mix(parchCol * 1.08, vec3(0.99, 0.96, 0.88), 0.50);
+  vec3 midCol = mix(parchCol * 0.80, inkCol * 1.65, 0.34);
+  vec3 dkCol  = mix(inkCol, midCol * 0.62, 0.38);
+  vec3 c = mix(litCol, midCol, smoothstep(0.26, 0.68, shade));
+  c = mix(c, dkCol, smoothstep(0.70, 1.08, shade));
+  c *= 0.95 + 0.08 * fbm2(s.canvas * 0.55 + s.seed);
 
   // Leonardo's signature left-handed diagonal parallel hatching (top-left to bottom-right!)
-  vec2 hp = vObjPos.xy * 2.6;
-  float h1 = leoHatch(hp, 0.80, 0.20, 0.058, s.seed) * smoothstep(0.16, 0.42, shade);
-  float h2 = leoHatch(hp, 0.92, 0.16, 0.048, s.seed + 5.0) * smoothstep(0.50, 0.74, shade);
-  float h3 = leoHatch(hp, -0.58, 0.22, 0.050, s.seed + 9.0) * smoothstep(0.76, 0.96, shade);
-  float ink = max(max(h1 * 0.80, h2 * 0.90), h3 * 0.85);
-  c = mix(c, inkCol, ink * 0.86);
+  vec2 hp = s.canvas * 1.12;
+  float h1 = leoHatch(hp, 0.80, 0.22, 0.052, s.seed) * smoothstep(0.22, 0.48, shade);
+  float h2 = leoHatch(hp, 0.92, 0.17, 0.044, s.seed + 5.0) * smoothstep(0.54, 0.78, shade);
+  float h3 = leoHatch(hp, -0.58, 0.23, 0.046, s.seed + 9.0) * smoothstep(0.80, 0.98, shade);
+  float ink = max(max(h1 * 0.76, h2 * 0.86), h3 * 0.82);
+  c = mix(c, inkCol, ink * 0.82);
   return lin(c);
 }`,
   ink: { ...baseInk, color: [0.19, 0.11, 0.05], color2: [0.32, 0.18, 0.08], width: 0.78, widthVar: 0.35, breaks: 0.06, double: 0.0, wobble: 0.7, softness: 0.24, frequency: 2.0 },

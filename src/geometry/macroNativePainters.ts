@@ -1207,7 +1207,7 @@ export function buildMacroPainterNative(
     // 11a) Aged Florentine rag-parchment Codex folio backdrop cleanly behind the biomolecule (`ss = 5`)!
     const folioW = Math.max(spanX * 1.48, R * 2.30);
     const folioH = Math.max(spanY * 1.48, R * 2.02);
-    const folioCtr = vAdd(ctr, vMul(viewZ, minZ - 0.55 * S));
+    const folioCtr = vAdd(ctr, vMul(viewZ, minZ - 0.95 * S));
     addPlate(folioCtr, viewX, viewY, folioW, folioH, 0.05 * S, 5, 0.5, pieceCursor++);
 
     // 11b) Precision Vitruvian compass circles, crosshair axes & 4 toothed wooden cogwheels evenly distributed!

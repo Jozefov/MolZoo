@@ -338,6 +338,19 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     });
   }
 
+  /** If the current camera is behind or edge-on to the canonical front (+frame.axes[2]), reset cleanly to the front. */
+  ensureFrontView(minDot = 0.28) {
+    const f = this.frame;
+    if (!f) return;
+    const dx = this.camera.position.x - this.controls.target.x;
+    const dy = this.camera.position.y - this.controls.target.y;
+    const dz = this.camera.position.z - this.controls.target.z;
+    const len = Math.hypot(dx, dy, dz) || 1;
+    const az = f.axes[2];
+    const cos = (dx * az[0] + dy * az[1] + dz * az[2]) / len;
+    if (cos < minDot) this.resetCamera();
+  }
+
   getCameraState(): CameraState {
     const p = this.camera.position, t = this.controls.target, u = this.camera.up;
     const r = (x: number) => Math.round(x * 1e4) / 1e4;

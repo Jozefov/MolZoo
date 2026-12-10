@@ -69,6 +69,10 @@ const GLASS_PRESETS: [string, string, string][] = [
 const SETTINGS_KEY = 'molart.small.settings.v2';
 const PENDING_KEY = 'molart.small.pending.v1';
 const camKey = (id: string) => `molart.small.camera.v1.${id}`;
+const FRONT_STAGED_STYLES = new Set([
+  'dimsum', 'davinci', 'warhol', 'children', 'kompot', 'borneo',
+  'spaghetti', 'christmas', 'halloween', 'valentine', 'easter',
+]);
 
 const store = {
   get<T>(k: string): T | null {
@@ -2281,6 +2285,9 @@ export class App {
     const cam = store.get<CameraState>(camKey(m.id));
     if (cam && MolartRenderer.validCamera(cam)) this.r.setCameraState(cam);
     else if (cam) store.set(camKey(m.id), null);
+    if (FRONT_STAGED_STYLES.has(this.settings.style)) {
+      this.r.ensureFrontView();
+    }
     this.r.setStyle(getStyle(this.settings.style), {
       seed: this.settings.seed,
       deform: this.settings.deform,
@@ -2486,6 +2493,9 @@ export class App {
       this.r.setParams({ colorScheme: 'style' });
     }
     this.r.setStyle(st, { colors: this.colorParam(st.id), deform: this.settings.deform });
+    if (FRONT_STAGED_STYLES.has(st.id)) {
+      this.r.ensureFrontView();
+    }
     this.applyChainStyles();
     this.refreshChainUI();
     this.refreshStyleUI();

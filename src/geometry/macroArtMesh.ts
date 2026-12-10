@@ -553,7 +553,7 @@ export function buildMacroLayerMesh(
           if (style.mesh === 'dimsum') {
             nativeMesh = buildMacroDimSum(motifs, ctx.seed, ctx.frameAxes);
           } else if (style.mesh === 'spaghetti') {
-            nativeMesh = buildMacroSpaghetti(motifs, ctx.seed, ctx.frameAxes[1]);
+            nativeMesh = buildMacroSpaghetti(motifs, ctx.seed, ctx.frameAxes);
           } else if (style.mesh === 'kompot') {
             nativeMesh = buildMacroKompot(motifs, ctx.seed, ctx.frameAxes);
           } else if (style.mesh === 'slovakfolk') {
