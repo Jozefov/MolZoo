@@ -75,6 +75,7 @@ export function buildBotanicalMesh(mol: Molecule, options: BotanicalOptions = {}
   const stemR = options.stemRadius ?? 0.13;
   const leafDensity = options.leafDensity ?? 1.15;
   const bloomScale = options.bloomScale ?? 1.05;
+  const viewX: V = norm(options.frameAxes?.[0] ?? [1, 0, 0]);
   const viewY: V = norm(options.frameAxes?.[1] ?? [0, 1, 0]);
   const viewZ: V = norm(options.frameAxes?.[2] ?? [0, 0, 1]);
   const showH = options.showHydrogens ?? (mol.heavyAtomCount <= 2);
@@ -572,8 +573,11 @@ export function buildBotanicalMesh(mol: Molecule, options: BotanicalOptions = {}
     const sc = (isBud ? 0.82 : 1.02 + 0.34 * hash(placedRoses.length * 37 + seed)) * bloomScale;
     const tiltDir = norm(
       add(
-        mul(viewZ, 0.78),
-        [(hash(placedRoses.length * 13 + seed) - 0.5) * 0.58, (hash(placedRoses.length * 29 + seed) - 0.5) * 0.58, 0.25],
+        mul(viewZ, 0.92),
+        add(
+          mul(viewX, (hash(placedRoses.length * 13 + seed) - 0.5) * 0.48),
+          mul(viewY, (hash(placedRoses.length * 29 + seed) - 0.5) * 0.48),
+        ),
       ),
     );
     addBloomingRose(anc.p, tiltDir, sc, isBud, pieceCursor++, anc.comp, anc.atomIdx);

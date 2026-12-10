@@ -70,8 +70,14 @@ const SETTINGS_KEY = 'molart.small.settings.v2';
 const PENDING_KEY = 'molart.small.pending.v1';
 const camKey = (id: string) => `molart.small.camera.v1.${id}`;
 const FRONT_STAGED_STYLES = new Set([
-  'dimsum', 'davinci', 'warhol', 'children', 'kompot', 'borneo',
-  'spaghetti', 'christmas', 'halloween', 'valentine', 'easter',
+  'botanical', 'terrarium', 'coral', 'borneo',
+  'dimsum', 'spaghetti', 'kompot',
+  'slovakfolk', 'cicmany',
+  'christmas', 'halloween', 'valentine', 'easter',
+  'children', 'toon',
+  'klimt', 'vangogh', 'monet', 'dali', 'picasso', 'hokusai', 'sumie',
+  'davinci', 'schiele', 'okeeffe', 'matisse', 'kandinsky', 'mondrian',
+  'pollock', 'warhol', 'basquiat',
 ]);
 
 const store = {

@@ -587,6 +587,10 @@
           "style": "coral",
           "visible": true
         },
+        "IONS": {
+          "style": "coral",
+          "visible": true
+        },
         "J": {
           "style": "coral",
           "visible": true

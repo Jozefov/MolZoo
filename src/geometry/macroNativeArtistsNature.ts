@@ -1325,7 +1325,9 @@ export function buildMacroBotanical(motifs: MacroMotifs, seed: number, frameAxes
 
   // Helper: Silky 4-whorl Cinema4D English Garden Rose (`ss = 2`, broad rounded cupped recurved petals matching Taxol!)
   const addEnglishRose = (ctr: V3, up: V3, scale: number, isBud: boolean, salt: number) => {
-    const faceUp = vNorm(vAdd(vNorm(up), vMul(viewZ, 0.95)));
+    let uDir = vNorm(up);
+    if (vDot(uDir, viewZ) < 0) uDir = vMul(uDir, -1);
+    const faceUp = vNorm(vAdd(vMul(uDir, 0.34), vMul(viewZ, 0.94)));
     const [uAx, vAx, wAx] = basisFromDir(faceUp);
     const pid = b.nextPiece();
 
