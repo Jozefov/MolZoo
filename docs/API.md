@@ -15,7 +15,7 @@ MolArt exposes four clean interfaces designed for both interactive human workflo
 
 | Command | Purpose |
 | :--- | :--- |
-| `molart styles [--json]` | List all 43 styles (`id`, `label`, `group`, `deformable`, `hasPalette`, `hasArt`, `technique`). |
+| `molart styles [--json]` | List all 47 styles (`id`, `label`, `group`, `deformable`, `hasPalette`, `hasArt`, `technique`). |
 | `molart samples [--json]` | List all bundled small-molecule (`--sample`) and biomolecular (`--bio`) examples with their mix presets. |
 | `molart inspect <source> [--assembly]` | Print JSON metadata (modality, formula, heavy atoms, entities, chains, ligands, pockets, coordinate fingerprint). |
 | `molart render <source> [flags]` | Render a PNG (up to 4K+) and print JSON metadata including output path, entity count, fingerprint, and camera. |
@@ -117,11 +117,12 @@ When running MolArt in a browser or Playwright session, `window.molart` exposes 
 
 | URL Query | Result |
 | :--- | :--- |
-| `/` | Opens the Multi-Modality Zoo (`All`, 24 specimens) in Orbit mode. |
-| `/?zoo=protein` | Opens the dedicated Proteins Zoo (12 specimens). |
-| `/?zoo=dna&layout=circle` | Opens the DNA Zoo (10 specimens) in single-layer Circle grid layout. |
-| `/?zoo=rna` | Opens the RNA Zoo (10 specimens). |
-| `/?zoo=complex` | Opens the Biomolecular Complexes Zoo (12 specimens). |
+| `/` | Opens the Small Molecules & Natural Products Zoo (`small-molecule`, 16 specimens) in Orbit mode. |
+| `/?zoo=all` | Opens the Multi-Modality Zoo (`all`, 24 specimens) in Orbit mode. |
+| `/?zoo=protein` | Opens the dedicated Proteins Zoo (14 specimens). |
+| `/?zoo=dna&layout=circle` | Opens the DNA Zoo (14 specimens) in single-layer Circle grid layout. |
+| `/?zoo=rna` | Opens the RNA Zoo (14 specimens). |
+| `/?zoo=complex` | Opens the Biomolecular Complexes Zoo (14 specimens). |
 | `/?zoo=small-molecule` | Opens the Small Molecules & Natural Products Zoo (16 specimens). |
 | `/?studio=1&sample=paclitaxel&style=klimt` | Opens directly in Studio with Paclitaxel in Klimt style. |
 | `/?bio=1hsg&style=frosted` | Opens HIV-1 Protease + Indinavir directly in Studio. |

@@ -1,7 +1,7 @@
 {
   "name": "molart",
   "version": "0.1.0",
-  "description": "Artist-inspired 3D renderings of small molecules and natural products (PubChem, COCONUT/NPAtlas/ChEMBL, SDF/MOL/MOL2/XYZ) with immutable coordinates.",
+  "description": "Artist-inspired 3D WebGL2 visualization for small molecules, natural products, proteins, DNA/RNA, and mixed-style biomolecular complexes across 47 styles with immutable atomic coordinates.",
   "license": "MIT",
   "private": true,
   "type": "module",

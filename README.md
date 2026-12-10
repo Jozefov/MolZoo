@@ -2,30 +2,31 @@
 
 Artist-inspired 3D biomolecular visualization in the browser and on the command line, adapted and expanded from [martin-steinegger/molart](https://github.com/martin-steinegger/molart) (MIT).
 
-MolArt renders **Small Molecules & Natural Products**, **Proteins & Enzymes**, **DNA & RNA**, and **Mixed-Style Biomolecular Complexes** across **43 artistic, sculptural, folk, food, and scientific styles** using a single WebGL2 engine, while keeping atomic coordinates strictly immutable.
+MolArt renders **Small Molecules & Natural Products**, **Proteins & Enzymes**, **DNA & RNA**, and **Mixed-Style Biomolecular Complexes** across **47 artistic, sculptural, folk, food, holiday, and scientific styles** using a single WebGL2 engine, while keeping atomic coordinates strictly immutable.
 
 ## Highlights
 
 - **4 Biomolecular Modalities with Color-Coded Navigation:**
   - **Small Molecules & Natural Products** (20 bundled 3D natural products + live PubChem, ChEMBL, NPAtlas, and NCI Cactus 3D conformer lookup)
   - **Proteins & Enzymes** (Richardson ribbons, beta-sheet arrowheads, DSSP secondary structure, adaptive Gaussian surfaces, AlphaFold pLDDT confidence, plus live RCSB PDB and AlphaFold DB v6 fetch)
-  - **DNA & RNA** (smooth sugar-phosphate tubes, paired nucleobase slabs, H-bond rungs, and nucleobase coloring across B-DNA, left-handed Z-DNA, G-Quadruplex, tRNA, SAM Riboswitch, and Hammerhead Ribozyme)
+  - **DNA & RNA** (smooth sugar-phosphate tubes, paired nucleobase slabs, H-bond rungs, and nucleobase coloring across B-DNA, left-handed Z-DNA, G-Quadruplex, 6-Helix DNA Nanopore, 3D DNA Triangle, 4-Way Holliday Junction, DNA Triple Helix, Yeast tRNA, Lysine & SAM Riboswitches, and Hammerhead Ribozyme)
   - **Mixed-Style Biomolecular Complexes** (per-chain, per-ligand, per-ion, and 4.5 A binding-pocket style mixing with one-click Mix Presets, docked ligand `.sdf`/`.mol2` overlay, and shareable `.molart.json` Scene Recipes)
-- **6 Dedicated Pre-Rendered Molecular Zoos:**
-  - Interactive 3D spherical **Orbit** constellation and single-layer **Circle** circular grid with elastic spring entrances, live 3D WebGL2 mini-inspector per specimen, and 4K publication poster export.
-  - Switch instantaneously between **All** (24), **Small Mol** (16), **Proteins** (12), **DNA** (10), **RNA** (10), and **Complexes** (12), each pre-rendered and alpha-normalized for consistent visual scale.
-- **43 Artistic & Sculptural Styles (6 Organized Groups):**
-  - **Scientific:** Scientific (CPK / Ribbon), Glass, Frosted Ice, Surface
-  - **Materials:** Gummy Bear, Silicone, Liquid Chrome, Crystal, Soap Bubble, Porcelain, Clay, Origami, Balloon
-  - **Nature:** Plush Fur, Forest Moss, Floral Vine, Coral Reef, Carved Wood, Borneo Burn
-  - **Food:** Dim Sum, Kompot, Spaghetti
+- **6 Dedicated Pre-Rendered Molecular Zoos (72 Specimens):**
+  - Opens directly into the **Small Molecules & Natural Products Zoo** in interactive 3D spherical **Orbit** constellation, with single-layer **Circle** grid layout, elastic spring entrances, live 3D WebGL2 mini-inspector per specimen, Reset view, and 4K publication poster export.
+  - Switch instantaneously between **Small Mol** (16), **Proteins** (14), **DNA** (14), **RNA** (14), **Complexes** (14), and **All** (24), each pre-rendered and alpha-normalized for consistent visual scale.
+- **47 Artistic & Sculptural Styles (8 Organized Groups) with Full Color Swatches Across All Modalities:**
+  - **Classic:** Scientific (CPK / Ribbon), Surface
+  - **Nature:** Forest Moss, Borneo Burn, Floral Vine, Coral Reef, Carved Wood
+  - **Food:** Dim Sum, Spaghetti, Kompot
   - **Folk:** Slovak Folk, Cicmany
-  - **Artists:** Van Gogh, Monet, Klimt, Hokusai, Sumi-e, Dali, Picasso, Kandinsky, Pollock, Schiele, O'Keeffe, Warhol, Matisse, Mondrian, Da Vinci, Basquiat
-  - **Playful:** Cartoon (3D emoji faces), Children Drawing, ASCII
-- **Strict Scientific & Coordinate Integrity:**
+  - **Holidays:** Christmas, Halloween, Valentine, Easter
+  - **Materials:** Plush Fur, Origami, Balloon, Gummy Bear, Silicone, Liquid Chrome, Glass, Frozen Ice, Crystal, Soap Bubble, Porcelain, Clay
+  - **Playful:** Children Drawing, Cartoon (3D emoji faces), ASCII
+  - **Artists:** Klimt, Van Gogh, Monet, Dali, Picasso, Hokusai, Sumi-e, da Vinci, Schiele, O'Keeffe, Matisse, Kandinsky, Mondrian, Pollock, Warhol, Basquiat
+- **Strict Scientific & Publication Export Integrity:**
   - Atomic coordinates (`mol.coords`) are never mutated by any style, deformation, or art mode.
   - Supports `.cif` / `.mmcif`, `.cif.gz`, BinaryCIF (`.bcif`), `.pdb` / `.pdb.gz`, `.sdf` / `.mol` (V2000 & V3000), `.mol2`, `.xyz`, `.smi`, and `.molart.json` Scene Recipes.
-  - Export full-resolution PNGs (up to 4K, white or transparent), `.sdf` / `.pdb` coordinates, and reproducible `.molart.json` recipes.
+  - Export publication figures directly for **Adobe Photoshop** (`.psd` with transparent & white layers), **Adobe Illustrator** (layered `.svg`), high-resolution **PNG** (up to 4K, white or transparent), `.sdf` / `.pdb` coordinates, and reproducible `.molart.json` recipes.
 
 ## Quick Start
 
@@ -36,6 +37,7 @@ npm install
 npm run dev        # Launch interactive app at http://localhost:5173
 npm run build      # TypeScript check + production static bundle in dist/
 npm test           # Unit & 3D scale calibration tests (Vitest)
+npm run test:e2e   # Production bundle browser verification (Playwright)
 npm run build:zoo  # Regenerate all 6 modality Zoos in public/zoo/
 ```
 
@@ -44,7 +46,7 @@ npm run build:zoo  # Regenerate all 6 modality Zoos in public/zoo/
 The CLI drives headless Chromium (`npx playwright-core install chromium`) using the exact same WebGL2 renderer as the interactive Studio.
 
 ```sh
-# Discover all 43 styles and all bundled small-molecule / biomolecular samples (machine-readable JSON)
+# Discover all 47 styles and all bundled small-molecule / biomolecular samples (machine-readable JSON)
 node cli/molart.mjs styles --json
 node cli/molart.mjs samples --json
 
