@@ -807,7 +807,9 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     >();
     for (const c of this.molecule.components) {
       const cfg = this.entityConfigs.get(c.index);
-      if (cfg && cfg.visible === false) continue;
+      const ent = this.molecule.bio?.entities[c.index];
+      const defaultVis = ent ? ent.kind !== 'water' && !ent.isBufferArtifact && ent.kind !== 'pocket' : true;
+      if ((cfg?.visible ?? defaultVis) === false) continue;
       const st = cfg?.style ?? this.chainStyles.get(c.index) ?? this.style;
       const art = (cfg?.art ?? this.chainArt.get(c.index) ?? main) && !!st.art;
       const rep = cfg?.representation ?? null;

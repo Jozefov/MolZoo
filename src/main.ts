@@ -31,6 +31,24 @@ const api = {
     await app.fetchNP(query);
     return api.info();
   },
+  loadBioSample: async (id: string) => {
+    await app.loadBioSample(id);
+    return api.info();
+  },
+  fetchRCSB: async (pdbId: string, bioAssembly = false) => {
+    await app.fetchRCSB(pdbId, bioAssembly);
+    return api.info();
+  },
+  fetchAlphaFold: async (uniprotId: string) => {
+    await app.fetchAlphaFold(uniprotId);
+    return api.info();
+  },
+  switchModality: async (mod: 'small-molecule' | 'protein' | 'nucleic' | 'complex') => {
+    await app.switchModality(mod);
+    return api.info();
+  },
+  autoMixComplex: () => app.autoMixComplex(),
+  exportRecipe: () => app.exportRecipe(),
   setStyle: (id: string) => app.setStyle(getStyle(id).id),
   setRepresentation: (rep: Representation) => app.setRepresentation(rep),
   setShowHydrogens: (show: boolean) => app.setShowHydrogens(show),
@@ -40,15 +58,14 @@ const api = {
   setColors: (a: string | null, b?: string) => app.setColors(a, b),
   setComponentStyles: (m: Record<string, string | null> | null) => app.setChainStyles(m),
   setEntityStyle: (entityId: string, styleId: string | null, opts?: { visible?: boolean; rep?: Representation; colorScheme?: MacroColorScheme; colors?: [[number, number, number], [number, number, number]] | null }) => {
-    app.r.setEntityConfig(entityId, {
-      ...(styleId ? { style: getStyle(styleId) } : {}),
+    app.setEntityStyle(entityId, styleId, {
       ...(opts?.visible !== undefined ? { visible: opts.visible } : {}),
       ...(opts?.rep ? { representation: opts.rep } : {}),
       ...(opts?.colorScheme ? { colorScheme: opts.colorScheme } : {}),
       ...(opts?.colors !== undefined ? { colors: opts.colors } : {}),
     });
   },
-  setColorScheme: (scheme: MacroColorScheme) => app.r.setParams({ colorScheme: scheme }),
+  setColorScheme: (scheme: MacroColorScheme) => app.setColorScheme(scheme),
   setFaces: (on: boolean) => app.setFaces(on),
   setArtMode: (on: boolean) => app.setArtMode(on),
   setAsciiAmount: (v: number) => app.setAsciiAmount(v),

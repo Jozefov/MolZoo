@@ -13,23 +13,33 @@
  *     plus shareable `.molart-zoo.json` save & import
  */
 import type { Representation } from '../geometry/moleculeMesh';
+import type { Modality } from '../model/biomolecule';
 import { getStyle } from '../art/registry';
 import { CURATED_SAMPLES } from '../io/naturalProducts';
+import { CURATED_BIO_SAMPLES } from '../io/biomoleculeCatalog';
 import { fetchFromPubChem } from '../io/databases';
-import { loadMolecule } from '../io/load';
-import { MolartRenderer } from '../renderer/renderer';
+import { fetchFromRCSB, fetchFromAlphaFold } from '../io/macroDatabases';
+import { loadMolecule, loadMoleculeFromBytes } from '../io/load';
+import { MacroColorScheme, EntityRenderConfig, MolartRenderer } from '../renderer/renderer';
 
 export interface ZooItem {
   id: string;
   name: string;
   formula: string;
   mw: number;
+  modality?: Modality;
   sampleId?: string;
+  bioSampleId?: string;
+  pdbId?: string;
+  bioAssembly?: boolean;
+  uniprotId?: string;
   pubchemCid?: number;
   sdf?: string;
   style: string;
   styleLabel: string;
   representation: Representation;
+  colorScheme?: MacroColorScheme;
+  entityStyles?: Record<string, { style?: string; visible?: boolean; colorScheme?: MacroColorScheme }>;
   artMode: boolean;
   showHydrogens: boolean;
   seed: number;
@@ -271,6 +281,8 @@ export class ZooView {
   private selectedId: string | null = null;
 
   private openState = false;
+  private modalityFilter: 'all' | Modality = 'all';
+  private filterBarEl!: HTMLElement;
   private layout: 'orbit' | 'circle' = 'orbit';
   private layoutBlend = 0; // 0 = 3D Orbit sphere, 1 = single-layer Circle grid
   private rotating = true;
@@ -398,10 +410,31 @@ export class ZooView {
     // Individual 3D Specimen Inspector Drawer (right side of Zoo)
     this.inspector = h('aside', { class: 'zoo-inspector hidden', 'aria-label': 'Inspect molecule' });
 
+    const filterBar = h('div', { class: 'zoo-filter', role: 'group', 'aria-label': 'Filter Zoo by modality' });
+    const filterOpts: ['all' | Modality, string][] = [
+      ['all', 'All'],
+      ['small-molecule', 'Small Mol'],
+      ['protein', 'Proteins'],
+      ['nucleic', 'DNA / RNA'],
+      ['complex', 'Complexes'],
+    ];
+    for (const [fid, flabel] of filterOpts) {
+      const fb = h('button', { type: 'button', 'data-mod': fid, 'aria-pressed': String(fid === 'all') }, flabel);
+      fb.addEventListener('click', () => {
+        this.modalityFilter = fid;
+        filterBar.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mod === fid)));
+        this.jumpStart = performance.now();
+        this.syncHeader();
+      });
+      filterBar.append(fb);
+    }
+    this.filterBarEl = filterBar;
+
     const topBar = h(
       'header',
       { class: 'zoo-top' },
       h('div', { class: 'zoo-brand' }, h('h2', {}, 'MolArt Zoo'), this.countEl, closeBtn),
+      filterBar,
       h('div', { class: 'zoo-controls' }, layoutSwitch, this.arrangeBtn, this.rotateBtn, this.labelsBtn, jumpBtn, resetViewBtn, exportToggle),
     );
     this.topBarEl = topBar;
@@ -592,9 +625,20 @@ export class ZooView {
   }
 
   private syncHeader(): void {
-    const n = this.items.length;
-    this.countEl.textContent = `${n} ${n === 1 ? 'molecule' : 'molecules'}`;
-    this.cb.onCountChange(n);
+    const total = this.items.length;
+    const shown = this.visibleItems().length;
+    this.countEl.textContent =
+      this.modalityFilter === 'all'
+        ? `${total} ${total === 1 ? 'specimen' : 'specimens'}`
+        : `${shown} / ${total}`;
+    if (this.filterBarEl) {
+      this.filterBarEl.querySelectorAll<HTMLButtonElement>('button[data-mod]').forEach((b) => {
+        const mod = b.dataset.mod!;
+        const cnt = mod === 'all' ? total : this.items.filter((x) => (x.modality ?? 'small-molecule') === mod).length;
+        b.title = `${b.textContent} (${cnt})`;
+      });
+    }
+    this.cb.onCountChange(total);
   }
 
   private preloadThumbs(): void {
@@ -650,8 +694,14 @@ export class ZooView {
     };
   }
 
+  private visibleItems(): ZooItem[] {
+    if (this.modalityFilter === 'all') return this.items;
+    return this.items.filter((it) => (it.modality ?? 'small-molecule') === this.modalityFilter);
+  }
+
   private projectAll(w: number, hPx: number, now: number, forExport = false): ProjectedItem[] {
-    const n = this.items.length;
+    const list = this.visibleItems();
+    const n = list.length;
     if (n === 0) return [];
     const minDim = Math.min(w, hPx);
     const zoomFactor = forExport ? 1.0 : this.zoom;
@@ -676,7 +726,7 @@ export class ZooView {
 
     const out: ProjectedItem[] = [];
     for (let i = 0; i < n; i++) {
-      const item = this.items[i];
+      const item = list[i];
       const baseP = this.itemSpherePos(item, i, n);
       const rp = rotatePoint(baseP, this.yaw, this.pitch);
       const cp = this.itemCirclePos(item, i, circleLayout);
@@ -1191,12 +1241,24 @@ export class ZooView {
         seed: item.seed,
         deform: 0,
         representation: item.representation,
+        colorScheme: item.colorScheme ?? 'style',
         showHydrogens: item.showHydrogens,
         colors: validColors,
         faces: true,
         ascii: 0.5,
         art: item.artMode,
       });
+      if (item.entityStyles) {
+        const cfgMap: Record<string, EntityRenderConfig> = {};
+        for (const [eid, ec] of Object.entries(item.entityStyles)) {
+          cfgMap[eid] = {
+            ...(ec.style ? { style: getStyle(ec.style) } : {}),
+            ...(typeof ec.visible === 'boolean' ? { visible: ec.visible } : {}),
+            ...(ec.colorScheme ? { colorScheme: ec.colorScheme } : {}),
+          };
+        }
+        r.setEntityConfigs(cfgMap);
+      }
       r.resetCamera();
       statusLine.classList.add('hidden');
       updateAngleBtn.disabled = false;
@@ -1208,6 +1270,23 @@ export class ZooView {
   private async resolveMoleculeForItem(item: ZooItem) {
     if (item.sdf) {
       return loadMolecule(item.sdf, `${item.name}.sdf`, { id: item.name, pubchemCid: item.pubchemCid });
+    }
+    if (item.bioSampleId) {
+      const entry = CURATED_BIO_SAMPLES.find((s) => s.id === item.bioSampleId);
+      if (entry) {
+        const res = await fetch(`samples/${entry.file}`);
+        if (!res.ok) throw new Error(`Biomolecular sample "${entry.id}" not found.`);
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        return loadMoleculeFromBytes(bytes, entry.file, { id: entry.name, title: entry.description });
+      }
+    }
+    if (item.pdbId) {
+      const fetched = await fetchFromRCSB(item.pdbId, { bioAssembly: item.bioAssembly });
+      return loadMolecule(fetched.text, fetched.fileName, fetched.meta);
+    }
+    if (item.uniprotId) {
+      const fetched = await fetchFromAlphaFold(item.uniprotId);
+      return loadMolecule(fetched.text, fetched.fileName, fetched.meta);
     }
     if (item.sampleId) {
       const entry = CURATED_SAMPLES.find((s) => s.id === item.sampleId);

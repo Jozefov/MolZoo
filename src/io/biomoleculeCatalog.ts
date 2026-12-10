@@ -1,0 +1,345 @@
+/**
+ * Multi-Modality Biomolecular Catalog & Curated Multi-Style Mix Recipes.
+ *
+ * Supplies instant zero-latency bundled starter specimens for EVERY modality and combination
+ * (Proteins & Enzymes, AlphaFold pLDDT, B-DNA, tRNA, Riboswitch, G-Quadruplex, Enzyme+Drug+Pocket,
+ * Protein+DNA, Antibody+Antigen, PROTAC Ternary Complex, CRISPR Protein+RNA+DNA) so users always
+ * know "where am I?" and can explore mixed-style biomolecular art in one click.
+ */
+import type { Modality } from '../model/biomolecule';
+
+export interface ModalityTheme {
+  id: Modality;
+  label: string;
+  shortLabel: string;
+  accent: string;
+  tint: string;
+  description: string;
+  /** Compact inline SVG icon (14x14 viewBox) for unmistakable visual orientation. */
+  iconSvg: string;
+}
+
+export const MODALITY_THEMES: Record<Modality, ModalityTheme> = {
+  'small-molecule': {
+    id: 'small-molecule',
+    label: 'Small Molecules',
+    shortLabel: 'Small Mol',
+    accent: '#b85d19',
+    tint: 'rgba(184, 93, 25, 0.11)',
+    description: 'Natural products, drugs, metabolites & synthetic small molecules',
+    iconSvg:
+      '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><polygon points="8,1.8 13.4,4.9 13.4,11.1 8,14.2 2.6,11.1 2.6,4.9"/><circle cx="8" cy="8" r="2.2"/></svg>',
+  },
+  protein: {
+    id: 'protein',
+    label: 'Proteins',
+    shortLabel: 'Proteins',
+    accent: '#1d5bbf',
+    tint: 'rgba(29, 91, 191, 0.11)',
+    description: 'Enzymes, folds, oligomers & AlphaFold / Boltz predicted structures',
+    iconSvg:
+      '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 12.5C5.2 12.5 5.2 3.5 8 3.5C10.8 3.5 10.8 12.5 13 12.5"/><path d="M3 6.5C5 6.5 6 9.5 8 9.5C10 9.5 11 6.5 13 6.5" opacity="0.55"/></svg>',
+  },
+  nucleic: {
+    id: 'nucleic',
+    label: 'DNA & RNA',
+    shortLabel: 'DNA / RNA',
+    accent: '#0f7b6c',
+    tint: 'rgba(15, 123, 108, 0.11)',
+    description: 'B-DNA double helices, tRNA cloverleafs, riboswitches & G-quadruplexes',
+    iconSvg:
+      '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"><path d="M4.2 2C4.2 5.5 11.8 5.5 11.8 8C11.8 10.5 4.2 10.5 4.2 14"/><path d="M11.8 2C11.8 5.5 4.2 5.5 4.2 8C4.2 10.5 11.8 10.5 11.8 14"/><line x1="5.5" y1="4.5" x2="10.5" y2="4.5"/><line x1="5.5" y1="11.5" x2="10.5" y2="11.5"/></svg>',
+  },
+  complex: {
+    id: 'complex',
+    label: 'Complexes',
+    shortLabel: 'Complexes',
+    accent: '#6d39b8',
+    tint: 'rgba(109, 57, 184, 0.11)',
+    description: 'Enzyme + Drug + Pocket, Antibody-Antigen, CRISPR, Protein-DNA & PROTACs',
+    iconSvg:
+      '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6.2" cy="8" r="4.1"/><circle cx="9.8" cy="8" r="4.1"/></svg>',
+  },
+};
+
+export interface ComplexMixPreset {
+  id: string;
+  label: string;
+  description: string;
+  /** Map from entity ID prefix (e.g. 'A', 'B', 'MK1', 'POCKET') to style/visibility/colorScheme. */
+  entities: Record<string, { style?: string; visible?: boolean; colorScheme?: string }>;
+}
+
+export interface BioSampleEntry {
+  id: string;
+  name: string;
+  shortName: string;
+  file: string;
+  modality: Modality;
+  pdbId?: string;
+  uniprotId?: string;
+  tag: string;
+  description: string;
+  defaultColorScheme?: 'style' | 'ss' | 'chain' | 'plddt' | 'hydrophobicity' | 'rainbow' | 'base';
+  mixPresets?: ComplexMixPreset[];
+}
+
+export const CURATED_BIO_SAMPLES: BioSampleEntry[] = [
+  // ---- PROTEINS & ENZYMES ----
+  {
+    id: '1tim',
+    name: 'TIM Barrel Enzyme (1TIM)',
+    shortName: 'TIM Barrel',
+    file: 'bio/1TIM.cif.gz',
+    modality: 'protein',
+    pdbId: '1TIM',
+    tag: 'Classic α/β Enzyme',
+    description: 'Triosephosphate isomerase homodimer with iconic 8-fold alpha/beta barrel',
+  },
+  {
+    id: '1ubq',
+    name: 'Ubiquitin (1UBQ)',
+    shortName: 'Ubiquitin',
+    file: 'bio/1UBQ.cif.gz',
+    modality: 'protein',
+    pdbId: '1UBQ',
+    tag: '76-aa Fold',
+    description: 'Compact 76-residue ubiquitin beta-grasp fold, ideal for sculptural styles',
+  },
+  {
+    id: '1ema',
+    name: 'Green Fluorescent Protein (1EMA)',
+    shortName: 'GFP Barrel',
+    file: 'bio/1EMA.cif.gz',
+    modality: 'protein',
+    pdbId: '1EMA',
+    tag: '11-Strand β-Barrel',
+    description: 'Jellyfish GFP 11-strand beta-barrel enclosing its internal glowing chromophore',
+  },
+  {
+    id: 'af-p53',
+    name: 'Human p53 (AlphaFold P04637)',
+    shortName: 'AlphaFold p53',
+    file: 'bio/AF-P04637.cif.gz',
+    modality: 'protein',
+    uniprotId: 'P04637',
+    tag: 'AlphaFold pLDDT',
+    description: 'AlphaFold DB v6 predicted tumor suppressor p53 with folded DNA-binding core and flexible tails',
+    defaultColorScheme: 'plddt',
+  },
+  {
+    id: '4hhb',
+    name: 'Human Hemoglobin (4HHB)',
+    shortName: 'Hemoglobin',
+    file: 'bio/4HHB.cif.gz',
+    modality: 'protein',
+    pdbId: '4HHB',
+    tag: 'α2β2 + 4 Heme',
+    description: 'Oxygen-carrying hemoglobin tetramer with four iron-porphyrin heme prosthetic groups',
+    mixPresets: [
+      {
+        id: 'hemo-classic',
+        label: 'Porcelain α + Glass β + Gummy Heme',
+        description: 'Alpha chains in Porcelain, Beta chains in Dichroic Glass, Heme groups in Gummy Bear',
+        entities: {
+          A: { style: 'ceramic', visible: true },
+          C: { style: 'ceramic', visible: true },
+          B: { style: 'glass', visible: true },
+          D: { style: 'glass', visible: true },
+          HEM: { style: 'gummy', visible: true },
+        },
+      },
+    ],
+  },
+
+  // ---- DNA & RNA ----
+  {
+    id: '1bna',
+    name: 'Drew-Dickerson B-DNA (1BNA)',
+    shortName: 'B-DNA',
+    file: 'bio/1BNA.cif.gz',
+    modality: 'nucleic',
+    pdbId: '1BNA',
+    tag: 'Double Helix',
+    description: 'Iconic 12-bp Watson-Crick B-DNA dodecamer double helix',
+    defaultColorScheme: 'base',
+  },
+  {
+    id: '1ehz',
+    name: 'Yeast tRNA-Phe (1EHZ)',
+    shortName: 'tRNA',
+    file: 'bio/1EHZ.cif.gz',
+    modality: 'nucleic',
+    pdbId: '1EHZ',
+    tag: 'L-Shaped RNA',
+    description: 'Transfer RNA tertiary L-fold with anticodon loop and Mg2+ ions',
+    defaultColorScheme: 'base',
+  },
+  {
+    id: '2gis',
+    name: 'SAM-I Riboswitch (2GIS)',
+    shortName: 'Riboswitch',
+    file: 'bio/2GIS.cif.gz',
+    modality: 'nucleic',
+    pdbId: '2GIS',
+    tag: 'RNA + SAM',
+    description: 'Structured regulatory RNA aptamer bound to S-adenosylmethionine',
+    defaultColorScheme: 'base',
+    mixPresets: [
+      {
+        id: 'ribo-mix',
+        label: 'Glass RNA + Gummy SAM',
+        description: 'Dichroic Glass RNA fold cradling a juicy Gummy Bear SAM cofactor',
+        entities: {
+          A: { style: 'glass', visible: true },
+          SAM: { style: 'gummy', visible: true },
+          POCKET: { style: 'normal', visible: true },
+        },
+      },
+    ],
+  },
+  {
+    id: '1kf1',
+    name: 'Human Telomeric G-Quadruplex (1KF1)',
+    shortName: 'G-Quadruplex',
+    file: 'bio/1KF1.cif.gz',
+    modality: 'nucleic',
+    pdbId: '1KF1',
+    tag: '4-Strand DNA',
+    description: 'Parallel human telomeric DNA G-quadruplex stabilized by K+ ions',
+    defaultColorScheme: 'base',
+  },
+
+  // ---- BIOMOLECULAR COMPLEXES ----
+  {
+    id: '1hsg',
+    name: 'HIV-1 Protease + Indinavir (1HSG)',
+    shortName: 'Enzyme + Drug',
+    file: 'bio/1HSG.cif.gz',
+    modality: 'complex',
+    pdbId: '1HSG',
+    tag: 'Enzyme + Drug + Pocket',
+    description: 'HIV-1 protease homodimer bound to Indinavir with catalytic Asp25 pocket',
+    mixPresets: [
+      {
+        id: 'hsg-ice-gummy',
+        label: 'Ice + Ceramic + Gummy Drug',
+        description: 'Chain A in Frosted Ice, Chain B in Porcelain, Pocket in Coral, Indinavir in Gummy Bear',
+        entities: {
+          A: { style: 'frosted', visible: true },
+          B: { style: 'ceramic', visible: true },
+          POCKET: { style: 'coral', visible: true },
+          MK1: { style: 'gummy', visible: true },
+        },
+      },
+      {
+        id: 'hsg-hokusai-dimsum',
+        label: 'Hokusai + Origami + Dim Sum Drug',
+        description: 'Wave-crested Chain A, Folded Origami Chain B, and Cantonese Dim Sum drug',
+        entities: {
+          A: { style: 'hokusai', visible: true },
+          B: { style: 'origami', visible: true },
+          POCKET: { style: 'normal', visible: true },
+          MK1: { style: 'dimsum', visible: true },
+        },
+      },
+    ],
+  },
+  {
+    id: '1zaa',
+    name: 'Zif268 Zinc Finger + DNA (1ZAA)',
+    shortName: 'Protein + DNA',
+    file: 'bio/1ZAA.cif.gz',
+    modality: 'complex',
+    pdbId: '1ZAA',
+    tag: 'Protein + DNA + Zn',
+    description: 'Three Cys2His2 zinc fingers gripping the major groove of double-stranded DNA',
+    mixPresets: [
+      {
+        id: 'zaa-coral-glass',
+        label: 'Plush Protein + Glass DNA',
+        description: 'Plush Fur zinc finger protein clasping a hand-blown Dichroic Glass DNA double helix',
+        entities: {
+          C: { style: 'velvet', visible: true },
+          A: { style: 'glass', visible: true },
+          B: { style: 'glass', visible: true },
+          ZN: { style: 'chrome', visible: true },
+        },
+      },
+    ],
+  },
+  {
+    id: '7e23',
+    name: 'Antibody Nanobody + Spike RBD (7E23)',
+    shortName: 'Antibody + Antigen',
+    file: 'bio/7E23.cif.gz',
+    modality: 'complex',
+    pdbId: '7E23',
+    tag: 'Antibody + Antigen',
+    description: 'Neutralizing antibody domain bound directly to the SARS-CoV-2 Spike receptor-binding domain',
+    mixPresets: [
+      {
+        id: 'ab-velvet-glass',
+        label: 'Porcelain Antigen + Gummy Antibody',
+        description: 'Clean contrast between Spike RBD and neutralizing antibody in mixed tactile materials',
+        entities: {
+          A: { style: 'ceramic', visible: true },
+          B: { style: 'gummy', visible: true },
+          C: { style: 'glass', visible: true },
+        },
+      },
+    ],
+  },
+  {
+    id: '5t35',
+    name: 'VHL + MZ1 PROTAC + BRD4 (5T35)',
+    shortName: 'PROTAC Ternary',
+    file: 'bio/5T35.cif.gz',
+    modality: 'complex',
+    pdbId: '5T35',
+    tag: 'E3 + PROTAC + Target',
+    description: 'Targeted protein degradation ternary complex glued together by the bifunctional MZ1 PROTAC',
+    mixPresets: [
+      {
+        id: 'protac-mix',
+        label: 'Ceramic E3 + Gummy PROTAC + Glass BRD4',
+        description: 'Highlight the bifunctional PROTAC molecular glue in Gummy Bear between Ceramic and Glass proteins',
+        entities: {
+          A: { style: 'glass', visible: true },
+          B: { style: 'ceramic', visible: true },
+          C: { style: 'silicone', visible: true },
+          D: { style: 'ceramic', visible: true },
+          MZ1: { style: 'gummy', visible: true },
+          POCKET: { style: 'coral', visible: true },
+        },
+      },
+    ],
+  },
+  {
+    id: '4oo8',
+    name: 'CRISPR-Cas9 + sgRNA + DNA (4OO8)',
+    shortName: 'CRISPR-Cas9',
+    file: 'bio/4OO8.cif.gz',
+    modality: 'complex',
+    pdbId: '4OO8',
+    tag: 'Protein + RNA + DNA',
+    description: 'Full CRISPR-Cas9 ribonucleoprotein guided by sgRNA targeting double-stranded DNA',
+    mixPresets: [
+      {
+        id: 'crispr-mix',
+        label: 'Porcelain Cas9 + Glass RNA + Gummy DNA',
+        description: 'Distinct material language for Protein, Guide RNA, and Target DNA inside one complex',
+        entities: {
+          A: { style: 'ceramic', visible: true },
+          B: { style: 'glass', visible: true },
+          C: { style: 'gummy', visible: true },
+          D: { style: 'gummy', visible: true },
+        },
+      },
+    ],
+  },
+];
+
+export function samplesForModality(modality: Modality): BioSampleEntry[] {
+  return CURATED_BIO_SAMPLES.filter((s) => s.modality === modality);
+}
