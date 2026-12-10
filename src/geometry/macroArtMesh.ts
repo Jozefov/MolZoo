@@ -567,7 +567,7 @@ export function buildMacroLayerMesh(
           } else if (style.mesh === 'coral') {
             nativeMesh = buildMacroCoral(motifs, ctx.seed, ctx.frameAxes);
           } else if (style.mesh === 'wood') {
-            nativeMesh = buildMacroWood(motifs, ctx.seed);
+            nativeMesh = buildMacroWood(motifs, ctx.seed, ctx.frameAxes);
           } else if (style.mesh === 'botanical') {
             nativeMesh = buildMacroBotanical(motifs, ctx.seed, ctx.frameAxes);
           } else if (style.mesh === 'fur') {

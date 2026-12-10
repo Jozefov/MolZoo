@@ -900,161 +900,374 @@ export function buildMacroCoral(motifs: MacroMotifs, seed: number, frameAxes: [V
 // =========================================================================
 // 6. CARVED WOOD (`woodcut`): Dark gnarled ancient walnut driftwood + refined Trametes fungi, shavings & crevice moss!
 // =========================================================================
-export function buildMacroWood(motifs: MacroMotifs, seed: number): MeshData {
+// =========================================================================
+// 6. CARVED WOOD (`woodcut`): 1:1 Cinema4D / Megascans rebuild matching
+//    small-molecule `woodMesh.ts`! Craggy 18-sided `barkPlate()` fissured
+//    ancient oak bark limbs with exposed golden chisel-carved heartwood
+//    flats (`aux = 1`), matched annual-ring saw-cut ends (`ss = 1`) &
+//    splintered snags, 6-station crooked gnarled bonsai branches, 20-step
+//    ultra-thin curling translucent carpenter wood shavings (`ss = 2`),
+//    16x6 horizontal scalloped Trametes turkey-tail bracket fungi (`ss = 3`),
+//    and 14-blade velvety bark-crevice moss & lichen micro-tufts (`ss = 4`)!
+// =========================================================================
+function macroBarkPlate(ang: number, along: number, pid: number): number {
+  const plateBreak = Math.sin(along * 4.8 + Math.cos(ang * 3 + pid) * 2.4);
+  const a1 = Math.sin(ang * 7 + along * 1.4 + plateBreak * 0.7 + pid * 1.7);
+  const a2 = Math.cos(ang * 13 - along * 5.2 + pid * 3.1);
+  const a3 = Math.sin(ang * 19 + along * 9.5 - pid * 0.9);
+  const raw = 0.44 * a1 + 0.34 * a2 + 0.22 * a3;
+  const plate = raw > -0.10 ? 0.28 + 0.72 * Math.tanh((raw + 0.10) * 2.1) : -1.0 + 0.55 * (raw + 1.0);
+  const crossCrack = plateBreak < -0.72 ? -0.35 : 0;
+  return Math.max(-1, plate + crossCrack);
+}
+
+export function buildMacroWood(motifs: MacroMotifs, seed: number, frameAxes?: [V3, V3, V3]): MeshData {
   const b = new MacroMeshBuilder();
   const mS = Math.max(0.86, Math.min(1.34, motifs.radius / 18.4));
+  const wScale = Math.max(0.95, Math.min(1.95, motifs.radius / 16.0));
+  const viewY: V3 = frameAxes ? vNorm(frameAxes[1]) : [0, 1, 0];
   const baseEnt = motifs.helices[0]?.entityIdx ?? motifs.strands[0]?.entityIdx ?? motifs.rails[0]?.entityIdx ?? 0;
+  const limbSegs = motifs.lod < 0.55 ? 14 : 18;
 
-  const addBracketFungus = (origin: V3, dir: V3, up: V3, R: number, entIdx: number) => {
-    const [, , w] = basisFromDir(dir, up);
-    // Refined 3-tier ruffled Trametes turkey-tail shelf mushroom (`ss = 3`)
-    for (let tier = 0; tier < 3; tier++) {
-      const o = vAdd(origin, vMul(up, tier * R * 0.20));
-      const sc = R * (1.0 - tier * 0.22);
-      const before = b.P.length / 3;
-      b.addLeaf(o, w, up, sc * 1.15, sc * 1.05, -0.10, 3, b.nextPiece(), entIdx);
-      for (let k = before; k < b.P.length / 3; k++) {
-        b.PH[4 * k] = 0.08;
-        b.PH[4 * k + 1] = 1.0;
+  /** High-res craggy fissured oak-bark & chisel-carved timber limb (`ss = 0` + matched saw-cut `ss = 1`). */
+  const addBarkLimb = (
+    pts: V3[],
+    rStart: number,
+    rEnd: number,
+    segs: number,
+    endStyle: 'sawcut' | 'splinter' | 'blunt',
+    furrowDepth = 0.24,
+    allowCarvedFlats = true,
+    elliptical: [number, number] = [1, 1],
+  ) => {
+    const M = pts.length;
+    if (M < 2) return;
+    const pid = b.nextPiece();
+    const stride = segs + 1;
+    const vStart = b.P.length / 3;
+    const triStart = b.IDX.length;
+    let [uAx, vAx] = basisFromDir(vSub(pts[1], pts[0]));
+    const twistRate = (hash1(pid * 17 + seed) - 0.5) * 3.8;
+    const carvePhase = hash1(pid * 43 + seed) * Math.PI * 2;
+    const ringCenters: V3[] = [];
+    const ringTans: V3[] = [];
+    const ringUs: V3[] = [];
+    const ringVs: V3[] = [];
+    const ringRads: number[] = [];
+    const [ex, ey] = elliptical;
+
+    let totalLen = 0;
+    for (let i = 1; i < M; i++) totalLen += vLen(vSub(pts[i], pts[i - 1]));
+    const alongScale = Math.max(3.0, totalLen * 0.45);
+    const uScale = Math.max(1.0, totalLen * 0.16);
+
+    for (let ri = 0; ri < M; ri++) {
+      const f = ri / Math.max(1, M - 1);
+      const prev = pts[Math.max(0, ri - 1)];
+      const nxt = pts[Math.min(M - 1, ri + 1)];
+      const tan = vNorm(vSub(nxt, prev));
+      const proj = vSub(uAx, vMul(tan, vDot(uAx, tan)));
+      if (vLen(proj) > 1e-4) {
+        uAx = vNorm(proj);
+        vAx = vNorm(vCross(tan, uAx));
+      } else {
+        [uAx, vAx] = basisFromDir(tan);
+      }
+
+      const baseFlare = Math.pow(1 - f, 3.0) * 0.24;
+      const knot = 1 + 0.12 * Math.sin(f * Math.PI * 5 + pid * 1.7) + 0.08 * Math.cos(f * Math.PI * 11 - pid) + baseFlare;
+      let r = (rStart * (1 - f) + rEnd * f) * knot;
+      if (endStyle === 'blunt' && ri === M - 1) r = Math.max(0.05 * mS, rEnd * 0.62);
+
+      ringCenters.push(pts[ri]);
+      ringTans.push(tan);
+      ringUs.push(uAx);
+      ringVs.push(vAx);
+      ringRads.push(r);
+
+      for (let j = 0; j <= segs; j++) {
+        const jj = j % segs;
+        const ang = (jj / segs) * Math.PI * 2;
+        const spiralAng = ang + f * twistRate;
+        const bp = macroBarkPlate(spiralAng, f * alongScale, pid);
+
+        // Exposed golden chisel-carved heartwood flat (`aux = 1`) along selected limb faces!
+        const carvedMask = allowCarvedFlats
+          ? (Math.max(0, Math.sin(ang - carvePhase) - 0.62) / 0.38) * Math.sin(f * Math.PI)
+          : 0;
+        const carved = Math.min(1, carvedMask * 1.65);
+        const effFurrow = furrowDepth * (1 - carved * 0.90);
+        const barkRad = r * (1 + effFurrow * bp - carved * 0.10);
+
+        let splinterPush = 0;
+        if (endStyle === 'splinter' && ri >= M - 2) {
+          const tipFac = ri === M - 1 ? 1.0 : 0.35;
+          const shard = ((jj % 4 === 0 ? 1.0 : jj % 2 === 0 ? 0.25 : -0.35) + (hash1(pid * 31 + jj) - 0.5) * 0.4) * rEnd * 1.35 * tipFac;
+          splinterPush = shard;
+        }
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const radial = vAdd(vMul(uAx, ca * ex), vMul(vAx, sa * ey));
+        const pos = vAdd(vAdd(pts[ri], vMul(radial, barkRad)), vMul(tan, splinterPush));
+        const barkAO = Math.min(0.95, Math.max(0.04, (0.50 - 0.50 * bp) * (1 - carved * 0.80)));
+        b.pushV(pos, vNorm(radial), tan, 0, f * uScale, jj / segs, pid, baseEnt, 1, [barkAO, carved, f, jj / segs], [0.45, 0.30, 0.18, 0.06], 0, f * uScale);
+      }
+    }
+
+    for (let ri = 0; ri < M - 1; ri++) {
+      for (let j = 0; j < segs; j++) {
+        const a0 = vStart + ri * stride + j;
+        b.IDX.push(a0, a0 + 1, a0 + stride, a0 + 1, a0 + stride + 1, a0 + stride);
+      }
+    }
+    b.recomputeNormals(vStart, M * stride, triStart, M, stride);
+
+    // Exact matched annual-ring saw-cut cross-section caps (`ss = 1`, zero oversized floating discs!)
+    if (endStyle === 'sawcut' || endStyle === 'blunt') {
+      const addCutCap = (ri: number, flip: boolean) => {
+        const ctr = ringCenters[ri];
+        const capN = flip ? vMul(ringTans[ri], -1) : ringTans[ri];
+        const fU = ringUs[ri], fV = ringVs[ri];
+        const rCap = ringRads[ri];
+        const cVert = b.P.length / 3;
+        b.pushV(ctr, capN, fU, 1, 0.0, 0.0, pid, baseEnt, 1, [0.12, 0, 0, 0], [0.45, 0.30, 0.18, 0.06], 0, 0);
+        const rimBase = b.P.length / 3;
+        const f = ri === 0 ? 0 : 1;
+        for (let j = 0; j <= segs; j++) {
+          const jj = j % segs;
+          const ang = (jj / segs) * Math.PI * 2;
+          const bp = macroBarkPlate(ang + f * twistRate, f * alongScale, pid);
+          const radial = vAdd(vMul(fU, Math.cos(ang) * ex), vMul(fV, Math.sin(ang) * ey));
+          const pos = vAdd(ctr, vMul(radial, rCap * (1 + furrowDepth * bp)));
+          b.pushV(pos, capN, fU, 1, 1.0, jj / segs, pid, baseEnt, 1, [0.14, 0, 1.0, jj / segs], [0.45, 0.30, 0.18, 0.06], 0, 1.0);
+        }
+        for (let j = 0; j < segs; j++) {
+          if (flip) b.IDX.push(cVert, rimBase + j + 1, rimBase + j);
+          else b.IDX.push(cVert, rimBase + j, rimBase + j + 1);
+        }
+      };
+      if (endStyle === 'sawcut') addCutCap(0, true);
+      addCutCap(M - 1, false);
+    }
+  };
+
+  /** 6-station crooked gnarled bonsai driftwood branch + optional forked sub-snag (`ss = 0` + `ss = 1` or splinter)! */
+  const addGnarledBranch = (origin: V3, outDir: V3, rBase: number, lenTotal: number, salt: number) => {
+    const dir0 = vNorm(outDir);
+    const [bU, bV] = basisFromDir(dir0, viewY);
+    const pts: V3[] = [origin];
+    let cur = origin;
+    let d = dir0;
+    for (let s = 1; s <= 5; s++) {
+      const f = s / 5;
+      const kinkU = (hash1(salt * 19 + s * 11) - 0.5) * 0.72;
+      const kinkV = (hash1(salt * 29 + s * 17) - 0.5) * 0.56 + 0.18;
+      d = vNorm(vAdd(d, vAdd(vMul(bU, kinkU), vMul(bV, kinkV))));
+      cur = vAdd(cur, vMul(d, (lenTotal / 5) * (1.12 - 0.22 * f)));
+      pts.push(cur);
+    }
+    const endStyle = hash1(salt * 41 + seed) > 0.45 ? 'splinter' : 'sawcut';
+    addBarkLimb(pts, rBase, rBase * 0.34, 12, endStyle, 0.24, false);
+
+    // Organic forked sub-snag branching off station 2
+    const forkRoot = pts[2];
+    const fDir0 = vNorm(vAdd(d, vAdd(vMul(bU, hash1(salt * 53) > 0.5 ? 0.85 : -0.85), vMul(bV, 0.35))));
+    const fPts: V3[] = [
+      forkRoot,
+      vAdd(forkRoot, vMul(fDir0, lenTotal * 0.24)),
+      vAdd(forkRoot, vAdd(vMul(fDir0, lenTotal * 0.46), vMul(viewY, lenTotal * 0.10))),
+      vAdd(forkRoot, vAdd(vMul(fDir0, lenTotal * 0.62), vMul(viewY, lenTotal * 0.16))),
+    ];
+    addBarkLimb(fPts, rBase * 0.54, rBase * 0.20, 10, 'splinter', 0.22, false);
+  };
+
+  /** Ultra-thin 20-step curling freshly-planed golden carpenter wood shaving (`ss = 2`, translucent SSS ribbon!). */
+  const addWoodShaving = (origin: V3, dir: V3, upHint: V3, scale: number) => {
+    const pid = b.nextPiece();
+    const fwd = vNorm(dir);
+    let side = vCross(fwd, upHint);
+    if (vLen(side) < 0.1) side = vCross(fwd, [1, 0, 0]);
+    side = vNorm(side);
+    const up = vNorm(vCross(side, fwd));
+    const steps = 20;
+    const width = 0.24 * scale;
+
+    for (const faceS of [1, -1]) {
+      const vStart = b.P.length / 3;
+      const triStart = b.IDX.length;
+      for (let i = 0; i <= steps; i++) {
+        const f = i / steps;
+        const ang = f * Math.PI * 3.4;
+        const spiralR = (0.56 - 0.36 * f) * scale;
+        const spine = vAdd(
+          vAdd(
+            vAdd(origin, vMul(fwd, 0.12 * scale + Math.sin(ang) * spiralR)),
+            vMul(up, (1 - Math.cos(ang)) * spiralR * 0.90),
+          ),
+          vMul(side, f * 0.38 * scale),
+        );
+        const radOut = vNorm(vAdd(vMul(fwd, Math.sin(ang)), vMul(up, -Math.cos(ang))));
+        const wCur = width * (0.28 + 0.72 * Math.sin(Math.pow(f, 0.55) * Math.PI * 0.92));
+        const pL = vAdd(spine, vMul(side, -wCur * 0.5));
+        const pR = vAdd(spine, vMul(side, wCur * 0.5));
+        const ao = (1 - f) * 0.26;
+        b.pushV(pL, vMul(radOut, faceS), fwd, 2, f, 0, pid, baseEnt, faceS, [ao, 0, f, 0], [0.85, 0.70, 0.45, 0], 0, f);
+        b.pushV(pR, vMul(radOut, faceS), fwd, 2, f, 1, pid, baseEnt, faceS, [ao, 0, f, 1], [0.85, 0.70, 0.45, 0], 0, f);
+      }
+      for (let i = 0; i < steps; i++) {
+        const r0 = vStart + i * 2;
+        if (faceS > 0) b.IDX.push(r0, r0 + 1, r0 + 2, r0 + 1, r0 + 3, r0 + 2);
+        else b.IDX.push(r0, r0 + 2, r0 + 1, r0 + 1, r0 + 2, r0 + 3);
+      }
+      b.recomputeNormals(vStart, (steps + 1) * 2, triStart);
+    }
+  };
+
+  /** High-res 16x6 horizontal ruffled Trametes turkey-tail woody bracket fungus cluster (`ss = 3`, striped cap + spore underside!). */
+  const addBracketFungus = (origin: V3, outDir: V3, rad: number, salt: number) => {
+    const up = viewY;
+    let out = vSub(outDir, vMul(up, vDot(outDir, up)));
+    if (vLen(out) < 0.15) out = [1, 0, 0];
+    out = vNorm(out);
+    const side = vNorm(vCross(up, out));
+
+    // Clustered 3-shelf overlapping Trametes bracket colony!
+    const tiers: [number, number, number, number][] = [
+      [0.0, 0.0, 1.0, 0],
+      [0.26 * rad, 0.24 * rad, 0.78, 1.4],
+      [-0.22 * rad, -0.22 * rad, 0.66, 2.7],
+    ];
+    for (let tIdx = 0; tIdx < tiers.length; tIdx++) {
+      const [dy, dSide, sc, ph] = tiers[tIdx];
+      const pid = b.nextPiece();
+      const tOrigin = vAdd(origin, vAdd(vMul(up, dy), vMul(side, dSide)));
+      const rCur = rad * sc;
+      const nAng = 16;
+      const nRad = 6;
+      const thick = 0.055 * rCur;
+
+      for (const sideS of [1, -1]) {
+        const vStart = b.P.length / 3;
+        const triStart = b.IDX.length;
+        for (let ir = 0; ir <= nRad; ir++) {
+          const rf = ir / nRad;
+          for (let ia = 0; ia <= nAng; ia++) {
+            const af = ia / nAng;
+            const ang = (af - 0.5) * Math.PI * 1.18;
+            const dir = vAdd(vMul(out, Math.cos(ang)), vMul(side, Math.sin(ang)));
+            const scallop = 0.86 + 0.14 * Math.sin(af * Math.PI * 6 + salt + ph) + 0.06 * Math.cos(af * Math.PI * 11 + ph);
+            const dist = rCur * rf * scallop;
+            const wave = rf * rf * 0.16 * rCur * Math.sin(af * Math.PI * 5 + salt + ph) - rf * rf * 0.06 * rCur;
+            const p = vAdd(vAdd(tOrigin, vMul(dir, dist)), vMul(up, wave + sideS * thick * (1 - 0.72 * rf)));
+            const ao = sideS < 0 ? 0.70 : (1 - rf) * 0.42;
+            b.pushV(p, vMul(up, sideS), dir, 3, rf, af, pid, baseEnt, sideS, [ao, sideS > 0 ? 1 : 0, rf, af], [0.6, 0.4, 0.25, 0], 0, rf);
+          }
+        }
+        const stride = nAng + 1;
+        for (let ir = 0; ir < nRad; ir++) {
+          for (let ia = 0; ia < nAng; ia++) {
+            const a0 = vStart + ir * stride + ia;
+            if (sideS > 0) b.IDX.push(a0, a0 + 1, a0 + stride, a0 + 1, a0 + stride + 1, a0 + stride);
+            else b.IDX.push(a0, a0 + stride, a0 + 1, a0 + 1, a0 + stride, a0 + stride + 1);
+          }
+        }
+        b.recomputeNormals(vStart, (nRad + 1) * stride, triStart);
       }
     }
   };
 
-  const addShaving = (origin: V3, dir: V3, up: V3, R: number, entIdx: number) => {
-    const [u, v, w] = basisFromDir(dir, up);
-    const pts: V3[] = [];
-    for (let k = 0; k <= 14; k++) {
-      const f = k / 14;
-      const a = f * Math.PI * 2.5;
-      const rad = R * (0.55 - 0.30 * f);
-      pts.push(vAdd(origin, vAdd(vMul(w, f * R * 1.10), vAdd(vMul(u, Math.cos(a) * rad), vMul(v, Math.sin(a) * rad)))));
+  /** Delicate 14-blade velvety bark-crevice moss & pale-sage lichen micro-tuft (`ss = 4`, ZERO 90s green spheres!). */
+  const addBarkMossCrevice = (origin: V3, outDir: V3, scale: number, salt: number) => {
+    const pid = b.nextPiece();
+    const [uAx, vAx, wAx] = basisFromDir(outDir);
+    const tone = hash1(salt * 37 + seed);
+    for (let k = 0; k < 16; k++) {
+      const ang = (k / 16) * Math.PI * 2 + hash1(salt * 19 + k);
+      const rad = vAdd(vMul(uAx, Math.cos(ang)), vMul(vAx, Math.sin(ang)));
+      const root = vAdd(origin, vMul(rad, 0.42 * scale * Math.sqrt(hash1(salt * 29 + k))));
+      const grow = vNorm(vAdd(vMul(wAx, 0.65), vMul(rad, 0.75)));
+      const side = vNorm(vCross(grow, wAx));
+      const bLen = (0.34 + 0.34 * hash1(salt * 41 + k)) * scale;
+      const bWid = 0.085 * scale;
+      const tip = vAdd(root, vMul(grow, bLen));
+      const base = b.P.length / 3;
+      b.pushV(vAdd(root, vMul(side, -bWid)), wAx, grow, 4, 0, tone, pid, baseEnt, 1, [0.72, tone, 0, tone], [0.2, 0.4, 0.1, 0], 0, 0);
+      b.pushV(vAdd(root, vMul(side, bWid)), wAx, grow, 4, 0, tone, pid, baseEnt, 1, [0.72, tone, 0, tone], [0.2, 0.4, 0.1, 0], 0, 0);
+      b.pushV(tip, wAx, grow, 4, 1, tone, pid, baseEnt, 1, [0.05, tone, 1, tone], [0.4, 0.6, 0.2, 0], 0, 1);
+      b.IDX.push(base, base + 1, base + 2, base, base + 2, base + 1);
     }
-    b.addTube(pts, () => R * 0.20, 6, 2, b.nextPiece(), entIdx, {
-      elliptical: [1.9, 0.14],
-      capEnds: true,
-      physFn: () => [0.08, 0.85, 0, 0],
-    });
   };
 
-  // ---- PROTEINS: Helices = rich dark furrowed ancient oak/walnut limbs + gnarled branches + curled shavings & fungi! ----
-  const wScale = Math.max(1.0, Math.min(2.15, motifs.radius / 15.0));
+  // ---- PROTEINS: Craggy ancient oak limbs + chisel-carved heartwood + gnarled bonsai forks + fungi + shavings! ----
   for (const hx of motifs.helices) {
+    if (hx.spine.length < 2) continue;
     const smoothHx = subdivideCatmullRom(fairCurvePts(hx.spine.map((s) => s.pos), 1), motifs.lod < 0.6 ? 1 : 2);
-    b.addTube(
-      smoothHx,
-      (f, ang) => 1.16 * mS * (1 + 0.24 * Math.sin(ang * 6 + f * 9 + hx.index)),
-      12,
-      0,
-      b.nextPiece(),
-      baseEnt,
-      {
-        capEnds: true,
-        runXFn: (f) => f,
-        physFn: (_f, ang) => [0.12 + 0.44 * Math.pow(0.5 - 0.5 * Math.sin(ang * 6), 2.0), 0.18, 0, 0],
-      },
-    );
-    const [u0, v0] = basisFromDir(hx.axisDir);
-    b.addLathe(hx.startPos, u0, v0, vMul(hx.axisDir, -1), [[0.04, 0, 0.08, 0], [1.65 * mS, 0.10, 0.14, 1]], 14, 1, b.nextPiece(), baseEnt);
-    b.addLathe(hx.endPos, u0, v0, hx.axisDir, [[0.04, 0, 0.08, 0], [1.65 * mS, 0.10, 0.14, 1]], 14, 1, b.nextPiece(), baseEnt);
+    const endStyle = hash1(hx.index * 23 + seed) > 0.35 ? 'sawcut' : 'splinter';
+    addBarkLimb(smoothHx, 1.10 * mS, 0.94 * mS, limbSegs, endStyle, 0.24, true);
 
     const midT = hx.turns[Math.floor(hx.turns.length * 0.5)];
-    const twigMid = vAdd(midT.caPos, vAdd(vMul(midT.radial, 2.2 * wScale), vMul(midT.axisDir, 0.6 * wScale)));
-    const twigTip = vAdd(twigMid, vAdd(vMul(midT.radial, 2.1 * wScale), vMul(midT.binormal, 0.8 * wScale)));
-    b.addTube([midT.caPos, twigMid, twigTip], (f) => 0.54 * mS * (1 - 0.62 * f), 8, 0, b.nextPiece(), baseEnt, {
-      capEnds: true,
-      physFn: () => [0.18, 0.16, 0, 0],
-    });
-    // Secondary forked sub-twig for organic gnarled silhouette
-    const forkTip = vAdd(twigMid, vAdd(vMul(midT.radial, 1.5 * wScale), vMul(midT.binormal, -1.1 * wScale)));
-    b.addTube([twigMid, forkTip], (f) => 0.32 * mS * (1 - 0.65 * f), 7, 0, b.nextPiece(), baseEnt, {
-      capEnds: true,
-      physFn: () => [0.18, 0.18, 0, 0],
-    });
-    if (hx.index % 2 === 0) {
-      addBracketFungus(vAdd(midT.caPos, vMul(midT.binormal, 0.9 * mS)), midT.binormal, midT.axisDir, 2.55 * wScale, baseEnt);
-    } else {
-      addShaving(vAdd(midT.caPos, vMul(midT.radial, 0.85 * mS)), midT.radial, midT.axisDir, 2.45 * wScale, baseEnt);
-      b.addSphere(vAdd(midT.caPos, vMul(midT.binormal, 0.85 * mS)), 0.96 * mS, 8, 12, 4, b.nextPiece(), baseEnt);
+    if (midT) {
+      addGnarledBranch(midT.caPos, vNorm(vAdd(midT.radial, vMul(viewY, 0.25))), 0.52 * mS, 3.8 * wScale, hx.index * 31 + seed);
+      if (hx.index % 2 === 0) {
+        addBracketFungus(vAdd(midT.caPos, vMul(midT.binormal, 0.85 * mS)), midT.binormal, 2.05 * wScale, hx.index * 17 + seed);
+      } else {
+        addWoodShaving(vAdd(midT.caPos, vMul(midT.radial, 0.85 * mS)), midT.radial, viewY, 2.55 * wScale);
+        addBarkMossCrevice(vAdd(midT.caPos, vMul(midT.binormal, 0.92 * mS)), midT.binormal, 1.35 * mS, hx.index * 47 + seed);
+      }
     }
   }
 
   for (const st of motifs.strands) {
-    b.addTube(
-      st.spine.map((s) => s.pos),
-      () => 1.08 * mS,
-      10,
-      0,
-      b.nextPiece(),
-      baseEnt,
-      {
-        elliptical: [1.52, 0.38],
-        capEnds: true,
-        hints: st.spine.map((s) => s.normal),
-        runXFn: (f) => f,
-        physFn: (_f, ang) => [0.10 + 0.24 * Math.abs(Math.sin(ang)), 0.34, 0, 0],
-      },
-    );
+    if (st.spine.length < 2) continue;
+    const smoothSt = subdivideCatmullRom(fairCurvePts(st.spine.map((s) => s.pos), 1), 1);
+    // Hand-adzed chisel-carved hardwood plank ribbons with oak bark edges (`elliptical: [1.55, 0.42]`, `allowCarvedFlats: true`)!
+    addBarkLimb(smoothSt, 1.02 * mS, 0.88 * mS, 14, 'sawcut', 0.20, true, [1.55, 0.42]);
     if (st.index % 2 === 0) {
       const sp = st.spine[Math.floor(st.spine.length * 0.5)];
       const outB = vDot(vSub(sp.pos, motifs.center), sp.binormal) >= 0 ? sp.binormal : vMul(sp.binormal, -1);
-      addBracketFungus(vAdd(sp.pos, vMul(outB, 0.60 * mS)), sp.normal, outB, 2.35 * wScale, baseEnt);
+      addBracketFungus(vAdd(sp.pos, vMul(outB, 0.58 * mS)), sp.normal, 1.95 * wScale, st.index * 29 + seed);
     }
   }
   for (const sh of motifs.sheets) {
     const outN = vDot(vSub(sh.center, motifs.center), sh.normal) >= 0 ? sh.normal : vMul(sh.normal, -1);
-    addShaving(vAdd(sh.center, vMul(outN, 0.90 * mS)), sh.uAxis, outN, 2.55 * wScale, baseEnt);
+    addWoodShaving(vAdd(sh.center, vMul(outN, 0.85 * mS)), sh.uAxis, viewY, 2.65 * wScale);
+    addBarkMossCrevice(vAdd(sh.center, vMul(outN, 0.72 * mS)), outN, 1.25 * mS, sh.sheetId * 53 + seed);
   }
   for (const lp of motifs.loops) {
     if (lp.spine.length < 2) continue;
-    b.addTube(lp.spine.map((s) => s.pos), () => 0.56 * mS, 8, 0, b.nextPiece(), baseEnt, {
-      capEnds: true,
-      physFn: () => [0.16, 0.22, 0, 0],
-    });
+    const smoothLp = subdivideCatmullRom(fairCurvePts(lp.spine.map((s) => s.pos), 1), 1);
+    addBarkLimb(smoothLp, 0.56 * mS, 0.48 * mS, 12, 'blunt', 0.22, false);
   }
 
-  // ---- DNA / RNA: Smooth gnarled dark walnut driftwood double helix + forked twigs + curled shavings & fungi! ----
+  // ---- DNA / RNA: Craggy ancient oak driftwood double helix + gnarled bonsai branches + Trametes fungi + curled shavings! ----
   for (let ri = 0; ri < motifs.rails.length; ri++) {
     const rl = motifs.rails[ri];
+    if (rl.spine.length < 2) continue;
     const smoothRail = subdivideCatmullRom(fairCurvePts(rl.spine.map((s) => s.pos), 2), motifs.lod < 0.55 ? 1 : 2);
-    b.addTube(smoothRail, (f, ang) => 1.12 * mS * (1 + 0.26 * Math.sin(ang * 6 + f * 10)), 12, 0, b.nextPiece(), baseEnt, {
-      capEnds: true,
-      physFn: (_f, ang) => [0.14 + 0.44 * Math.pow(0.5 - 0.5 * Math.sin(ang * 6), 2.0), 0.16, 0, 0],
-    });
-    const rStep = Math.max(2, Math.floor(rl.spine.length / (motifs.lod < 0.6 ? 6 : 9)));
+    addBarkLimb(smoothRail, 1.12 * mS, 1.02 * mS, limbSegs, 'sawcut', 0.24, true);
+
+    const rStep = Math.max(2, Math.floor(rl.spine.length / (motifs.lod < 0.6 ? 6 : 8)));
     for (let si = 1; si < rl.spine.length - 1; si += rStep) {
       const sp = rl.spine[si];
       const outDir = vNorm(vSub(sp.pos, motifs.center));
       if ((ri + si) % 3 === 0) {
-        const twigMid = vAdd(sp.pos, vAdd(vMul(outDir, 2.3 * wScale), vMul(sp.tan, 0.65 * wScale)));
-        const twigTip = vAdd(twigMid, vAdd(vMul(outDir, 2.1 * wScale), vMul(sp.binormal, 0.75 * wScale)));
-        b.addTube([sp.pos, twigMid, twigTip], (f) => 0.56 * mS * (1 - 0.58 * f), 8, 0, b.nextPiece(), baseEnt, {
-          capEnds: true,
-          physFn: () => [0.18, 0.14, 0, 0],
-        });
-        const forkTip = vAdd(twigMid, vAdd(vMul(outDir, 1.5 * wScale), vMul(sp.binormal, -1.0 * wScale)));
-        b.addTube([twigMid, forkTip], (f) => 0.34 * mS * (1 - 0.62 * f), 7, 0, b.nextPiece(), baseEnt, {
-          capEnds: true,
-          physFn: () => [0.18, 0.16, 0, 0],
-        });
-        const [uT, vT] = basisFromDir(outDir);
-        b.addLathe(twigTip, uT, vT, outDir, [[0.03, 0, 0.08, 0], [0.48 * mS, 0.06, 0.14, 1]], 12, 1, b.nextPiece(), baseEnt);
+        addGnarledBranch(sp.pos, vNorm(vAdd(outDir, vMul(sp.tan, 0.3))), 0.52 * mS, 3.8 * wScale, (ri * 100 + si) * 19 + seed);
       } else if ((ri + si) % 3 === 1) {
-        addBracketFungus(vAdd(sp.pos, vMul(outDir, 0.55 * mS)), outDir, sp.tan, 2.35 * wScale, baseEnt);
+        addBracketFungus(vAdd(sp.pos, vMul(outDir, 0.65 * mS)), outDir, 1.95 * wScale, (ri * 100 + si) * 23 + seed);
       } else {
-        addShaving(vAdd(sp.pos, vMul(outDir, 0.60 * mS)), outDir, sp.tan, 2.30 * wScale, baseEnt);
-        b.addSphere(vAdd(sp.pos, vMul(sp.binormal, 0.72 * mS)), 0.90 * mS, 8, 12, 4, b.nextPiece(), baseEnt);
+        addWoodShaving(vAdd(sp.pos, vMul(outDir, 0.65 * mS)), outDir, viewY, 2.45 * wScale);
+        addBarkMossCrevice(vAdd(sp.pos, vMul(outDir, 0.85 * mS)), outDir, 1.30 * mS, (ri * 100 + si) * 37 + seed);
       }
     }
   }
   const bpStep = motifs.basePairs.length > 40 ? 2 : 1;
   for (let i = 0; i < motifs.basePairs.length; i += bpStep) {
     const bp = motifs.basePairs[i];
-    b.addTube([bp.pA, bp.pB], () => 0.52 * mS, 10, 0, b.nextPiece(), baseEnt, {
-      physFn: () => [0.14, 0.28, 0, 0],
-    });
-    if (i % (bpStep * 2) === 0) addBracketFungus(bp.mid, bp.dir, bp.normal, 2.25 * wScale, baseEnt);
+    const rungPts = [bp.pA, vLerp(bp.pA, bp.pB, 0.35), vLerp(bp.pA, bp.pB, 0.65), bp.pB];
+    addBarkLimb(rungPts, 0.48 * mS, 0.48 * mS, 12, 'blunt', 0.22, true);
+    if (i % (bpStep * 2) === 0) {
+      addBracketFungus(bp.mid, bp.dir, 1.80 * wScale, i * 31 + seed);
+    }
   }
-  void seed;
 
   const woodRes = b.finish();
   for (let i = 0; i < woodRes.vertexCount; i++) woodRes.info[4 * i] = baseEnt;
