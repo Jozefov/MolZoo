@@ -9,6 +9,7 @@ import { buildNucleicMesh } from '../src/geometry/nucleicMesh';
 import { buildMacroSurface } from '../src/geometry/macroSurface';
 import { buildPocketMesh } from '../src/geometry/pocketMesh';
 import { buildMacroLayerMesh } from '../src/geometry/macroArtMesh';
+import { extractMacroMotifs } from '../src/geometry/macroMotifs';
 import { principalFrame } from '../src/geometry/frame';
 import { getStyle } from '../src/art/registry';
 
@@ -207,5 +208,63 @@ describe('Biomolecular parsers, DSSP, and binding pockets', () => {
     expect(iceA.rg / aAtoms.rg).toBeLessThan(1.38);
     expect(ligG.rg / lAtoms.rg).toBeGreaterThan(0.8);
     expect(ligG.rg / lAtoms.rg).toBeLessThan(1.35);
+  });
+
+  it('extracts 1:1 structural motifs and builds all 22 modality-native styles cleanly across edge cases', async () => {
+    const [tim, ema, bna, ehz, p53] = await Promise.all([
+      loadMoleculeFromBytes(readFileSync(bioPath('1TIM.cif.gz')), '1TIM.cif.gz'),
+      loadMoleculeFromBytes(readFileSync(bioPath('1EMA.cif.gz')), '1EMA.cif.gz'),
+      loadMoleculeFromBytes(readFileSync(bioPath('1BNA.cif.gz')), '1BNA.cif.gz'),
+      loadMoleculeFromBytes(readFileSync(bioPath('1EHZ.cif.gz')), '1EHZ.cif.gz'),
+      loadMoleculeFromBytes(readFileSync(bioPath('AF-P04637.cif.gz')), 'AF-P04637.cif.gz'),
+    ]);
+
+    const polyEnts = (m: typeof tim) => m.bio!.entities.filter((e) => e.kind === 'protein' || e.kind === 'dna' || e.kind === 'rna');
+
+    const mTim = extractMacroMotifs(tim, polyEnts(tim));
+    expect(mTim.helices.length).toBeGreaterThanOrEqual(12);
+    expect(mTim.helices.every((h) => h.turns.length >= 1)).toBe(true);
+    expect(mTim.sheets.length).toBeGreaterThanOrEqual(2);
+
+    const mEma = extractMacroMotifs(ema, polyEnts(ema));
+    expect(mEma.strands.length).toBeGreaterThanOrEqual(10);
+    expect(mEma.sheets.length).toBeGreaterThanOrEqual(1);
+
+    const mBna = extractMacroMotifs(bna, polyEnts(bna));
+    expect(mBna.rails.length).toBe(2);
+    expect(mBna.basePairs.filter((bp) => bp.isPaired).length).toBeGreaterThanOrEqual(10);
+
+    const mEhz = extractMacroMotifs(ehz, polyEnts(ehz));
+    expect(mEhz.rails.length).toBe(1);
+    expect(mEhz.basePairs.filter((bp) => bp.isPaired).length).toBeGreaterThanOrEqual(12);
+
+    const mP53 = extractMacroMotifs(p53, polyEnts(p53));
+    expect(mP53.loops.some((l) => l.length > 25)).toBe(true);
+
+    const nativeStyles = [
+      'dimsum', 'spaghetti', 'kompot', 'slovakfolk', 'cicmany', 'mondrian', 'origami', 'balloon',
+      'velvet', 'frosted', 'crystal', 'iridescent', 'coral', 'woodcut', 'botanical',
+      'matisse', 'picasso', 'warhol', 'klimt', 'vangogh', 'hokusai', 'kandinsky',
+    ];
+
+    for (const mol of [ema, bna, p53]) {
+      const fp = coordinateFingerprint(mol);
+      const fr = principalFrame(mol);
+      const ids = polyEnts(mol).map((e) => e.index);
+      const ctx = {
+        rep: 'auto' as const, artOn: false, showH: false, seed: 7, deform: 0, withFaces: true,
+        frameAxes: fr.axes, frameCentre: fr.centre, frameRadius: fr.radius,
+      };
+      for (const sid of nativeStyles) {
+        const mesh = buildMacroLayerMesh(mol, ids, getStyle(sid), ctx);
+        expect(mesh.vertexCount, `${mol.title}:${sid} vertexCount`).toBeGreaterThan(200);
+        expect(mesh.indices.length, `${mol.title}:${sid} indices`).toBeGreaterThan(200);
+        // Spot-check finite positions (no NaN/Infinity from degenerate motifs)
+        for (let k = 0; k < Math.min(mesh.positions.length, 300); k += 9) {
+          expect(Number.isFinite(mesh.positions[k]), `${mol.title}:${sid} finite pos`).toBe(true);
+        }
+      }
+      expect(coordinateFingerprint(mol)).toBe(fp);
+    }
   });
 });

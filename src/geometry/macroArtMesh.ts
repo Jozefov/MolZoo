@@ -21,6 +21,27 @@ import { buildProteinRibbon, mergeMeshData } from './proteinRibbon';
 import { buildNucleicMesh } from './nucleicMesh';
 import { buildMacroSurface } from './macroSurface';
 import { buildPocketMesh, extractSubMolecule } from './pocketMesh';
+import { extractMacroMotifs } from './macroMotifs';
+import {
+  buildMacroDimSum,
+  buildMacroSpaghetti,
+  buildMacroKompot,
+  buildMacroSlovakFolk,
+  buildMacroCicmany,
+  buildMacroMondrian,
+  buildMacroOrigami,
+  buildMacroBalloon,
+} from './macroNativeFoodFolkCraft';
+import {
+  buildMacroFur,
+  buildMacroFrosted,
+  buildMacroCrystal,
+  buildMacroSoapBubble,
+  buildMacroCoral,
+  buildMacroWood,
+  buildMacroBotanical,
+  buildMacroPainterNative,
+} from './macroNativeArtistsNature';
 import { buildFurMesh } from './furMesh';
 import { buildCoralMesh } from './coralMesh';
 import { buildOrigamiMesh } from './origamiMesh';
@@ -493,54 +514,105 @@ export function buildMacroLayerMesh(
         style.mesh === 'dimsum' || style.mesh === 'spaghetti' || style.mesh === 'children';
 
       if (isSculptural) {
-        // Unify same-layer polymer entities (e.g. both DNA duplex strands or homodimer chains sharing ONE style)
-        // so base-pair rungs bridge across strands and hero sculptures (orangutan, clownfish, butterflies) never duplicate!
-        // Calibrate targetRadius so volumetric styles (ice, coral) hug true biological scale without encroaching
-        // on adjacent chains or bound drug ligands inside mixed-style complexes!
-        const isPureNucleic = polymerEnts.every((e) => e.kind === 'dna' || e.kind === 'rna');
-        const isVolumetric = style.mesh === 'ice' || style.mesh === 'coral';
-        const isChunkyStyle = isVolumetric || style.mesh === 'terrarium' || style.mesh === 'wood';
-        const targetR = isVolumetric
-          ? (isPureNucleic ? 12.2 : 11.8)
-          : isPureNucleic && isChunkyStyle
-            ? 11.4
-            : isPureNucleic
-              ? 10.4
-              : 9.8;
-        const { proxy, ctr, invScale } = buildPolymerProxy(mol, polymerEnts, targetR);
-        let sm: MeshData;
-        if (style.mesh === 'fur') {
-          sm = buildFurMesh(proxy, { ...(style.fur ?? {}), strands: Math.min(22000, style.fur?.strands ?? 18000), seed: ctx.seed, frameAxes: ctx.frameAxes });
-        } else if (style.mesh === 'coral') {
-          sm = buildCoralMesh(proxy, { ...(style.coral ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
-        } else if (style.mesh === 'origami') {
-          sm = buildOrigamiMesh(proxy, { ...(style.origami ?? {}), backOffset: 0.042, seed: ctx.seed, frameAxes: ctx.frameAxes });
-        } else if (style.mesh === 'wood') {
-          sm = buildWoodMesh(proxy, { ...(style.wood ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
-        } else if (style.mesh === 'balloon') {
-          sm = buildBalloonMesh(proxy, { ...(style.balloon ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
-        } else if (style.mesh === 'terrarium') {
-          sm = buildTerrariumMesh(proxy, { ...(style.terrarium ?? {}), grassCount: Math.min(3000, style.terrarium?.grassCount ?? 2600), seed: ctx.seed, frameAxes: ctx.frameAxes });
-        } else if (style.mesh === 'botanical') {
-          sm = buildBotanicalMesh(proxy, { ...(style.botanical ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
-        } else if (style.mesh === 'ice') {
-          sm = buildIceMesh(proxy, { ...(style.ice ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
-        } else if (style.mesh === 'slovakfolk') {
-          sm = buildSlovakFolkMesh(proxy, { ...(style.slovakfolk ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
-        } else if (style.mesh === 'cicmany') {
-          sm = buildCicmanyMesh(proxy, { ...(style.cicmany ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
-        } else if (style.mesh === 'kompot') {
-          sm = buildKompotMesh(proxy, { ...(style.kompot ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
-        } else if (style.mesh === 'borneo') {
-          sm = buildBorneoMesh(proxy, { ...(style.borneo ?? {}), furStrands: Math.min(3000, style.borneo?.furStrands ?? 2600), seed: ctx.seed, frameAxes: ctx.frameAxes });
-        } else if (style.mesh === 'dimsum') {
-          sm = buildDimSumMesh(proxy, { ...(style.dimsum ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
-        } else if (style.mesh === 'spaghetti') {
-          sm = buildSpaghettiMesh(proxy, { ...(style.spaghetti ?? {}), strands: Math.min(4, style.spaghetti?.strands ?? 4), seed: ctx.seed, frameAxes: ctx.frameAxes });
-        } else {
-          sm = buildChildrenMesh(proxy, { ...(style.children ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
+        // Extract true 1:1 Angstrom macromolecular motifs (per-turn alpha-helices, beta-strands,
+        // whole beta-sheet planes, loops, nucleic sugar-phosphate rails & base-pair rungs) so
+        // sculptural styles redraw or coat the REAL biological architecture at style-matched
+        // granularity rather than flattening everything into a generic proxy!
+        const motifs = extractMacroMotifs(mol, polymerEnts);
+        const hasMotifs =
+          motifs.helices.length > 0 ||
+          motifs.strands.length > 0 ||
+          motifs.loops.length > 0 ||
+          motifs.rails.length > 0;
+
+        let nativeMesh: MeshData | null = null;
+        if (hasMotifs) {
+          if (style.mesh === 'dimsum') {
+            nativeMesh = buildMacroDimSum(motifs, ctx.seed);
+          } else if (style.mesh === 'spaghetti') {
+            nativeMesh = buildMacroSpaghetti(motifs, ctx.seed, ctx.frameAxes[1]);
+          } else if (style.mesh === 'kompot') {
+            nativeMesh = buildMacroKompot(motifs, ctx.seed);
+          } else if (style.mesh === 'slovakfolk') {
+            nativeMesh = buildMacroSlovakFolk(motifs, ctx.seed);
+          } else if (style.mesh === 'cicmany') {
+            nativeMesh = buildMacroCicmany(motifs);
+          } else if (style.mesh === 'origami') {
+            nativeMesh = buildMacroOrigami(motifs);
+          } else if (style.mesh === 'balloon') {
+            nativeMesh = buildMacroBalloon(motifs);
+          } else if (style.mesh === 'coral') {
+            nativeMesh = buildMacroCoral(motifs, ctx.seed, ctx.frameAxes);
+          } else if (style.mesh === 'wood') {
+            nativeMesh = buildMacroWood(motifs, ctx.seed);
+          } else if (style.mesh === 'botanical') {
+            nativeMesh = buildMacroBotanical(motifs, ctx.seed);
+          } else if (style.mesh === 'fur') {
+            const ribbonCore = mergeMeshData([
+              buildProteinRibbon(mol, { entityIndices: polyIds, scale: 1.08, plump: true, waveAmp: 0, flare: 0 }),
+              buildNucleicMesh(mol, { entityIndices: polyIds, scale: 1.06, plump: true }),
+            ]);
+            nativeMesh = buildMacroFur(ribbonCore, motifs, ctx.seed, artOn ? 1.12 : 0.92);
+          } else if (style.mesh === 'ice') {
+            const ribbonCore = mergeMeshData([
+              buildProteinRibbon(mol, { entityIndices: polyIds, scale: 1.10, plump: true, waveAmp: 0, flare: 0 }),
+              buildNucleicMesh(mol, { entityIndices: polyIds, scale: 1.08, plump: true }),
+            ]);
+            nativeMesh = buildMacroFrosted(ribbonCore, motifs, ctx.seed, ctx.frameAxes);
+          }
         }
-        parts.push(transformMesh(sm, ctr, invScale, polymerEnts[0].index));
+
+        if (nativeMesh && nativeMesh.vertexCount > 0) {
+          parts.push(nativeMesh);
+        } else {
+          // Bespoke hero-diorama styles (`terrarium` Forest Moss butterflies & moss ruin,
+          // `borneo` Burning Tree + sad orangutan, `children` Storybook drawing) and tiny
+          // zero-motif edge-case peptides use our scale-normalized 3D structural proxy!
+          const isPureNucleic = polymerEnts.every((e) => e.kind === 'dna' || e.kind === 'rna');
+          const isVolumetric = style.mesh === 'ice' || style.mesh === 'coral';
+          const isChunkyStyle = isVolumetric || style.mesh === 'terrarium' || style.mesh === 'wood';
+          const targetR = isVolumetric
+            ? (isPureNucleic ? 12.2 : 11.8)
+            : isPureNucleic && isChunkyStyle
+              ? 11.4
+              : isPureNucleic
+                ? 10.4
+                : 9.8;
+          const { proxy, ctr, invScale } = buildPolymerProxy(mol, polymerEnts, targetR);
+          let sm: MeshData;
+          if (style.mesh === 'fur') {
+            sm = buildFurMesh(proxy, { ...(style.fur ?? {}), strands: Math.min(22000, style.fur?.strands ?? 18000), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else if (style.mesh === 'coral') {
+            sm = buildCoralMesh(proxy, { ...(style.coral ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else if (style.mesh === 'origami') {
+            sm = buildOrigamiMesh(proxy, { ...(style.origami ?? {}), backOffset: 0.042, seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else if (style.mesh === 'wood') {
+            sm = buildWoodMesh(proxy, { ...(style.wood ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else if (style.mesh === 'balloon') {
+            sm = buildBalloonMesh(proxy, { ...(style.balloon ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else if (style.mesh === 'terrarium') {
+            sm = buildTerrariumMesh(proxy, { ...(style.terrarium ?? {}), grassCount: Math.min(3000, style.terrarium?.grassCount ?? 2600), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else if (style.mesh === 'botanical') {
+            sm = buildBotanicalMesh(proxy, { ...(style.botanical ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else if (style.mesh === 'ice') {
+            sm = buildIceMesh(proxy, { ...(style.ice ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else if (style.mesh === 'slovakfolk') {
+            sm = buildSlovakFolkMesh(proxy, { ...(style.slovakfolk ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else if (style.mesh === 'cicmany') {
+            sm = buildCicmanyMesh(proxy, { ...(style.cicmany ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else if (style.mesh === 'kompot') {
+            sm = buildKompotMesh(proxy, { ...(style.kompot ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else if (style.mesh === 'borneo') {
+            sm = buildBorneoMesh(proxy, { ...(style.borneo ?? {}), furStrands: Math.min(3000, style.borneo?.furStrands ?? 2600), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else if (style.mesh === 'dimsum') {
+            sm = buildDimSumMesh(proxy, { ...(style.dimsum ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else if (style.mesh === 'spaghetti') {
+            sm = buildSpaghettiMesh(proxy, { ...(style.spaghetti ?? {}), strands: Math.min(4, style.spaghetti?.strands ?? 4), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else {
+            sm = buildChildrenMesh(proxy, { ...(style.children ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          }
+          parts.push(transformMesh(sm, ctr, invScale, polymerEnts[0].index));
+        }
       } else {
         // Native Protein Ribbon + Nucleic Base-Pair Ladder!
         // Plumper pillowed ribbons for glossy/translucent/tactile material styles so Beer-Lambert & studio speculars shine!
@@ -637,19 +709,56 @@ export function buildMacroLayerMesh(
           base.face = new Float32Array(base.vertexCount * 4);
         }
 
-        // Apply Fine-Art 3D Appended Sculptures for all 15 Painter Masters (Dali, Van Gogh, Hokusai, Klimt, Mondrian, Basquiat, etc.)!
+        // Native 1:1 motif-sculpted material upgrades for Crystal Quartz & Iridescent Soap Bubbles!
+        if (style.id === 'crystal' || style.id === 'iridescent') {
+          const motifs = extractMacroMotifs(mol, polymerEnts);
+          const hasMotifs =
+            motifs.helices.length > 0 ||
+            motifs.strands.length > 0 ||
+            motifs.loops.length > 0 ||
+            motifs.rails.length > 0;
+          if (hasMotifs) {
+            base = style.id === 'crystal'
+              ? buildMacroCrystal(base, motifs, ctx.seed)
+              : buildMacroSoapBubble(base, motifs, ctx.seed);
+          }
+        }
+
+        // Apply Fine-Art 3D Modality-Native & Appended Sculptures for all Painter Masters!
         if (style.painterArt) {
-          const isMondrian = style.painterArt === 'mondrian';
-          const { proxy, ctr, invScale } = buildPolymerProxy(mol, polymerEnts, 9.4);
-          if (isMondrian) {
-            // Pure 90-degree orthogonal De Stijl beams & framed primary squares replacing the fold directly (no backdrop!)
-            const mOnly = appendPainterArt(mergeMeshData([]), proxy, 'mondrian', { seed: ctx.seed, art: artOn, radius: 9.4, frameAxes: ctx.frameAxes });
-            parts.push(transformMesh(mOnly, ctr, invScale, polymerEnts[0].index));
+          const motifs = extractMacroMotifs(mol, polymerEnts);
+          const hasMotifs =
+            motifs.helices.length > 0 ||
+            motifs.strands.length > 0 ||
+            motifs.loops.length > 0 ||
+            motifs.rails.length > 0;
+
+          if (hasMotifs && style.painterArt === 'mondrian') {
+            // Pure 90-degree De Stijl primary-color framed cuboids & Manhattan steel rods (ZERO backdrop!)
+            parts.push(buildMacroMondrian(motifs, ctx.seed, ctx.frameAxes));
             base = mergeMeshData([]);
+          } else if (hasMotifs && style.painterArt !== 'dali') {
+            // Try SSE/sheet-anchored modality-native painter builder (`matisse`, `picasso`, `warhol`,
+            // `klimt`, `vangogh`, `hokusai`, `kandinsky`); fall back to proxy flourishes for others!
+            const nativePainter = buildMacroPainterNative(base, motifs, style.painterArt, ctx.seed, ctx.frameAxes, artOn);
+            if (nativePainter && nativePainter.vertexCount > 0) {
+              base = nativePainter;
+            } else {
+              const { proxy, ctr, invScale } = buildPolymerProxy(mol, polymerEnts, 9.4);
+              const artProps = appendPainterArt(mergeMeshData([]), proxy, style.painterArt, { seed: ctx.seed, art: artOn, radius: 9.4, frameAxes: ctx.frameAxes });
+              parts.push(transformMesh(artProps, ctr, invScale, polymerEnts[0].index));
+            }
           } else {
-            // Keep the crisp native Protein Ribbon / DNA Ladder AND mount scale-normalized 3D artist flourishes!
-            const artProps = appendPainterArt(mergeMeshData([]), proxy, style.painterArt, { seed: ctx.seed, art: artOn, radius: 9.4, frameAxes: ctx.frameAxes });
-            parts.push(transformMesh(artProps, ctr, invScale, polymerEnts[0].index));
+            // Keep Dali's signature draped 3D melting pocket watches + melted native ribbon, or proxy fallback!
+            const { proxy, ctr, invScale } = buildPolymerProxy(mol, polymerEnts, 9.4);
+            if (style.painterArt === 'mondrian') {
+              const mOnly = appendPainterArt(mergeMeshData([]), proxy, 'mondrian', { seed: ctx.seed, art: artOn, radius: 9.4, frameAxes: ctx.frameAxes });
+              parts.push(transformMesh(mOnly, ctr, invScale, polymerEnts[0].index));
+              base = mergeMeshData([]);
+            } else {
+              const artProps = appendPainterArt(mergeMeshData([]), proxy, style.painterArt, { seed: ctx.seed, art: artOn, radius: 9.4, frameAxes: ctx.frameAxes });
+              parts.push(transformMesh(artProps, ctr, invScale, polymerEnts[0].index));
+            }
           }
         }
 
