@@ -116,5 +116,5 @@ vec3 shadeSurface(Surface s){
   c = mix(c, inkCol, ink * 0.86);
   return lin(c);
 }`,
-  ink: { ...baseInk, color: [0.19, 0.11, 0.05], color2: [0.32, 0.18, 0.08], width: 0.72, widthVar: 0.45, breaks: 0.08, double: 0.55, wobble: 1.1, softness: 0.26, frequency: 2.0 },
+  ink: { ...baseInk, color: [0.19, 0.11, 0.05], color2: [0.32, 0.18, 0.08], width: 0.78, widthVar: 0.35, breaks: 0.06, double: 0.0, wobble: 0.7, softness: 0.24, frequency: 2.0 },
 };

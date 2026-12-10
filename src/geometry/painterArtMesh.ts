@@ -278,13 +278,16 @@ export function appendPainterArt(
   };
 
   // =========================================================================
-  // 1. SALVADOR DALÍ — 3D MELTING POCKET WATCHES, LIQUID DRIPS & Y-CRUTCHES!
+  // 1. SALVADOR DALÍ — PERSISTENCE OF MEMORY & THE ELEPHANTS!
+  //    Dramatically saddle-folded melting pocket watches (Catalan twilight dials,
+  //    molten 24k bezels, curled hands), iconic burnished copper ant-swarmed watch
+  //    crawling with 3D black Dalí ants, weathered olive-tree dead branch, tall
+  //    articulated surrealist stilt-crutches, molten gold drips & turquoise butterfly!
   // =========================================================================
   if (kind === 'dali') {
     const down = mul(viewY, -1);
-    const nWatches = Math.min(3, Math.max(1, Math.round(mol.rings.length * 0.45 + 1)));
+    const nWatches = Math.min(3, Math.max(2, Math.round(mol.rings.length * 0.45 + 1)));
 
-    // Pick elevated / prominent ring centers or outer bends to drape melting pocket watches over!
     const watchAnchors: V[] = [];
     const sortedRings = [...mol.rings]
       .map((r) => {
@@ -297,52 +300,76 @@ export function appendPainterArt(
 
     for (const sr of sortedRings) {
       if (watchAnchors.length >= nWatches) break;
-      if (watchAnchors.some((q) => len(sub(q, sr.c)) < 3.4)) continue;
+      if (watchAnchors.some((q) => len(sub(q, sr.c)) < 3.2)) continue;
       watchAnchors.push(sr.c);
     }
-    if (watchAnchors.length === 0 && atoms.length > 0) watchAnchors.push(posOf(atoms[0].index));
+    if (watchAnchors.length < 2 && atoms.length > 1) {
+      const topA = [...atoms].sort((a, b) => dot(posOf(b.index), viewY) - dot(posOf(a.index), viewY))[0];
+      const botA = [...atoms].sort((a, b) => dot(posOf(a.index), viewY) - dot(posOf(b.index), viewY))[0];
+      if (watchAnchors.length === 0) watchAnchors.push(posOf(topA.index));
+      if (watchAnchors.length < 2 && botA) watchAnchors.push(posOf(botA.index));
+    }
 
-    // Build each iconic 3D draped melting pocket watch!
-    //   ss = 4: Gleaming molten gold bezel rim + winding crown + pocket-watch ring loop
-    //   ss = 5: Melting ivory-white watch dial (`ph.x, ph.y` = polar dial coords for Roman ticks!)
-    //   ss = 6: Bent surrealist jet-black clock hands
-    watchAnchors.forEach((origin, wi) => {
+    // Helper: tiny glossy 3-segment black Dalí ant (`ss = 6`)
+    const addDaliAnt = (pos: V, fwdDir: V, surfN: V, antS: number, pid: number) => {
+      const f = norm(fwdDir);
+      const n = norm(surfN);
+      const s = norm(cross(n, f));
+      const p = add(pos, mul(n, antS * 0.35));
+      addSphere(add(p, mul(f, -antS * 0.95)), antS * 0.44, 6, 0.2, pid, 5, 7); // abdomen
+      addSphere(p, antS * 0.30, 6, 0.2, pid, 5, 7);                            // thorax
+      addSphere(add(p, mul(f, antS * 0.72)), antS * 0.28, 6, 0.2, pid, 5, 7);  // head
+      for (const sgn of [-1, 1]) {
+        const legEnd = add(add(p, mul(s, sgn * antS * 0.85)), mul(n, -antS * 0.22));
+        addTube([p, legEnd], antS * 0.09, antS * 0.05, 4, 6, pid, true, false);
+      }
+    };
+
+    // 1a) Weathered Catalan gnarled olive-tree dead branch curving out from upper shoulder (`ss = 7`)!
+    const topAnchor = watchAnchors[0] ?? molCtr;
+    const bPts: V[] = [];
+    for (let k = 0; k <= 10; k++) {
+      const f = k / 10;
+      bPts.push(add(topAnchor, add(add(mul(viewX, (-1.8 + f * 4.4) * artBoost), mul(viewY, (0.6 + Math.sin(f * Math.PI * 0.85) * 0.85 - f * 0.25) * artBoost)), mul(viewZ, (0.35 + f * 0.25) * artBoost))));
+    }
+    addTube(bPts, 0.26 * artBoost, 0.09 * artBoost, 9, 7, pieceCursor++, true, false);
+    const twigMid = bPts[6];
+    addTube([twigMid, add(twigMid, add(mul(viewX, 0.95 * artBoost), mul(viewY, 1.05 * artBoost)))], 0.12 * artBoost, 0.04 * artBoost, 6, 7, pieceCursor++, true, false);
+
+    // 1b) Dramatically saddle-folded melting pocket watches (`ss = 4` bezel, `ss = 5` dial, `ss = 6` hands)!
+    watchAnchors.slice(0, 2).forEach((origin0, wi) => {
       const pid = pieceCursor++;
-      const R = (1.55 + 0.35 * hash(wi * 19 + seed)) * artBoost;
-      const tilt = (wi % 2 === 0 ? 1 : -1) * 0.22;
+      const origin = wi === 0 ? bPts[7] : origin0;
+      const R = (1.68 + 0.32 * hash(wi * 19 + seed)) * artBoost;
+      const tilt = (wi % 2 === 0 ? 1 : -1) * 0.26;
       const wX = norm(add(viewX, mul(viewZ, tilt)));
       const wZ = norm(sub(viewZ, mul(wX, dot(viewZ, wX))));
       const wY = norm(cross(wZ, wX));
 
-      // Melting drape mapping: drapes cleanly IN FRONT of the molecular arm (zero dial clipping!)
-      // with the lower half folding & drooping limply downward like Persistence of Memory!
+      // Dramatic Persistence of Memory cheese-drape: bends deeply downward with supple ripple fold!
       const drapePt = (lx: number, ly: number, lz: number): V => {
-        const droop = ly < 0 ? -Math.pow(-ly, 1.55) * 0.72 * R : 0;
-        const meltSag = -0.36 * R * Math.exp(-lx * lx * 1.4) * Math.max(0, -ly);
-        const foldZ = ly < 0 ? 0.42 * R * Math.pow(-ly, 1.25) : -0.18 * R * ly * ly;
-        const px = lx * R * (1 + 0.16 * Math.max(0, -ly) * Math.sin(lx * 3.1 + wi));
-        const py = ly * R + droop * 0.48 + meltSag;
-        const pz = foldZ + lz + 0.92 * R;
+        const below = Math.max(0, -ly);
+        const droop = -Math.pow(below, 1.48) * 0.96 * R;
+        const meltSag = -0.44 * R * Math.exp(-lx * lx * 1.35) * below;
+        const foldZ = ly < 0 ? 0.56 * R * Math.pow(below, 1.18) : -0.26 * R * ly * ly;
+        const px = lx * R * (1 + 0.22 * below * Math.sin(lx * 3.0 + wi * 1.4));
+        const py = ly * R + droop * 0.55 + meltSag;
+        const pz = foldZ + lz + 0.90 * R;
         return add(origin, add(add(mul(wX, px), mul(wY, py)), mul(wZ, pz)));
       };
 
-      const NR = 8;
-      const NA = 36;
-      // 1a) Melting watch face dial (front & back sheets)
+      const NR = 10, NA = 40;
       for (const sideS of [1, -1]) {
         const base = P.length / 3;
         for (let ir = 0; ir <= NR; ir++) {
           const rf = ir / NR;
           for (let ia = 0; ia <= NA; ia++) {
             const ang = (ia / NA) * Math.PI * 2;
-            const lx = Math.cos(ang) * rf;
-            const ly = Math.sin(ang) * rf;
+            const lx = Math.cos(ang) * rf, ly = Math.sin(ang) * rf;
             const p = drapePt(lx, ly, sideS * 0.08);
-            // Approximate smooth draped normal via finite differences
             const px = drapePt(lx + 0.02, ly, sideS * 0.08);
             const py = drapePt(lx, ly + 0.02, sideS * 0.08);
             const nrm = mul(norm(cross(sub(px, p), sub(py, p))), sideS);
-            // Rim bezel (rf > 0.84) is gold (`ss = 4`), inner face is ivory clock dial (`ss = 5`)!
             const ssCode = sideS < 0 || rf > 0.84 ? 4 : 5;
             pushV(p, nrm, wX, ssCode, rf, ang / (Math.PI * 2), pid, lx, ly, sideS);
           }
@@ -356,82 +383,125 @@ export function appendPainterArt(
           }
         }
       }
-
-      // 1b) Plump molten-gold beveled pocket-watch rim tube around the draped perimeter!
       const rimPts: V[] = [];
       for (let ia = 0; ia <= NA; ia++) {
         const ang = (ia / NA) * Math.PI * 2;
-        rimPts.push(drapePt(Math.cos(ang) * 0.98, Math.sin(ang) * 0.98, 0.0));
+        rimPts.push(drapePt(Math.cos(ang) * 0.98, Math.sin(ang) * 0.98, 0));
       }
-      addTube(rimPts, 0.13, 0.13, 8, 4, pid, false, false);
-
-      // 1c) Pocket-watch golden winding crown stem + hanging bail ring at 12 o'clock!
+      addTube(rimPts, 0.14, 0.14, 10, 4, pid, false, false);
       const crownBase = drapePt(0, 1.0, 0);
-      const crownTop = add(crownBase, mul(wY, 0.34 * R));
-      addTube([crownBase, crownTop], 0.11, 0.14, 8, 4, pid, false, false);
+      const crownTop = add(crownBase, mul(wY, 0.36 * R));
+      addTube([crownBase, crownTop], 0.11, 0.14, 10, 4, pid, false, false);
       const bailPts: V[] = [];
-      for (let k = 0; k <= 16; k++) {
-        const a = (k / 16) * Math.PI * 2;
-        bailPts.push(add(add(crownTop, mul(wY, 0.16 * R)), add(mul(wX, Math.cos(a) * 0.22 * R), mul(wY, Math.sin(a) * 0.22 * R))));
+      for (let k = 0; k <= 20; k++) {
+        const a = (k / 20) * Math.PI * 2;
+        bailPts.push(add(add(crownTop, mul(wY, 0.16 * R)), add(mul(wX, Math.cos(a) * 0.24 * R), mul(wY, Math.sin(a) * 0.24 * R))));
       }
-      addTube(bailPts, 0.055, 0.055, 6, 4, pid, false, false);
-
-      // 1d) Bold bent surrealist black clock hands draped cleanly in front of the melting dial (`ss = 6`)!
+      addTube(bailPts, 0.058, 0.058, 8, 4, pid, false, false);
       const buildHand = (angleRad: number, lengthF: number, thick: number) => {
         const pts: V[] = [];
-        for (let k = 0; k <= 6; k++) {
-          const f = (k / 6) * lengthF;
+        for (let k = 0; k <= 8; k++) {
+          const f = (k / 8) * lengthF;
           pts.push(drapePt(Math.cos(angleRad) * f, Math.sin(angleRad) * f, 0.22));
         }
-        addTube(pts, thick, thick * 0.42, 6, 6, pid, true, false);
+        addTube(pts, thick, thick * 0.40, 8, 6, pid, true, false);
       };
-      buildHand(-Math.PI * 0.36 + wi * 0.65, 0.72, 0.088); // bold drooping minute hand
-      buildHand(Math.PI * 0.22 - wi * 0.55, 0.50, 0.108);  // bold hour hand
-      addSphere(drapePt(0, 0, 0.24), 0.12, 4, 0.5, pid, 6, 9); // golden center pin
+      buildHand(-Math.PI * 0.34 + wi * 0.65, 0.74, 0.095);
+      buildHand(Math.PI * 0.22 - wi * 0.55, 0.52, 0.115);
+      addSphere(drapePt(0, 0, 0.24), 0.13, 4, 0.5, pid, 8, 12);
     });
 
-    // 2) Long gravity-dripping molten gold stalactites oozing downward with teardrop beads (`ss = 3`)!
-    const nDrips = Math.min(18, Math.max(7, Math.round(atoms.length * 0.28)));
+    // 1c) ICONIC BURNISHED ORANGE-COPPER CLOSED POCKET WATCH SWARMING WITH GLOSSY BLACK DALÍ ANTS (`ss = 8` + `ss = 6`)!
+    const antOrigin = watchAnchors[2] ?? add(molCtr, add(mul(viewX, -radius * 0.45), mul(viewY, -radius * 0.35)));
+    const antCtr = add(antOrigin, mul(viewZ, 0.75 * artBoost));
+    const antR = 1.32 * artBoost;
+    const antPid = pieceCursor++;
+    // Domed burnished copper pocket-watch back case (`ss = 8`)
+    const baseAnt = P.length / 3;
+    const LA = 12, LO = 24;
+    for (let i = 0; i <= LA; i++) {
+      const f = i / LA, phi = f * Math.PI;
+      for (let j = 0; j <= LO; j++) {
+        const u = j / LO, th = u * Math.PI * 2;
+        const nrm: V = [Math.sin(phi) * Math.cos(th), Math.sin(phi) * Math.sin(th), Math.cos(phi)];
+        const pos = add(antCtr, add(add(mul(viewX, nrm[0] * antR), mul(viewY, nrm[1] * antR)), mul(viewZ, nrm[2] * antR * 0.38)));
+        const wn = norm(add(add(mul(viewX, nrm[0]), mul(viewY, nrm[1])), mul(viewZ, nrm[2] * 2.1)));
+        pushV(pos, wn, viewX, 8, u, f, antPid, u, f);
+      }
+    }
+    for (let i = 0; i < LA; i++) for (let j = 0; j < LO; j++) {
+      const a0 = baseAnt + i * (LO + 1) + j;
+      IDX.push(a0, a0 + 1, a0 + LO + 1, a0 + 1, a0 + LO + 2, a0 + LO + 1);
+    }
+    // 11 glossy black Dalí ants swarming across the glowing copper watch dome!
+    for (let k = 0; k < 11; k++) {
+      const a = hash(k * 37 + seed) * Math.PI * 2;
+      const rr = (0.15 + 0.65 * Math.sqrt(hash(k * 53 + seed))) * antR;
+      const zH = Math.sqrt(Math.max(0.05, 1 - (rr / antR) * (rr / antR))) * antR * 0.38;
+      const aPos = add(antCtr, add(add(mul(viewX, Math.cos(a) * rr), mul(viewY, Math.sin(a) * rr)), mul(viewZ, zH)));
+      const aDir = add(mul(viewX, Math.cos(a + 1.1)), mul(viewY, Math.sin(a + 1.1)));
+      addDaliAnt(aPos, aDir, viewZ, 0.145 * artBoost, antPid);
+    }
+
+    // 1d) Iridescent Turquoise-and-Gold Dalí Surrealist Butterfly perched near the olive branch (`ss = 9`)!
+    const bfyCtr = add(bPts[9], add(mul(viewY, 0.55 * artBoost), mul(viewZ, 0.45 * artBoost)));
+    const bfyPid = pieceCursor++;
+    for (const sgn of [-1, 1]) {
+      for (const upper of [true, false]) {
+        const wLen = (upper ? 1.18 : 0.84) * artBoost;
+        const wWid = (upper ? 0.72 : 0.56) * artBoost;
+        const dir = norm(add(add(mul(viewX, sgn * 0.76), mul(viewY, upper ? 0.54 : -0.46)), mul(viewZ, 0.36)));
+        addPaintDab(add(bfyCtr, mul(dir, wLen * 0.48)), dir, viewZ, wLen, wWid, 0.03, 9, upper ? 0.55 : 0.42, bfyPid, 0.12);
+      }
+    }
+    addTube([add(bfyCtr, mul(viewY, -0.42 * artBoost)), add(bfyCtr, mul(viewY, 0.42 * artBoost))], 0.075, 0.055, 6, 6, bfyPid, true, false);
+
+    // 1e) Long gravity-dripping molten gold stalactites oozing downward with gleaming teardrop beads (`ss = 3`)!
+    const nDrips = Math.min(20, Math.max(9, Math.round(atoms.length * 0.30)));
     const dripAnchors = [...atoms]
-      .map((a) => ({ p: posOf(a.index), score: -dot(posOf(a.index), viewY) + hash(a.index * 17 + seed) * 2.5 }))
+      .map((a) => ({ p: posOf(a.index), score: -dot(posOf(a.index), viewY) + hash(a.index * 17 + seed) * 2.4 }))
       .sort((a, b) => b.score - a.score);
     const usedDrips: V[] = [];
     for (const da of dripAnchors) {
       if (usedDrips.length >= nDrips) break;
-      if (usedDrips.some((q) => len(sub(q, da.p)) < 1.15)) continue;
+      if (usedDrips.some((q) => len(sub(q, da.p)) < 1.1)) continue;
       usedDrips.push(da.p);
-      const dLen = (1.6 + 2.8 * hash(usedDrips.length * 31 + seed)) * artBoost;
+      const dLen = (1.8 + 3.0 * hash(usedDrips.length * 31 + seed)) * artBoost;
       const pts: V[] = [];
-      for (let k = 0; k <= 7; k++) {
-        const f = k / 7;
+      for (let k = 0; k <= 8; k++) {
+        const f = k / 8;
         const sway = Math.sin(f * Math.PI * 1.5 + usedDrips.length) * 0.12;
         pts.push(add(add(da.p, mul(down, f * dLen)), mul(viewX, sway)));
       }
-      addTube(pts, 0.24, 0.055, 8, 3, pieceCursor++, true, true);
+      addTube(pts, 0.25, 0.055, 10, 3, pieceCursor++, true, true);
+      if (usedDrips.length % 3 === 0) {
+        // Floating liquid-gold detached drop suspended mid-air below the stalactite!
+        addSphere(add(pts[8], mul(down, 0.55 * artBoost)), 0.16 * artBoost, 4, 0.5, pieceCursor++, 8, 12);
+      }
     }
 
-    // 3) Slender wooden Dalí surrealist forked Y-crutches propping up 2-3 drooping arms (`ss = 7`)!
-    const nCrutches = Math.min(3, Math.max(2, Math.round(atoms.length / 20)));
+    // 1f) Tall articulated surrealist Dalí stilt-crutches ("The Elephants" + "Persistence of Memory", `ss = 7`)!
+    const nCrutches = Math.min(4, Math.max(3, Math.round(atoms.length / 18)));
     const crutchAnchors = [...atoms]
       .map((a) => ({ p: posOf(a.index), xAbs: Math.abs(dot(sub(posOf(a.index), molCtr), viewX)) }))
       .sort((a, b) => b.xAbs - a.xAbs);
     const usedCrutches: V[] = [];
     for (const ca of crutchAnchors) {
       if (usedCrutches.length >= nCrutches) break;
-      if (usedCrutches.some((q) => len(sub(q, ca.p)) < 3.6)) continue;
+      if (usedCrutches.some((q) => len(sub(q, ca.p)) < 3.0)) continue;
       usedCrutches.push(ca.p);
       const pid = pieceCursor++;
       const top = sub(ca.p, mul(viewY, 0.35));
-      const cLen = (3.4 + 1.4 * hash(usedCrutches.length * 41 + seed)) * artBoost;
-      const lean = norm(add(down, mul(viewX, (usedCrutches.length % 2 === 0 ? 1 : -1) * 0.14)));
+      const cLen = (4.2 + 1.6 * hash(usedCrutches.length * 41 + seed)) * artBoost;
+      const lean = norm(add(down, mul(viewX, (usedCrutches.length % 2 === 0 ? 1 : -1) * 0.15)));
+      const knee = add(top, add(mul(lean, cLen * 0.46), mul(viewX, (usedCrutches.length % 2 === 0 ? -0.18 : 0.18))));
       const foot = add(top, mul(lean, cLen));
-      const forkBase = add(top, mul(lean, 0.55));
-      // Main wooden crutch shaft
-      addTube([forkBase, mul(add(forkBase, foot), 0.5), foot], 0.095, 0.075, 7, 7, pid, true, false);
-      // Iconic curved Y-saddle cradle gripping the melting molecular arm!
-      const prongL = add(add(top, mul(viewX, -0.45)), mul(viewY, 0.22));
-      const prongR = add(add(top, mul(viewX, 0.45)), mul(viewY, 0.22));
-      addTube([prongL, forkBase, prongR], 0.085, 0.085, 7, 7, pid, false, false);
+      const forkBase = add(top, mul(lean, 0.58));
+      addTube([forkBase, knee, foot], 0.095, 0.052, 8, 7, pid, true, false);
+      addSphere(knee, 0.135 * artBoost, 7, 0.5, pid, 7, 10); // surrealist spindly insect-knee joint!
+      const prongL = add(add(top, mul(viewX, -0.48)), mul(viewY, 0.24));
+      const prongR = add(add(top, mul(viewX, 0.48)), mul(viewY, 0.24));
+      addTube([prongL, forkBase, prongR], 0.088, 0.088, 8, 7, pid, false, false);
     }
   }
 
@@ -796,47 +866,127 @@ export function appendPainterArt(
   }
 
   // =========================================================================
-  // 8. WASSILY KANDINSKY — ORBITING BAUHAUS RINGS, TRIANGLES & BLACK VECTORS!
+  // 8. WASSILY KANDINSKY — COMPOSITION VIII & YELLOW-RED-BLUE SYMPHONY!
+  //    Hero concentric solar-halo planet discs (`ss = 7`), acute Bauhaus
+  //    triangles, crisp black-and-cream checkerboard ribbon (`ss = 8`),
+  //    sweeping musical serpentine & sawtooth acoustic waveforms, parallel
+  //    musical staff with crossbar ticks & tapered calligraphic wedge beams!
   // =========================================================================
   else if (kind === 'kandinsky') {
-    // 8a) 5-8 Floating 3D concentric Bauhaus rings & primary-color spheres (`ss = 3` red, `4` blue, `5` yellow)!
-    const nRings = Math.min(8, Math.max(4, Math.round(atoms.length * 0.15)));
-    for (let i = 0; i < nRings; i++) {
-      const a = atoms[Math.floor(hash(i * 47 + seed * 79) * atoms.length)];
-      const p0 = posOf(a.index);
-      const ang = hash(i * 61 + seed) * Math.PI * 2;
-      const ctr = add(
-        add(p0, mul(viewX, Math.cos(ang) * (1.2 + 1.8 * hash(i * 73)))),
-        add(mul(viewY, Math.sin(ang) * (1.2 + 1.8 * hash(i * 73))), mul(viewZ, (i % 2 === 0 ? 1 : -1) * 0.45)),
-      );
-      const rRing = (0.75 + 0.85 * hash(i * 89 + seed)) * artBoost;
-      const ringPts: V[] = [];
-      for (let k = 0; k <= 24; k++) {
-        const th = (k / 24) * Math.PI * 2;
-        ringPts.push(add(ctr, add(mul(viewX, Math.cos(th) * rRing), mul(viewY, Math.sin(th) * rRing))));
+    const addSolarDisc = (ctr: V, rad: number, variant: number, pid: number) => {
+      const segs = 36;
+      for (const faceS of [1, -1]) {
+        const zO = mul(viewZ, faceS * 0.04);
+        const cIdx = pushV(add(ctr, zO), mul(viewZ, faceS), viewX, 7, 0.5, variant, pid, 0.5, 0.5, faceS);
+        const rIds: number[] = [];
+        for (let k = 0; k < segs; k++) {
+          const a = (k / segs) * Math.PI * 2;
+          const ca = Math.cos(a), sa = Math.sin(a);
+          const pt = add(ctr, add(add(mul(viewX, ca * rad), mul(viewY, sa * rad)), zO));
+          rIds.push(pushV(pt, mul(viewZ, faceS), viewX, 7, k / segs, variant, pid, 0.5 + 0.5 * ca, 0.5 + 0.5 * sa, faceS));
+        }
+        for (let k = 0; k < segs; k++) {
+          if (faceS > 0) IDX.push(cIdx, rIds[k], rIds[(k + 1) % segs]);
+          else IDX.push(cIdx, rIds[(k + 1) % segs], rIds[k]);
+        }
       }
-      const pid = pieceCursor++;
-      addTube(ringPts, 0.085, 0.085, 6, 6, pid, false, false); // crisp black Bauhaus circle!
-      addSphere(ctr, rRing * 0.42, 3 + (i % 3), hash(i * 17), pid, 8, 12); // glowing primary orb inside!
-    }
+    };
+    const addTriangle = (p0: V, p1: V, p2: V, ss: number, tone: number, pid: number) => {
+      for (const faceS of [1, -1]) {
+        const zO = mul(viewZ, faceS * 0.035);
+        const n = mul(viewZ, faceS);
+        const i0 = pushV(add(p0, zO), n, viewX, ss, 0, tone, pid, 0, 0, faceS);
+        const i1 = pushV(add(p1, zO), n, viewX, ss, 1, tone, pid, 1, 0, faceS);
+        const i2 = pushV(add(p2, zO), n, viewX, ss, 0.5, tone, pid, 0.5, 1, faceS);
+        if (faceS > 0) IDX.push(i0, i1, i2); else IDX.push(i0, i2, i1);
+      }
+    };
 
-    // 8b) Floating crisp Bauhaus primary-color triangles & rectangles!
-    for (let i = 0; i < 14; i++) {
-      const ang = (i / 14) * Math.PI * 2 + seed;
-      const dist = radius * (0.65 + 0.55 * hash(i * 41 + seed));
-      const ctr = add(molCtr, add(mul(viewX, Math.cos(ang) * dist), mul(viewY, Math.sin(ang) * dist)));
-      const rot = hash(i * 53 + seed) * Math.PI;
-      addPlate(ctr, add(mul(viewX, Math.cos(rot)), mul(viewY, Math.sin(rot))), viewY, 0.72, 0.48, 0.08, 3 + (i % 3), hash(i * 67), pieceCursor++);
-    }
+    // 8a) HERO Composition VIII upper-left cosmic concentric solar halo planet + 4 companion solar discs!
+    const heroSun = add(molCtr, add(add(mul(viewX, -radius * 0.68), mul(viewY, radius * 0.62)), mul(viewZ, -0.35)));
+    addSolarDisc(heroSun, radius * 0.28 * artBoost, 0.2, pieceCursor++);
+    const satOffsets: [number, number, number, number][] = [
+      [ 0.64,  0.48, 0.16, 0.8],
+      [-0.58, -0.52, 0.14, 0.2],
+      [ 0.52, -0.44, 0.18, 0.8],
+      [ 0.08,  0.74, 0.11, 0.2],
+    ];
+    satOffsets.forEach(([ox, oy, rf, vari], si) => {
+      const sc = add(molCtr, add(add(mul(viewX, ox * radius), mul(viewY, oy * radius)), mul(viewZ, (si % 2 === 0 ? 0.35 : -0.30))));
+      const sr = radius * rf * artBoost;
+      addSolarDisc(sc, sr, vari, pieceCursor++);
+      if (si % 2 === 0) {
+        // Orbiting razor-thin outer Bauhaus compass ring around satellite!
+        const rPts: V[] = [];
+        for (let k = 0; k <= 32; k++) {
+          const th = (k / 32) * Math.PI * 2;
+          rPts.push(add(sc, add(mul(viewX, Math.cos(th) * sr * 1.42), mul(viewY, Math.sin(th) * sr * 1.42))));
+        }
+        addTube(rPts, 0.048, 0.048, 8, 6, pieceCursor++, false, false);
+      }
+    });
 
-    // 8c) Dramatic intersecting jet-black Bauhaus vector spears piercing across the whole composition (`ss = 6`)!
-    for (let k = 0; k < 7; k++) {
-      const ang = (k / 7) * Math.PI + 0.28;
-      const dir = norm(add(mul(viewX, Math.cos(ang)), mul(viewY, Math.sin(ang))));
-      const off = add(mul(viewX, (hash(k * 37 + seed) - 0.5) * radius * 0.9), mul(viewY, (hash(k * 59 + seed) - 0.5) * radius * 0.9));
-      const pMid = add(add(molCtr, off), mul(viewZ, (k % 2 === 0 ? 0.5 : -0.5)));
-      addTube([sub(pMid, mul(dir, radius * 1.05)), add(pMid, mul(dir, radius * 1.05))], 0.055, 0.055, 6, 6, pieceCursor++, false, false);
+    // 8b) Sharp acute Bauhaus triangles slicing dramatically through the composition (`ss = 3, 4, 5, 9`)!
+    const triSpecs: [number, number, number, number, number, number][] = [
+      [-0.35, -0.68, 0.22, 0.72, 3, 0.2],
+      [ 0.38,  0.65, -0.42, 0.58, 5, 0.5],
+      [ 0.75, -0.15, 1.10, 0.52, 4, 0.4],
+      [-0.78,  0.12, -1.25, 0.48, 9, 0.15],
+      [ 0.12, -0.72, 0.55, 0.44, 9, 0.55],
+      [-0.18,  0.55, 2.15, 0.42, 9, 0.85],
+    ];
+    triSpecs.forEach(([ox, oy, rot, sc, ssC, tn], ti) => {
+      const c = add(molCtr, add(add(mul(viewX, ox * radius), mul(viewY, oy * radius)), mul(viewZ, ti % 2 === 0 ? -0.40 : 0.28)));
+      const fwd = add(mul(viewX, Math.cos(rot)), mul(viewY, Math.sin(rot)));
+      const side = cross(viewZ, fwd);
+      const L = radius * sc * artBoost;
+      const p0 = add(c, mul(fwd, L * 0.75));
+      const p1 = add(sub(c, mul(fwd, L * 0.45)), mul(side, L * 0.32));
+      const p2 = add(sub(c, mul(fwd, L * 0.45)), mul(side, -L * 0.24));
+      addTriangle(p0, p1, p2, ssC, tn, pieceCursor++);
+    });
+
+    // 8c) Iconic Bauhaus Black-and-Cream Checkerboard Grid Ribbon (`ss = 8`)!
+    const chkCtr = add(molCtr, add(add(mul(viewX, radius * 0.30), mul(viewY, -radius * 0.62)), mul(viewZ, 0.22)));
+    const chkU = norm(add(mul(viewX, 0.92), mul(viewY, 0.38)));
+    const chkV = norm(cross(viewZ, chkU));
+    addPlate(chkCtr, chkU, chkV, radius * 0.68 * artBoost, radius * 0.18 * artBoost, 0.06, 8, 0.5, pieceCursor++);
+
+    // 8d) Sweeping Sinuous Black Musical Serpentine Curve & Sawtooth Acoustic Zig-Zag (`ss = 6`)!
+    const serpPts: V[] = [];
+    for (let k = 0; k <= 28; k++) {
+      const f = k / 28;
+      const sx = (-0.95 + f * 1.90) * radius;
+      const sy = (Math.sin(f * Math.PI * 2.4 + 0.5) * 0.28 - 0.15 + f * 0.30) * radius;
+      serpPts.push(add(molCtr, add(add(mul(viewX, sx), mul(viewY, sy)), mul(viewZ, 0.42))));
     }
+    addTube(serpPts, 0.075, 0.025, 8, 6, pieceCursor++, true, false);
+    // Crisp 6-peak black sawtooth acoustic zig-zag across upper-right!
+    const zigPts: V[] = [];
+    for (let k = 0; k <= 10; k++) {
+      const f = k / 10;
+      const zx = (0.05 + f * 0.85) * radius;
+      const zy = (0.35 + (k % 2 === 0 ? 0.12 : -0.10) - f * 0.25) * radius;
+      zigPts.push(add(molCtr, add(add(mul(viewX, zx), mul(viewY, zy)), mul(viewZ, 0.46))));
+    }
+    addTube(zigPts, 0.048, 0.048, 7, 6, pieceCursor++, false, false);
+
+    // 8e) 4-Line Parallel Musical Staff with Crossbar Ticks & 2 Tapered Calligraphic Wedge Beams (`ss = 6`)!
+    const stDir = norm(add(mul(viewX, 0.88), mul(viewY, -0.47)));
+    const stPerp = norm(cross(viewZ, stDir));
+    for (let ln = 0; ln < 4; ln++) {
+      const off = (ln - 1.5) * 0.18 * artBoost;
+      const pA = add(add(molCtr, mul(stPerp, off)), add(mul(stDir, -radius * 0.98), mul(viewZ, -0.25)));
+      const pB = add(add(molCtr, mul(stPerp, off)), add(mul(stDir, radius * 0.98), mul(viewZ, -0.25)));
+      addTube([pA, pB], 0.026, 0.026, 6, 6, pieceCursor++, false, false);
+    }
+    // 2 dramatic tapered calligraphic black drafting beams (thick -> needle-sharp!)
+    const beam1A = add(molCtr, add(mul(viewX, -radius * 1.02), mul(viewY, -radius * 0.42)));
+    const beam1B = add(molCtr, add(mul(viewX,  radius * 0.95), mul(viewY,  radius * 0.68)));
+    addTube([add(beam1A, mul(viewZ, 0.35)), add(beam1B, mul(viewZ, 0.35))], 0.13, 0.018, 8, 6, pieceCursor++, true, false);
+    const beam2A = add(molCtr, add(mul(viewX, -radius * 0.28), mul(viewY,  radius * 1.02)));
+    const beam2B = add(molCtr, add(mul(viewX,  radius * 0.34), mul(viewY, -radius * 0.98)));
+    addTube([add(beam2A, mul(viewZ, -0.22)), add(beam2B, mul(viewZ, -0.22))], 0.11, 0.020, 8, 6, pieceCursor++, true, false);
   }
 
   // =========================================================================

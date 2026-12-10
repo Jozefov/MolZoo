@@ -16,6 +16,16 @@ export const vanGoghStyle: ArtStyle = {
   technique: '3D Starry Night impasto canvas: hundreds of thick oil brushstroke slabs sweeping in turbulent currents with concentric swirling golden star halos.',
   mesh: 'smooth',
   painterArt: 'vangogh',
+  palette: {
+    colors: [[0.18, 0.35, 0.76], [0.98, 0.78, 0.18]],
+    presets: [
+      ['Starry Night', '#2e59c2', '#fac72e'],
+      ['Sunflowers', '#e8a81c', '#9e5418'],
+      ['Irises', '#4f46a8', '#529c5c'],
+      ['Almond Blossom', '#52a6b8', '#f5ded8'],
+      ['Wheatfield', '#d99e26', '#214585'],
+    ],
+  },
   molecule: { atomScale: 1.12, bondScale: 1.12, aromaticRings: true },
   flow: { width: 0.68, thickness: 0.19, flatness: 7, smooth: 0.36, taperEnds: true, faceCamera: true },
   art: {
@@ -42,14 +52,14 @@ vec3 shadeSurface(Surface s){
     vec3 col;
     if (s.ss > 4.5) {
       // ss = 5: Incandescent Starry Night cadmium-yellow, amber-orange & cream-lemon star strokes!
-      col = mix(vec3(0.96, 0.56, 0.08), vec3(0.99, 0.86, 0.24), smoothstep(0.0, 0.55, tone));
+      col = mix(uColB * 0.85, mix(uColB, vec3(1.0, 0.92, 0.38), 0.45), smoothstep(0.0, 0.55, tone));
       col = mix(col, vec3(0.99, 0.96, 0.72), smoothstep(0.55, 1.0, tone));
     } else if (s.ss > 3.5) {
       // ss = 4: Luminous turquoise, cerulean & pale moonlit-sky swirling impasto strokes!
-      col = mix(vec3(0.18, 0.48, 0.72), vec3(0.62, 0.84, 0.86), tone);
+      col = mix(mix(uColA, vec3(0.18, 0.58, 0.72), 0.45), mix(uColA, vec3(0.82, 0.92, 0.90), 0.62), tone);
     } else {
       // ss = 3: Deep Prussian blue & rich cobalt swirling night-sky impasto strokes!
-      col = mix(vec3(0.07, 0.14, 0.42), vec3(0.20, 0.38, 0.78), tone);
+      col = mix(uColA * 0.45, uColA * 1.12, tone);
     }
     vec3 lc = lin(col) * (0.68 + 0.48 * lit) * (0.88 + 0.22 * bristle);
     lc += vec3(1.0, 0.97, 0.88) * blinn(s.n, s.v, 28.0) * 0.36;

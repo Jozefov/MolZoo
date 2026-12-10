@@ -74,25 +74,25 @@ vec3 shadeSurface(Surface s){
     return lin(jetInk);
   }
 
-  // Main molecule: high-contrast flat Pop-Art colour blocks + REAL Ben-Day halftone shadow plate!
+  // Main molecule: high-contrast vibrant Pop-Art colour blocks + crisp Ben-Day halftone shadows!
   float blockId = floor(s.phys.x / 16.0) + s.chain * 19.0;
   float h = hash11(blockId + s.seed);
   vec3 flatCol = s.ss > 1.5 ? popB : (h < 0.36 ? popA : (h < 0.70 ? popC : popB));
 
-  // Contrasting second silkscreen shadow colour plate (never muddy grey!)
-  vec3 shadowPlate = h < 0.36 ? vec3(0.32, 0.04, 0.58)
-                   : (h < 0.70 ? popA : vec3(0.10, 0.12, 0.62));
-  float shadeVal = clamp(1.0 - L * (1.0 - 0.35 * graze), 0.0, 1.0);
+  // Luminous contrasting Pop-Art second silkscreen colour plate (never dark muddy purple!)
+  vec3 shadowPlate = h < 0.36 ? vec3(0.72, 0.14, 0.88)
+                   : (h < 0.70 ? popA : vec3(0.14, 0.36, 0.94));
+  float shadeVal = clamp(1.0 - L * (1.0 - 0.25 * graze), 0.0, 1.0);
   // Step 1: Crisp flat graphic mid-tone colour plate
-  vec3 c = mix(flatCol, shadowPlate, smoothstep(0.46, 0.54, shadeVal));
-  // Step 2: Unmistakable Pop-Art Ben-Day black halftone dots growing larger in deep shadows!
-  float dotRadius = smoothstep(0.32, 0.92, shadeVal) * 0.42;
+  vec3 c = mix(flatCol, shadowPlate, smoothstep(0.56, 0.64, shadeVal));
+  // Step 2: Crisp Pop-Art Ben-Day black halftone dots in deepest shadows only!
+  float dotRadius = smoothstep(0.46, 0.96, shadeVal) * 0.36;
   float benDay = 1.0 - smoothstep(dotRadius - 0.04, dotRadius + 0.04, hdDist);
-  c = mix(c, jetInk, benDay * smoothstep(0.30, 0.55, shadeVal) * 0.92);
+  c = mix(c, jetInk, benDay * smoothstep(0.44, 0.68, shadeVal) * 0.78);
   // Crisp white screenprint pop specular flash on the brightest highlight!
-  float popFlash = smoothstep(0.86, 0.94, L) * step(0.24, hdDist);
+  float popFlash = smoothstep(0.84, 0.94, L) * step(0.24, hdDist);
   c = mix(c, vec3(1.0, 0.99, 0.96), popFlash * 0.55);
   return lin(c);
 }`,
-  ink: { ...baseInk, color: [0.03, 0.02, 0.04], color2: [0.03, 0.02, 0.04], width: 1.45, widthVar: 0.25, breaks: 0.0, wobble: 0.9, misregister: [2.2, 1.8], softness: 0.25, frequency: 0.9 },
+  ink: { ...baseInk, color: [0.03, 0.02, 0.04], color2: [0.03, 0.02, 0.04], width: 1.25, widthVar: 0.18, breaks: 0.0, wobble: 0.4, misregister: [0, 0], softness: 0.22, frequency: 0.9 },
 };

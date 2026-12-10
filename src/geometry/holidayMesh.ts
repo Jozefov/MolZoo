@@ -306,7 +306,7 @@ export function addPineTuft3D(
   }
 }
 
-/** Sculpted 3D holiday ribbon bow (2 looped ears + knot + 2 tails). */
+/** Sculpted 3D holiday ribbon bow (silky 14-sided looped ears + plush knot + graceful flowing tails). */
 export function addRibbonBow3D(
   b: MacroMeshBuilder,
   ctr: V3,
@@ -318,25 +318,34 @@ export function addRibbonBow3D(
   entIdx: number,
 ): void {
   const pid = b.nextPiece();
-  // Central plush knot
-  b.addSphere(ctr, scale * 0.24, 6, 8, ss, pid, entIdx);
-  // Left & right ribbon loops
+  // Central plush knot (smooth 10x14 sphere)
+  const kv0 = b.P.length / 3;
+  b.addSphere(ctr, scale * 0.25, 10, 14, ss, pid, entIdx);
+  for (let v = kv0; v < b.P.length / 3; v++) b.SU[4 * v + 2] = 0.62;
+  // Left & right sculpted satin ribbon loops
   for (const sgn of [-1, 1]) {
     const loopPts: V3[] = [];
-    for (let k = 0; k <= 10; k++) {
-      const f = k / 10;
+    for (let k = 0; k <= 16; k++) {
+      const f = k / 16;
       const ang = f * Math.PI * 2;
-      const lx = sgn * (0.52 - 0.44 * Math.cos(ang)) * scale;
-      const ly = Math.sin(ang) * 0.34 * scale + 0.10 * scale;
-      const lz = Math.sin(ang * 0.5) * 0.16 * scale;
+      const lx = sgn * (0.54 - 0.46 * Math.cos(ang)) * scale;
+      const ly = Math.sin(ang) * 0.36 * scale + 0.10 * scale;
+      const lz = Math.sin(ang * 0.5) * 0.18 * scale;
       loopPts.push(vAdd(ctr, vAdd(vMul(uAx, lx), vAdd(vMul(vAx, ly), vMul(wAx, lz)))));
     }
-    b.addTube(loopPts, () => scale * 0.15, 7, ss, b.nextPiece(), entIdx, { elliptical: [1.65, 0.38] });
-    // Trailing ribbon tail
+    addSmoothTube(b, loopPts, () => scale * 0.155, 14, ss, b.nextPiece(), entIdx, {
+      elliptical: [1.65, 0.36],
+      acrossFn: () => 0.62,
+      cap: false,
+    });
+    // Graceful trailing ribbon tail
     const t0 = ctr;
     const t1 = vAdd(ctr, vAdd(vMul(uAx, sgn * scale * 0.38), vMul(vAx, -scale * 0.52)));
     const t2 = vAdd(ctr, vAdd(vMul(uAx, sgn * scale * 0.58), vAdd(vMul(vAx, -scale * 0.96), vMul(wAx, scale * 0.12))));
-    addSmoothTube(b, [t0, t1, t2], (f) => scale * (0.14 + 0.03 * f), 6, ss, b.nextPiece(), entIdx, { elliptical: [1.6, 0.34] });
+    addSmoothTube(b, [t0, t1, t2], (f) => scale * (0.14 + 0.03 * f), 12, ss, b.nextPiece(), entIdx, {
+      elliptical: [1.6, 0.34],
+      acrossFn: () => 0.62,
+    });
   }
 }
 
@@ -680,7 +689,41 @@ export function addCupidArrow3D(
   }
 }
 
-/** True asymmetric ovoid 3D Hand-Painted Pastel Easter Egg (`ss = 1`, seamless painted chevron & polka-dot UV!). */
+/** True smooth 3D arched spring sprout leaf (`ss = 2`, curved blade + midrib arch, ZERO flat triangles!). */
+export function addSpringLeaf3D(
+  b: MacroMeshBuilder,
+  root: V3,
+  dir: V3,
+  upHint: V3,
+  len: number,
+  width: number,
+  entIdx: number,
+): void {
+  const fwd = vNorm(dir);
+  let side = vCross(fwd, upHint);
+  if (vLen(side) < 1e-4) side = vCross(fwd, [0, 1, 0]);
+  if (vLen(side) < 1e-4) side = vCross(fwd, [1, 0, 0]);
+  side = vNorm(side);
+  const up = vNorm(vCross(side, fwd));
+  const pid = b.nextPiece();
+  const nSeg = 5;
+  const pts: V3[] = [];
+  for (let i = 0; i <= nSeg; i++) {
+    const f = i / nSeg;
+    const arch = Math.sin(f * Math.PI) * len * 0.20 - f * f * len * 0.08;
+    pts.push(vAdd(root, vAdd(vMul(fwd, f * len), vMul(up, arch))));
+  }
+  addSmoothTube(b, pts, (f) => {
+    const w = Math.sin(Math.pow(f, 0.72) * Math.PI);
+    return Math.max(0.012 * width, width * 0.48 * w);
+  }, 8, 2, pid, entIdx, {
+    elliptical: [1.65, 0.24],
+    hints: pts.map(() => side),
+    acrossFn: (f) => f,
+  });
+}
+
+/** True asymmetric ovoid 3D Hand-Painted Pastel Kraslice Easter Egg (`ss = 1`, high-res 18x24 Faberge ovoid!). */
 export function addEasterEgg3D(
   b: MacroMeshBuilder,
   ctr: V3,
@@ -691,22 +734,22 @@ export function addEasterEgg3D(
 ): void {
   const [uAx, vAx, wAx] = basisFromDir(upAxis);
   const pid = b.nextPiece();
-  const rings = 14;
-  const segs = 18;
+  const rings = 18;
+  const segs = 24;
   const prof: [number, number, number, number][] = [];
   for (let i = 0; i <= rings; i++) {
     const f = i / rings; // 0 = plump bottom pole, 1 = tapered top pole
     const theta = f * Math.PI;
     // Authentic hen-egg ovoid asymmetry: wider lower belly, gently tapered upper apex
     const asym = 1.0 - 0.16 * Math.cos(theta);
-    const r = Math.max(0.008, Math.sin(theta) * R * 0.78 * asym);
+    const r = Math.max(0.006, Math.sin(theta) * R * 0.78 * asym);
     const z = -Math.cos(theta) * R * 1.08;
-    const ao = 0.08 + 0.14 * Math.abs(Math.cos(theta));
+    const ao = 0.06 + 0.14 * Math.abs(Math.cos(theta));
     prof.push([r, z, ao, colorSlot]);
   }
   const vStart = b.P.length / 3;
   b.addLathe(ctr, uAx, vAx, wAx, prof, segs, 1, pid, entIdx, [0.5, 0.5, 0.5, 0], undefined, (ang, pf) => [
-    0.08 + 0.12 * Math.abs(pf - 0.5) * 2,
+    0.06 + 0.12 * Math.abs(pf - 0.5) * 2,
     Math.cos(ang),
     Math.sin(ang),
     colorSlot,
@@ -717,7 +760,7 @@ export function addEasterEgg3D(
   }
 }
 
-/** Cheerful 8-petal Spring Daisy (`ss = 4`, golden pollen dome `across = 0.88` + cupped petals). */
+/** High-res 10-petal sculpted 3D cupped Spring Daisy (`ss = 4`, smooth curved petals + tufted golden pollen dome, ZERO flat triangles!). */
 export function addDaisy3D(
   b: MacroMeshBuilder,
   ctr: V3,
@@ -729,29 +772,36 @@ export function addDaisy3D(
   entIdx: number,
 ): void {
   const pid = b.nextPiece();
-  // Golden pollen dome center (`across = 0.88`)
+  // Tufted golden pollen cushion dome (`across = 0.88`, high-res 10x14!)
   const vStart = b.P.length / 3;
-  b.addSphere(vAdd(ctr, vMul(wAx, R * 0.14)), R * 0.30, 6, 8, 4, pid, entIdx);
+  b.addSphere(vAdd(ctr, vMul(wAx, R * 0.16)), R * 0.30, 10, 14, 4, pid, entIdx);
   for (let i = vStart; i < b.P.length / 3; i++) b.SU[4 * i + 2] = 0.88;
 
-  // 8 cheerful petals radiating cleanly around the golden button
-  for (let k = 0; k < 8; k++) {
-    const ang = (k / 8) * Math.PI * 2;
+  // 10 lush, smoothly curved 3D cupped petals radiating cleanly around the golden cushion
+  const nPetals = 10;
+  for (let k = 0; k < nPetals; k++) {
+    const ang = (k / nPetals) * Math.PI * 2 + (k % 2) * 0.04;
     const dir = vAdd(vMul(uAx, Math.cos(ang)), vMul(vAx, Math.sin(ang)));
     const side = vAdd(vMul(uAx, -Math.sin(ang)), vMul(vAx, Math.cos(ang)));
-    const a = vAdd(ctr, vMul(dir, R * 0.24));
-    const mid = vAdd(ctr, vAdd(vMul(dir, R * 0.68), vMul(wAx, R * 0.10)));
-    const tip = vAdd(ctr, vAdd(vMul(dir, R * 1.05), vMul(wAx, R * 0.04)));
-    const l = vAdd(mid, vMul(side, -R * 0.20));
-    const r = vAdd(mid, vMul(side, R * 0.20));
-    pushFlatTri(b, a, r, tip, 4, pid, entIdx, 0.5, petalTone);
-    pushFlatTri(b, a, tip, l, 4, pid, entIdx, 0.5, petalTone);
-    pushFlatTri(b, a, tip, r, 4, pid, entIdx, 0.5, petalTone);
-    pushFlatTri(b, a, l, tip, 4, pid, entIdx, 0.5, petalTone);
+    const liftMul = (k % 2 === 0 ? 1.0 : 0.72);
+    const pts: V3[] = [
+      vAdd(ctr, vAdd(vMul(dir, R * 0.22), vMul(wAx, R * 0.04))),
+      vAdd(ctr, vAdd(vMul(dir, R * 0.52), vMul(wAx, R * 0.15 * liftMul))),
+      vAdd(ctr, vAdd(vMul(dir, R * 0.82), vMul(wAx, R * 0.14 * liftMul))),
+      vAdd(ctr, vAdd(vMul(dir, R * 1.06), vMul(wAx, R * 0.04 * liftMul))),
+    ];
+    addSmoothTube(b, pts, (f) => {
+      const profile = Math.sin(Math.pow(f, 0.68) * Math.PI);
+      return Math.max(0.015 * R, R * 0.165 * (0.28 + 0.72 * profile));
+    }, 8, 4, pid, entIdx, {
+      elliptical: [1.45, 0.30],
+      hints: pts.map(() => side),
+      acrossFn: () => petalTone,
+    });
   }
 }
 
-/** Playful pair of sculpted 3D Plush Bunny Ears (`ss = 3`: white outer plush + soft pink recessed inner ear!). */
+/** Playful pair of velvety sculpted 3D Plush Bunny Ears (`ss = 3`: 16-sided snow-white outer plush + blush-pink inner ear!). */
 export function addBunnyEars3D(
   b: MacroMeshBuilder,
   baseCtr: V3,
@@ -766,24 +816,24 @@ export function addBunnyEars3D(
     const floppy = earIdx === 1; // Right ear bends playfully forward!
     const root = vAdd(baseCtr, vMul(right, sgn * height * 0.19));
     const pts: V3[] = [];
-    const steps = 8;
+    const steps = 12;
     for (let k = 0; k <= steps; k++) {
       const f = k / steps;
       const spread = sgn * (0.14 * f + 0.06 * f * f) * height;
-      const bendFwd = floppy && f > 0.52 ? Math.pow((f - 0.52) / 0.48, 1.7) * height * 0.36 : f * height * 0.04;
-      const yDrop = floppy && f > 0.62 ? Math.pow((f - 0.62) / 0.38, 1.8) * height * 0.16 : 0;
+      const bendFwd = floppy && f > 0.50 ? Math.pow((f - 0.50) / 0.50, 1.65) * height * 0.38 : f * height * 0.04;
+      const yDrop = floppy && f > 0.60 ? Math.pow((f - 0.60) / 0.40, 1.75) * height * 0.17 : 0;
       pts.push(vAdd(root, vAdd(vMul(right, spread), vAdd(vMul(up, f * height - yDrop), vMul(fwd, bendFwd)))));
     }
-    // White plush outer ear (`across = 0.10`, silky rounded tip!)
-    addSmoothTube(b, pts, (f) => height * (0.065 + 0.11 * Math.sin(Math.pow(f, 0.78) * Math.PI)), 12, 3, b.nextPiece(), entIdx, {
-      elliptical: [1.32, 0.50],
+    // Velvety snow-white plush outer ear (`across = 0.10`, 16-sided silky contour!)
+    addSmoothTube(b, pts, (f) => height * (0.065 + 0.115 * Math.sin(Math.pow(f, 0.76) * Math.PI)), 16, 3, b.nextPiece(), entIdx, {
+      elliptical: [1.34, 0.52],
       hints: pts.map(() => right),
       acrossFn: () => 0.10,
     });
-    // Soft pastel-pink inner ear suede (`across = 0.88`) cleanly seated in front of white plush (ZERO z-fighting!)
-    const innerPts = pts.slice(1, steps).map((p) => vAdd(p, vMul(fwd, height * 0.088)));
-    addSmoothTube(b, innerPts, (f) => height * (0.036 + 0.064 * Math.sin(f * Math.PI)), 10, 3, b.nextPiece(), entIdx, {
-      elliptical: [1.05, 0.22],
+    // Soft blush-pink inner ear velvet (`across = 0.88`) cleanly seated in front of white plush
+    const innerPts = pts.slice(1, steps).map((p) => vAdd(p, vMul(fwd, height * 0.090)));
+    addSmoothTube(b, innerPts, (f) => height * (0.036 + 0.066 * Math.sin(f * Math.PI)), 12, 3, b.nextPiece(), entIdx, {
+      elliptical: [1.08, 0.24],
       hints: innerPts.map(() => right),
       acrossFn: () => 0.88,
     });
@@ -1116,25 +1166,20 @@ export function buildEasterMesh(mol: Molecule, opts: EasterOptions = {}): MeshDa
   const eScale = opts.eggScale ?? 1.0;
   const fDens = opts.flowerDensity ?? 1.0;
 
-  // Bonds: continuous braided golden willow wicker stems (`ss = 0`) + delicate spring leaves (`ss = 2`)
+  // Bonds: silky spring-meadow vine stems (`ss = 2`) & champagne-ivory silk cords (`ss = 0`) + sculpted 3D sprout leaves
   for (let i = 0; i < ctx.bonds.length; i++) {
     const bd = ctx.bonds[i];
     const pA = ctx.coords(bd.a), pB = ctx.coords(bd.b);
     const mid = vLerp(pA, pB, 0.5);
-    addSmoothTube(b, [pA, mid, pB], () => 0.22, 8, 0, b.nextPiece(), 0, {
-      physFn: () => [0.16, 0.5, 0, 0],
+    const stemSS = bd.inRing ? 0 : 2;
+    addSmoothTube(b, [pA, mid, pB], () => (bd.inRing ? 0.22 : 0.20), 12, stemSS, b.nextPiece(), 0, {
+      physFn: () => [0.14, 0.5, 0, 0],
     });
     if (i % 2 === 0) {
       const dir = vNorm(vSub(pB, pA));
       const [uAx] = basisFromDir(dir, ctx.viewZ);
-      const leafTip = vAdd(mid, vAdd(vMul(uAx, 0.48), vMul(ctx.viewY, 0.28)));
-      const side = vNorm(vCross(vSub(leafTip, mid), ctx.viewZ));
-      const ml = vAdd(vLerp(mid, leafTip, 0.45), vMul(side, -0.18));
-      const mr = vAdd(vLerp(mid, leafTip, 0.45), vMul(side, 0.18));
-      pushFlatTri(b, mid, mr, leafTip, 2, b.nextPiece(), 0, 0.5, 0.5);
-      pushFlatTri(b, mid, leafTip, ml, 2, b.nextPiece(), 0, 0.5, 0.5);
-      pushFlatTri(b, mid, leafTip, mr, 2, b.nextPiece(), 0, 0.5, 0.5);
-      pushFlatTri(b, mid, ml, leafTip, 2, b.nextPiece(), 0, 0.5, 0.5);
+      const leafDir = vNorm(vAdd(vMul(uAx, i % 4 === 0 ? 1.0 : -1.0), vMul(ctx.viewY, 0.55)));
+      addSpringLeaf3D(b, mid, leafDir, ctx.viewZ, 0.62, 0.26, 0);
     }
   }
 

@@ -901,21 +901,22 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       }
       mat.uniforms.uColorMode.value = COLOR_SCHEME_CODE[g.colorScheme] ?? 0;
 
-      // Harmonious per-entity palette shift when >= 2 entities in a biomolecular complex share ONE artistic style:
-      // makes Chain A vs Chain B vs DNA/RNA vs Drug Ligand immediately recognizable while matching the style's palette!
+      // Harmonious per-entity palette nuance ONLY on true multi-component complexes sharing ONE style
+      // (Protein+DNA, Protein+Ligand, Antibody+Antigen). Single-modality multi-chain proteins (e.g. 1TIM)
+      // and B-DNA duplexes (1BNA) keep 100% pure canonical artist/material palettes (use "By Chain" to split chains).
       const bio = this.molecule!.bio;
-      const useComplexTint = !!(bio && g.colorScheme === 'style' && g.chains.length >= 2);
+      const useComplexTint = !!(bio && bio.modality === 'complex' && g.colorScheme === 'style' && g.chains.length >= 2);
       mat.uniforms.uComplexTint.value = useComplexTint ? 1 : 0;
       if (useComplexTint && bio) {
         const layerEnts = g.chains.map((ci) => bio.entities[ci]).filter(Boolean);
         const hasProt = layerEnts.some((e) => e.kind === 'protein');
         const protSlots: [number, number, number, number][] = [
           [0, 1.0, 1.0, 0.0],       // Primary subunit: pure canonical style palette
-          [32, 0.91, 1.06, 0.46],   // Subunit 2: harmonious analogous shift + slightly richer depth
-          [-34, 1.06, 1.05, 0.46],  // Subunit 3: opposite-side analogous lift
-          [56, 0.86, 0.98, 0.52],   // Subunit 4: deeper warm/cool complement
-          [-56, 0.96, 1.08, 0.50],  // Subunit 5
-          [18, 1.10, 0.94, 0.42],   // Subunit 6
+          [12, 0.90, 1.03, 0.24],   // Subunit 2: gentle depth/warmth nuance without breaking gold/blue palettes
+          [-14, 1.07, 1.02, 0.24],  // Subunit 3: subtle lift
+          [22, 0.86, 0.98, 0.30],   // Subunit 4
+          [-22, 0.96, 1.04, 0.28],  // Subunit 5
+          [8, 1.08, 0.96, 0.22],    // Subunit 6
         ];
         let pIdx = 0;
         let nIdx = 0;

@@ -1167,10 +1167,9 @@ export class App {
     (this.els.ascii as HTMLInputElement).value = String(amt);
     this.els.asciiOut.textContent = amt <= 0 ? 'molecule only' : amt >= 1 ? 'text only' : `${Math.round(amt * 100)}% text`;
 
-    const activeScheme = (this.target && this.entityOverrides[this.target]?.colorScheme) ?? this.settings.colorScheme ?? 'style';
     const gs = this.paletteStyleInUse();
     const def = gs?.palette?.colors ?? gs?.glass?.colors;
-    const hideColorBox = !def || (isMacro && activeScheme !== 'style');
+    const hideColorBox = !def;
     this.els.colorBox.classList.toggle('hidden', hideColorBox);
     if (!hideColorBox && def && gs) {
       const presetList = gs.palette?.presets ?? GLASS_PRESETS;
@@ -1999,8 +1998,12 @@ export class App {
       const rgbB = b ? hexToRgb(b) : null;
       const prev = this.entityOverrides[this.target] ?? {};
       const next: EntityRenderConfig = { ...prev };
-      if (rgbA && rgbB) next.colors = [rgbA, rgbB];
-      else delete next.colors;
+      if (rgbA && rgbB) {
+        next.colors = [rgbA, rgbB];
+        next.colorScheme = 'style';
+      } else {
+        delete next.colors;
+      }
       this.entityOverrides[this.target] = next;
       this.applyEntityOverrides();
       this.refreshStyleUI();
@@ -2011,10 +2014,17 @@ export class App {
     if (a && b && hexToRgb(a) && hexToRgb(b)) colors[st.id] = [a, b];
     else delete colors[st.id];
     this.settings.colors = colors;
-    // Clear stale per-entity color overrides for entities sharing this style when setting global colors
+    // Clear stale per-entity color overrides & switch back to Style colors so chosen colors show immediately!
     if (this.molecule?.bio) {
+      if (a && b && this.settings.colorScheme && this.settings.colorScheme !== 'style') {
+        this.settings.colorScheme = 'style';
+        this.r.setParams({ colorScheme: 'style' });
+      }
       for (const cfg of Object.values(this.entityOverrides)) {
-        if (!cfg.style || cfg.style.id === st.id) delete cfg.colors;
+        if (!cfg.style || cfg.style.id === st.id) {
+          delete cfg.colors;
+          if (a && b && cfg.colorScheme && cfg.colorScheme !== 'style') delete cfg.colorScheme;
+        }
       }
       this.applyEntityOverrides();
     }
@@ -2466,6 +2476,15 @@ export class App {
     this.settings.style = st.id;
     this.guard();
     this.settings.deform = this.deformFor(st.id);
+    if (
+      this.molecule?.bio &&
+      st.id !== 'normal' &&
+      st.id !== 'surface' &&
+      (this.settings.colorScheme === 'base' || this.settings.colorScheme === 'plddt')
+    ) {
+      this.settings.colorScheme = 'style';
+      this.r.setParams({ colorScheme: 'style' });
+    }
     this.r.setStyle(st, { colors: this.colorParam(st.id), deform: this.settings.deform });
     this.applyChainStyles();
     this.refreshChainUI();

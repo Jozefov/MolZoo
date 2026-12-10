@@ -251,6 +251,7 @@ describe('Biomolecular parsers, DSSP, and binding pockets', () => {
       'dimsum', 'spaghetti', 'kompot', 'slovakfolk', 'cicmany', 'mondrian', 'origami', 'balloon',
       'velvet', 'frosted', 'crystal', 'iridescent', 'coral', 'woodcut', 'botanical',
       'matisse', 'picasso', 'warhol', 'klimt', 'vangogh', 'hokusai', 'kandinsky',
+      'dali', 'monet', 'basquiat', 'okeeffe', 'davinci', 'schiele', 'sumie',
       'silicone', 'gummy',
       'christmas', 'halloween', 'valentine', 'easter',
       'children', 'terrarium',

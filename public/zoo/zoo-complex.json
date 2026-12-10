@@ -413,10 +413,6 @@
           "style": "glass",
           "visible": true
         },
-        "BUF": {
-          "style": "glass",
-          "visible": true
-        },
         "C": {
           "style": "ceramic",
           "visible": true
@@ -522,10 +518,6 @@
           "visible": true
         },
         "I": {
-          "style": "glass",
-          "visible": true
-        },
-        "IONS": {
           "style": "glass",
           "visible": true
         },

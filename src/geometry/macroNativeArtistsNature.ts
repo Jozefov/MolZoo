@@ -11,7 +11,7 @@
  */
 import type { MeshData } from './moleculeMesh';
 import { mergeMeshData } from './proteinRibbon';
-import { meltMesh } from './dali';
+export { buildMacroPainterNative } from './macroNativePainters';
 import {
   basisFromDir,
   MacroMotifs,
@@ -263,14 +263,21 @@ export function buildMacroFrosted(baseRibbon: MeshData, motifs: MacroMotifs, see
 // =========================================================================
 // 3. CRYSTAL (`crystal`): Hexagonal quartz spire clusters on helices + sharp faceted crystal blades!
 // =========================================================================
-export function buildMacroCrystal(baseRibbon: MeshData, motifs: MacroMotifs, seed: number): MeshData {
+// =========================================================================
+// 3. QUARTZ CRYSTAL (`crystal`): Pure faceted hexagonal mineral crystal
+//    prism chains + dramatic 3-spire amethyst/rose quartz geode clusters
+//    (ZERO smooth plastic ribbon underneath — 100% razor-sharp mineral facets!)
+// =========================================================================
+export function buildMacroCrystal(_baseRibbon: MeshData, motifs: MacroMotifs, seed: number): MeshData {
   const b = new MacroMeshBuilder();
+  const mS = Math.max(0.88, Math.min(1.42, motifs.radius / 18.0));
 
+  /** Emit a single razor-sharp flat-faceted 6-sided quartz crystal spire with hexagonal pyramidal tip! */
   const addQuartzSpire = (base: V3, dir: V3, length: number, rad: number, ss: number, entIdx: number) => {
     const [u, v, w] = basisFromDir(dir);
     const sides = 6;
     const tipZ = length;
-    const shZ = length * 0.72;
+    const shZ = length * 0.68;
     const ring = (z: number, r: number): V3[] => {
       const pts: V3[] = [];
       for (let s = 0; s < sides; s++) {
@@ -280,101 +287,356 @@ export function buildMacroCrystal(baseRibbon: MeshData, motifs: MacroMotifs, see
       return pts;
     };
     const r0 = ring(0, rad);
-    const r1 = ring(shZ, rad * 0.88);
+    const r1 = ring(shZ, rad * 0.86);
     const tip = vAdd(base, vMul(w, tipZ));
     const pid = b.nextPiece();
     for (let s = 0; s < sides; s++) {
       const ns = (s + 1) % sides;
-      // Faceted hexagonal shaft face
       const nShaft = vNorm(vCross(vSub(r0[ns], r0[s]), vSub(r1[s], r0[s])));
       const fid1 = b.nextFacet();
       const v0 = b.P.length / 3;
-      b.pushV(r0[s], nShaft, w, ss, 0, s / sides, pid, entIdx, 1, [0.2, 0.2, 0, 0], [0.5, 0.5, 0.5, 0], fid1);
-      b.pushV(r0[ns], nShaft, w, ss, 0, ns / sides, pid, entIdx, 1, [0.2, 0.2, 0, 0], [0.5, 0.5, 0.5, 0], fid1);
-      b.pushV(r1[ns], nShaft, w, ss, 0.72, ns / sides, pid, entIdx, 1, [0.3, 0.4, 0, 0], [0.5, 0.5, 0.5, 0], fid1);
-      b.pushV(r1[s], nShaft, w, ss, 0.72, s / sides, pid, entIdx, 1, [0.3, 0.4, 0, 0], [0.5, 0.5, 0.5, 0], fid1);
+      b.pushV(r0[s], nShaft, w, ss, 0.0, s / sides, pid, entIdx, 1, [0.15, 0.2, 0, 0], [0.5, 0.5, 0.5, 0], fid1);
+      b.pushV(r0[ns], nShaft, w, ss, 0.0, ns / sides, pid, entIdx, 1, [0.15, 0.2, 0, 0], [0.5, 0.5, 0.5, 0], fid1);
+      b.pushV(r1[ns], nShaft, w, ss, 0.68, ns / sides, pid, entIdx, 1, [0.45, 0.5, 0, 0], [0.5, 0.5, 0.5, 0], fid1);
+      b.pushV(r1[s], nShaft, w, ss, 0.68, s / sides, pid, entIdx, 1, [0.45, 0.5, 0, 0], [0.5, 0.5, 0.5, 0], fid1);
       b.IDX.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
 
-      // Pyramidal crystal termination face
       const nPyr = vNorm(vCross(vSub(r1[ns], r1[s]), vSub(tip, r1[s])));
       const fid2 = b.nextFacet();
       const v1 = b.P.length / 3;
-      b.pushV(r1[s], nPyr, w, ss, 0.72, s / sides, pid, entIdx, 1, [0.4, 0.7, 0, 0], [0.5, 0.5, 0.5, 0], fid2);
-      b.pushV(r1[ns], nPyr, w, ss, 0.72, ns / sides, pid, entIdx, 1, [0.4, 0.7, 0, 0], [0.5, 0.5, 0.5, 0], fid2);
-      b.pushV(tip, nPyr, w, ss, 1.0, 0.5, pid, entIdx, 1, [0.6, 1.0, 0, 0], [0.5, 0.5, 0.5, 0], fid2);
+      b.pushV(r1[s], nPyr, w, ss, 0.68, s / sides, pid, entIdx, 1, [0.65, 0.7, 0, 0], [0.5, 0.5, 0.5, 0], fid2);
+      b.pushV(r1[ns], nPyr, w, ss, 0.68, ns / sides, pid, entIdx, 1, [0.65, 0.7, 0, 0], [0.5, 0.5, 0.5, 0], fid2);
+      b.pushV(tip, nPyr, w, ss, 1.0, 0.5, pid, entIdx, 1, [0.95, 1.0, 0, 0], [0.5, 0.5, 0.5, 0], fid2);
       b.IDX.push(v1, v1 + 1, v1 + 2);
     }
   };
 
-  // Sprout bold radiating hexagonal amethyst-quartz crystal spires directly off α-helix turns, β-sheets & DNA rungs!
-  const stepH = motifs.lod < 0.6 ? 2 : 1;
-  for (const hx of motifs.helices) {
-    for (let ti = 0; ti < hx.turns.length; ti += stepH) {
-      const t = hx.turns[ti];
-      const len = 4.2 + 2.6 * hash1(hx.index * 19 + ti + seed);
-      addQuartzSpire(t.caPos, t.radial, len, 0.92, 1, hx.entityIdx);
-      if (ti % 2 === 0) {
-        const d2 = vNorm(vAdd(t.radial, vMul(t.axisDir, 0.55)));
-        addQuartzSpire(t.caPos, d2, len * 0.72, 0.68, 2, hx.entityIdx);
+  /** Emit a sharp flat-faceted hexagonal crystal prism link connecting two backbone points! */
+  const addFacetedPrismLink = (p0: V3, p1: V3, rad: number, ss: number, entIdx: number) => {
+    const d = vSub(p1, p0), L = vLen(d);
+    if (L < 0.08) return;
+    const [u, v, w] = basisFromDir(d);
+    const sides = 6;
+    const pid = b.nextPiece();
+    const ringAt = (p: V3, r: number): V3[] => {
+      const out: V3[] = [];
+      for (let s = 0; s < sides; s++) {
+        const a = (s / sides) * Math.PI * 2;
+        out.push(vAdd(p, vAdd(vMul(u, Math.cos(a) * r), vMul(v, Math.sin(a) * r))));
       }
+      return out;
+    };
+    const rA = ringAt(vSub(p0, vMul(w, rad * 0.25)), rad);
+    const rB = ringAt(vAdd(p1, vMul(w, rad * 0.25)), rad * 0.94);
+    for (let s = 0; s < sides; s++) {
+      const ns = (s + 1) % sides;
+      const nF = vNorm(vCross(vSub(rA[ns], rA[s]), vSub(rB[s], rA[s])));
+      const fid = b.nextFacet();
+      const v0 = b.P.length / 3;
+      b.pushV(rA[s], nF, w, ss, 0.2, s / sides, pid, entIdx, 1, [0.2, 0.3, 0, 0], [0.5, 0.5, 0.5, 0], fid);
+      b.pushV(rA[ns], nF, w, ss, 0.2, ns / sides, pid, entIdx, 1, [0.2, 0.3, 0, 0], [0.5, 0.5, 0.5, 0], fid);
+      b.pushV(rB[ns], nF, w, ss, 0.7, ns / sides, pid, entIdx, 1, [0.5, 0.6, 0, 0], [0.5, 0.5, 0.5, 0], fid);
+      b.pushV(rB[s], nF, w, ss, 0.7, s / sides, pid, entIdx, 1, [0.5, 0.6, 0, 0], [0.5, 0.5, 0.5, 0], fid);
+      b.IDX.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
+    }
+  };
+
+  /** Emit a dramatic 3-spire radiating mineral crystal druzy cluster (1 tall hero + 2 angled twins)! */
+  const addCrystalCluster = (origin: V3, outDir: V3, scale: number, ssMain: number, entIdx: number, salt: number) => {
+    const [u, v, w] = basisFromDir(outDir);
+    addQuartzSpire(origin, w, scale * (3.6 + 1.4 * hash1(salt * 19 + seed)), scale * 0.88, ssMain, entIdx);
+    for (let c = 0; c < 2; c++) {
+      const a = c * 2.5 + hash1(salt * 31 + c) * 1.4;
+      const tilt = vNorm(vAdd(vMul(w, 0.72), vAdd(vMul(u, Math.cos(a) * 0.68), vMul(v, Math.sin(a) * 0.68))));
+      addQuartzSpire(origin, tilt, scale * (2.2 + 1.1 * hash1(salt * 43 + c + seed)), scale * 0.60, ssMain === 1 ? 2 : 1, entIdx);
+    }
+  };
+
+  // ---- PROTEINS: Faceted hexagonal crystal backbone prisms + bold radiating quartz clusters! ----
+  for (const hx of motifs.helices) {
+    const step = motifs.lod < 0.6 ? 2 : 1;
+    for (let i = 0; i < hx.spine.length - step; i += step) {
+      addFacetedPrismLink(hx.spine[i].pos, hx.spine[Math.min(hx.spine.length - 1, i + step)].pos, 0.96 * mS, 1, hx.entityIdx);
+    }
+    const tStep = motifs.lod < 0.6 ? 2 : 1;
+    for (let ti = 0; ti < hx.turns.length; ti += tStep) {
+      const t = hx.turns[ti];
+      addCrystalCluster(t.caPos, t.radial, 1.05 * mS, 1, hx.entityIdx, hx.index * 19 + ti);
     }
   }
   for (const st of motifs.strands) {
+    for (let i = 0; i < st.spine.length - 1; i++) {
+      addFacetedPrismLink(st.spine[i].pos, st.spine[i + 1].pos, 1.05 * mS, 2, st.entityIdx);
+    }
     const sp = st.spine[Math.floor(st.spine.length * 0.5)];
     const outB = vDot(vSub(sp.pos, motifs.center), sp.binormal) >= 0 ? sp.binormal : vMul(sp.binormal, -1);
-    addQuartzSpire(sp.pos, outB, 3.8 + 1.8 * hash1(st.index * 11 + seed), 0.85, 2, st.entityIdx);
+    addCrystalCluster(sp.pos, outB, 1.0 * mS, 2, st.entityIdx, st.index * 13 + 7);
   }
-  const bpStep = motifs.basePairs.length > 36 ? 2 : 1;
-  for (let i = 0; i < motifs.basePairs.length; i += bpStep) {
-    const bp = motifs.basePairs[i];
-    addQuartzSpire(bp.mid, bp.normal, 3.2 + 1.4 * hash1(i * 13 + seed), 0.72, bp.isPurine ? 2 : 1, bp.entityIdx);
+  for (const lp of motifs.loops) {
+    const step = Math.max(1, Math.floor(lp.spine.length / 8));
+    for (let i = 0; i < lp.spine.length - step; i += step) {
+      addFacetedPrismLink(lp.spine[i].pos, lp.spine[Math.min(lp.spine.length - 1, i + step)].pos, 0.58 * mS, 1, lp.entityIdx);
+    }
   }
 
-  return mergeMeshData([baseRibbon, b.finish()]);
+  // ---- DNA / RNA: Razor-sharp faceted hexagonal crystal double-helix rails + radiating druzy spire clusters! ----
+  for (let ri = 0; ri < motifs.rails.length; ri++) {
+    const rl = motifs.rails[ri];
+    for (let i = 0; i < rl.spine.length - 1; i++) {
+      addFacetedPrismLink(rl.spine[i].pos, rl.spine[i + 1].pos, 1.02 * mS, ri % 2 === 0 ? 1 : 2, rl.entityIdx);
+    }
+    const cStep = Math.max(2, Math.floor(rl.spine.length / 8));
+    for (let i = 1; i < rl.spine.length - 1; i += cStep) {
+      const sp = rl.spine[i];
+      const outDir = vNorm(vSub(sp.pos, motifs.center));
+      addCrystalCluster(sp.pos, outDir, 0.96 * mS, ri % 2 === 0 ? 1 : 2, rl.entityIdx, ri * 31 + i);
+    }
+  }
+  const bpStep = motifs.basePairs.length > 40 ? 2 : 1;
+  for (let i = 0; i < motifs.basePairs.length; i += bpStep) {
+    const bp = motifs.basePairs[i];
+    addFacetedPrismLink(bp.pA, bp.pB, 0.56 * mS, bp.isPurine ? 2 : 1, bp.entityIdx);
+    if (i % (bpStep * 2) === 0) {
+      addCrystalCluster(bp.mid, bp.normal, 0.86 * mS, bp.isPurine ? 2 : 1, bp.entityIdx, i * 17 + 3);
+    }
+  }
+
+  return b.finish();
 }
 
 // =========================================================================
-// 4. SOAP BUBBLE (`iridescent`): Pearlescent coalescing soap-bubble chains along helices + floating bubbles!
+// 4. SOAP BUBBLE (`iridescent`): 100% Pure Coalescing Iridescent Rainbow
+//    Soap Bubbles forming the entire DNA helix, tRNA fold & protein fold
+//    (ZERO rigid scientific ribbon underneath — matches Small Mol 1:1!)
 // =========================================================================
-export function buildMacroSoapBubble(baseRibbon: MeshData, motifs: MacroMotifs, seed: number): MeshData {
+export function buildMacroSoapBubble(_baseRibbon: MeshData, motifs: MacroMotifs, seed: number): MeshData {
   const b = new MacroMeshBuilder();
-  const lat = motifs.lod < 0.6 ? 8 : 11;
-  const lon = motifs.lod < 0.6 ? 12 : 16;
+  const mS = Math.max(0.86, Math.min(1.36, motifs.radius / 18.0));
+  const lat = motifs.lod < 0.55 ? 12 : 16;
+  const lon = motifs.lod < 0.55 ? 18 : 24;
 
-  // Coalescing iridescent hero soap bubbles clinging along every α-helix turn!
-  const stepH = motifs.helices.reduce((s, h) => s + h.turns.length, 0) > 65 ? 2 : 1;
+  // Helper: place a seamless overlapping chain of glossy iridescent soap bubbles along a smooth curve!
+  const addBubbleChain = (pts: V3[], baseR: number, spacing: number, ss: number, entIdx: number, salt: number) => {
+    if (pts.length < 2) return;
+    const smooth = subdivideCatmullRom(pts, 2);
+    let acc = spacing; // place bubble right at start
+    for (let i = 0; i < smooth.length; i++) {
+      if (i > 0) acc += vLen(vSub(smooth[i], smooth[i - 1]));
+      if (acc >= spacing || i === smooth.length - 1) {
+        acc = 0;
+        const rVar = 0.84 + 0.34 * hash1(salt * 31 + i * 13 + seed);
+        b.addSphere(smooth[i], baseR * rVar, lat, lon, ss, b.nextPiece(), entIdx);
+      }
+    }
+  };
+
+  // ---- PROTEINS: Pure coalescing iridescent soap-bubble coils, pleated sheet bubbles & beaded loops! ----
   for (const hx of motifs.helices) {
+    addBubbleChain(hx.spine.map((s) => s.pos), 1.48 * mS, 1.85 * mS, 1, hx.entityIdx, 100 + hx.index);
+    const stepH = motifs.lod < 0.6 ? 2 : 1;
     for (let ti = 0; ti < hx.turns.length; ti += stepH) {
       const t = hx.turns[ti];
-      const R = 2.15 + 1.05 * hash1(hx.index * 13 + ti + seed);
-      const pos = vAdd(t.axisPos, vMul(t.radial, t.radius * 0.58));
-      b.addSphere(pos, R, lat, lon, 1, b.nextPiece(), hx.entityIdx);
+      const R = (1.75 + 0.72 * hash1(hx.index * 13 + ti + seed)) * mS;
+      const pos = vAdd(t.caPos, vMul(t.radial, 0.75 * mS));
+      b.addSphere(pos, R, lat, lon, 2, b.nextPiece(), hx.entityIdx);
     }
   }
-  // Shimmering hero bubbles perched on β-sheet centers & DNA base-pairs
-  for (const sh of motifs.sheets) {
-    b.addSphere(vAdd(sh.center, vMul(sh.normal, 1.4)), 2.85, lat, lon, 2, b.nextPiece(), sh.entityIdx);
+  for (const st of motifs.strands) {
+    addBubbleChain(st.spine.map((s) => s.pos), 1.42 * mS, 1.90 * mS, 2, st.entityIdx, 300 + st.index);
   }
-  const bpStep = motifs.basePairs.length > 36 ? 2 : 1;
+  for (const sh of motifs.sheets) {
+    const outN = vDot(vSub(sh.center, motifs.center), sh.normal) >= 0 ? sh.normal : vMul(sh.normal, -1);
+    b.addSphere(vAdd(sh.center, vMul(outN, 1.3 * mS)), 2.55 * mS, lat, lon, 2, b.nextPiece(), sh.entityIdx);
+  }
+  for (const lp of motifs.loops) {
+    if (lp.spine.length >= 2) {
+      addBubbleChain(lp.spine.map((s) => s.pos), 0.96 * mS, 1.35 * mS, 0, lp.entityIdx, 500 + lp.index);
+    }
+  }
+
+  // ---- DNA / RNA: Pure double-helix chains of coalescing soap bubbles + triple-bubble base-pair bridges! ----
+  for (let ri = 0; ri < motifs.rails.length; ri++) {
+    const rl = motifs.rails[ri];
+    addBubbleChain(fairCurvePts(rl.spine.map((s) => s.pos), 1), 1.45 * mS, 1.85 * mS, ri % 2 === 0 ? 1 : 2, rl.entityIdx, 700 + ri);
+  }
+  const bpStep = motifs.basePairs.length > 44 ? 2 : 1;
   for (let i = 0; i < motifs.basePairs.length; i += bpStep) {
     const bp = motifs.basePairs[i];
-    b.addSphere(bp.mid, bp.isPaired ? 1.85 : 1.35, lat, lon, 1, b.nextPiece(), bp.entityIdx);
+    const nMid = bp.isPaired ? 3 : 2;
+    for (let k = 1; k <= nMid; k++) {
+      const f = k / (nMid + 1);
+      const p = vLerp(bp.pA, bp.pB, f);
+      const rB = (k === 2 && bp.isPaired ? 1.55 : 1.18) * mS;
+      b.addSphere(p, rB, lat, lon, (i + k) % 2 === 0 ? 1 : 2, b.nextPiece(), bp.entityIdx);
+    }
   }
-  // Float 12 larger free iridescent soap bubbles drifting around the silhouette
+
+  // Float 14 delicate free iridescent satellite soap bubbles drifting around the silhouette!
   const ent0 = motifs.helices[0]?.entityIdx ?? motifs.strands[0]?.entityIdx ?? motifs.rails[0]?.entityIdx ?? 0;
-  for (let i = 0; i < 12; i++) {
-    const th = (i / 12) * Math.PI * 2 + seed;
-    const phi = (hash1(i * 29 + seed) - 0.5) * 1.8;
-    const dist = motifs.radius * (0.90 + 0.28 * hash1(i * 37 + seed));
+  for (let i = 0; i < 14; i++) {
+    const th = (i / 14) * Math.PI * 2 + seed;
+    const phi = (hash1(i * 29 + seed) - 0.5) * 1.65;
+    const dist = motifs.radius * (0.88 + 0.28 * hash1(i * 37 + seed));
     const p: V3 = [
       motifs.center[0] + Math.cos(th) * Math.cos(phi) * dist,
       motifs.center[1] + Math.sin(phi) * dist,
       motifs.center[2] + Math.sin(th) * Math.cos(phi) * dist,
     ];
-    b.addSphere(p, 1.35 + 1.45 * hash1(i * 43 + seed), 9, 14, 2, b.nextPiece(), ent0);
+    b.addSphere(p, (1.15 + 1.35 * hash1(i * 43 + seed)) * mS, lat, lon, i % 2 === 0 ? 1 : 2, b.nextPiece(), ent0);
   }
 
-  return mergeMeshData([baseRibbon, b.finish()]);
+  return b.finish();
+}
+
+// =========================================================================
+// 4B. HAND-BLOWN MURANO GLASS (`glass`): Silky 22-sided Catmull-Rom blown
+//     Venetian dichroic glass tubes with hemispherical dome caps, glowing
+//     blown-glass bead joints & sculpted oval glass base-pair capsules
+//     (ZERO flat boxy Lego slabs or paper ribbons — real glass refraction!)
+// =========================================================================
+export function buildMacroGlass(motifs: MacroMotifs, seed: number, artOn: boolean): MeshData {
+  const b = new MacroMeshBuilder();
+  const mS = Math.max(0.86, Math.min(1.36, motifs.radius / 18.0));
+  const segs = motifs.lod < 0.52 ? 14 : 22;
+  const artMul = artOn ? 1.16 : 1.0;
+
+  // ---- DNA / RNA: Thick hand-blown dichroic glass helical tubes (`ss=0`, Color B) + glowing oval glass rungs (`ss=1`, Color A)! ----
+  for (let ri = 0; ri < motifs.rails.length; ri++) {
+    const rl = motifs.rails[ri];
+    if (rl.spine.length < 2) continue;
+    const smoothPts = subdivideCatmullRom(fairCurvePts(rl.spine.map((s) => s.pos), 2), motifs.lod < 0.55 ? 1 : 2);
+    addElasticCapsuleTube(b, smoothPts, segs, 0, b.nextPiece(), rl.entityIdx, {
+      radiusFn: (f) => (1.02 + 0.14 * Math.sin(f * Math.PI * 10)) * mS * artMul,
+      aoFn: () => 0.08,
+    });
+    // Blown-glass jewel bead nodes along outer rail crests (`ss = 1`, Color A dichroic pop!)
+    const bStep = Math.max(3, Math.floor(rl.spine.length / 7));
+    for (let i = 1; i < rl.spine.length - 1; i += bStep) {
+      b.addSphere(rl.spine[i].pos, 1.24 * mS * artMul, 14, 22, 1, b.nextPiece(), rl.entityIdx);
+    }
+  }
+  const bpStep = motifs.basePairs.length > 44 ? 2 : 1;
+  for (let i = 0; i < motifs.basePairs.length; i += bpStep) {
+    const bp = motifs.basePairs[i];
+    // Sculpted hand-blown rounded elliptical glass capsule rung (`ss = 1`, Color A, ZERO flat boxes!)
+    const rungPts = [bp.pA, vLerp(bp.pA, bp.mid, 0.5), bp.mid, vLerp(bp.mid, bp.pB, 0.5), bp.pB];
+    addElasticCapsuleTube(b, rungPts, segs, 1, b.nextPiece(), bp.entityIdx, {
+      radiusFn: (f) => (0.58 + 0.42 * Math.sin(f * Math.PI)) * mS * artMul,
+      elliptical: [1.35, 0.72],
+      aoFn: () => 0.06,
+    });
+    // Translucent blown-glass bead jewel at base-pair center!
+    b.addSphere(bp.mid, (bp.isPaired ? 1.15 : 0.92) * mS * artMul, 14, 22, 1, b.nextPiece(), bp.entityIdx);
+  }
+
+  // ---- PROTEINS: Airy hand-blown Venetian glass helix coils (`ss=1`, Color A rose), curved glass β-lenses (`ss=0`, Color B violet) & delicate glass loops! ----
+  for (const hx of motifs.helices) {
+    if (hx.spine.length < 2) continue;
+    const smoothHx = subdivideCatmullRom(fairCurvePts(hx.spine.map((s) => s.pos), 1), motifs.lod < 0.55 ? 1 : 2);
+    addElasticCapsuleTube(b, smoothHx, segs, 1, b.nextPiece(), hx.entityIdx, {
+      radiusFn: (f) => (0.94 + 0.14 * Math.sin(f * Math.PI * 6)) * mS * artMul,
+      elliptical: [1.22, 0.80],
+      aoFn: () => 0.05,
+    });
+    const midT = hx.turns[Math.floor(hx.turns.length * 0.5)];
+    if (midT) b.addSphere(midT.caPos, 1.15 * mS * artMul, 14, 22, 1, b.nextPiece(), hx.entityIdx);
+  }
+  for (const st of motifs.strands) {
+    if (st.spine.length < 2) continue;
+    const smoothSt = subdivideCatmullRom(fairCurvePts(st.spine.map((s) => s.pos), 1), 2);
+    addElasticCapsuleTube(b, smoothSt, segs, 0, b.nextPiece(), st.entityIdx, {
+      radiusFn: (f) => (0.86 * (1 - 0.14 * Math.pow(f, 3))) * mS * artMul,
+      elliptical: [1.48, 0.52],
+      aoFn: () => 0.05,
+    });
+  }
+  for (const lp of motifs.loops) {
+    if (lp.spine.length < 2) continue;
+    const smoothLp = subdivideCatmullRom(fairCurvePts(lp.spine.map((s) => s.pos), 1), 2);
+    addElasticCapsuleTube(b, smoothLp, Math.max(12, segs - 4), 1, b.nextPiece(), lp.entityIdx, {
+      radiusFn: () => 0.54 * mS * artMul,
+      aoFn: () => 0.05,
+    });
+  }
+  void seed;
+  return b.finish();
+}
+
+// =========================================================================
+// 4C. KILN-FIRED CELADON PORCELAIN (`ceramic`): Plump wheel-thrown ceramic
+//     tubes with delicate pottery throwing-wheel rings, sculpted porcelain
+//     base-pair beads & true crevice-to-ridge jade glaze pooling + Ming
+//     cobalt underglaze brush bands (zero flat plastic ribbons!)
+// =========================================================================
+export function buildMacroCeramic(motifs: MacroMotifs, seed: number, artOn: boolean): MeshData {
+  const b = new MacroMeshBuilder();
+  const mS = Math.max(0.86, Math.min(1.36, motifs.radius / 18.0));
+  const segs = motifs.lod < 0.52 ? 14 : 22;
+  const artMul = artOn ? 1.16 : 1.0;
+
+  // Helper: authentic porcelain ceramic glaze pooling (creamy ivory high ridges -> deep celadon crevices + Ming cobalt bands!)
+  const ceramicAo = (f: number, ang: number) => 0.16 + 0.54 * Math.pow(0.5 - 0.5 * Math.cos(ang * 2 + f * 8), 1.4);
+
+  // ---- DNA / RNA: Wheel-thrown celadon porcelain helical tubes + plump kiln-glazed cobalt-brushed oval beads! ----
+  for (let ri = 0; ri < motifs.rails.length; ri++) {
+    const rl = motifs.rails[ri];
+    if (rl.spine.length < 2) continue;
+    const smoothPts = subdivideCatmullRom(fairCurvePts(rl.spine.map((s) => s.pos), 2), motifs.lod < 0.55 ? 1 : 2);
+    addElasticCapsuleTube(b, smoothPts, segs, 0, b.nextPiece(), rl.entityIdx, {
+      radiusFn: (f) => (1.04 + 0.12 * Math.sin(f * Math.PI * 16)) * mS * artMul,
+      aoFn: ceramicAo,
+      hetW: (f) => (Math.sin(f * Math.PI * 6 + ri) > 0.35 ? 0.85 : 0.12),
+    });
+    const bStep = Math.max(3, Math.floor(rl.spine.length / 7));
+    for (let i = 1; i < rl.spine.length - 1; i += bStep) {
+      b.addSphere(rl.spine[i].pos, 1.30 * mS * artMul, 14, 22, 1, b.nextPiece(), rl.entityIdx, [0.18, 0.35, 0.25, 0.88]);
+    }
+  }
+  const bpStep = motifs.basePairs.length > 44 ? 2 : 1;
+  for (let i = 0; i < motifs.basePairs.length; i += bpStep) {
+    const bp = motifs.basePairs[i];
+    const rungPts = [bp.pA, vLerp(bp.pA, bp.mid, 0.5), bp.mid, vLerp(bp.mid, bp.pB, 0.5), bp.pB];
+    addElasticCapsuleTube(b, rungPts, segs, 1, b.nextPiece(), bp.entityIdx, {
+      radiusFn: (f) => (0.62 + 0.44 * Math.sin(f * Math.PI)) * mS * artMul,
+      elliptical: [1.38, 0.74],
+      aoFn: (f) => 0.12 + 0.56 * Math.abs(f - 0.5) * 2.0,
+      hetW: () => (i % 2 === 0 ? 0.90 : 0.22),
+    });
+    b.addSphere(bp.mid, (bp.isPaired ? 1.18 : 0.94) * mS * artMul, 14, 22, 2, b.nextPiece(), bp.entityIdx, [0.14, 0.28, 0.20, 0.92]);
+  }
+
+  // ---- PROTEINS: Wheel-thrown sculpted celadon α-helix coils, curved porcelain β-vessels & glossy beaded loops! ----
+  for (const hx of motifs.helices) {
+    if (hx.spine.length < 2) continue;
+    const smoothHx = subdivideCatmullRom(fairCurvePts(hx.spine.map((s) => s.pos), 1), motifs.lod < 0.55 ? 1 : 2);
+    addElasticCapsuleTube(b, smoothHx, segs, 1, b.nextPiece(), hx.entityIdx, {
+      radiusFn: (f) => (1.08 + 0.14 * Math.sin(f * Math.PI * 10)) * mS * artMul,
+      elliptical: [1.28, 0.82],
+      aoFn: ceramicAo,
+      hetW: (f) => (Math.sin(f * Math.PI * 4 + hx.index) > 0.2 ? 0.84 : 0.18),
+    });
+  }
+  for (const st of motifs.strands) {
+    if (st.spine.length < 2) continue;
+    const smoothSt = subdivideCatmullRom(fairCurvePts(st.spine.map((s) => s.pos), 1), 2);
+    addElasticCapsuleTube(b, smoothSt, segs, 2, b.nextPiece(), st.entityIdx, {
+      radiusFn: (f) => (1.02 * (1 - 0.14 * Math.pow(f, 3))) * mS * artMul,
+      elliptical: [1.56, 0.56],
+      aoFn: ceramicAo,
+      hetW: () => 0.86,
+    });
+  }
+  for (const lp of motifs.loops) {
+    if (lp.spine.length < 2) continue;
+    const smoothLp = subdivideCatmullRom(fairCurvePts(lp.spine.map((s) => s.pos), 1), 2);
+    addElasticCapsuleTube(b, smoothLp, Math.max(12, segs - 4), 0, b.nextPiece(), lp.entityIdx, {
+      radiusFn: () => 0.62 * mS * artMul,
+      aoFn: () => 0.34,
+      hetW: () => 0.18,
+    });
+  }
+  void seed;
+  return b.finish();
 }
 
 // =========================================================================
@@ -383,52 +645,95 @@ export function buildMacroSoapBubble(baseRibbon: MeshData, motifs: MacroMotifs, 
 export function buildMacroCoral(motifs: MacroMotifs, seed: number, frameAxes: [V3, V3, V3]): MeshData {
   const b = new MacroMeshBuilder();
   const [viewX, viewY, viewZ] = frameAxes;
+  const mS = Math.max(0.86, Math.min(1.34, motifs.radius / 18.2));
+  const baseEnt = motifs.helices[0]?.entityIdx ?? motifs.strands[0]?.entityIdx ?? motifs.rails[0]?.entityIdx ?? 0;
 
-  // Helper: branching Acropora staghorn coral antler (`ss = 0` rich reef orange -> calcified ivory growing tips!)
+  // Helper: high-res plump organic lumpy Pixar brain-coral lobe dome (`ss = 0` rich orange reef!)
+  const addCoralLobe = (ctr: V3, R: number, entIdx: number, salt: number) => {
+    const pid = b.nextPiece();
+    const lat = 12, lon = 18;
+    const vStart = b.P.length / 3;
+    const triStart = b.IDX.length;
+    const stride = lon + 1;
+    for (let i = 0; i <= lat; i++) {
+      const th = (i / lat) * Math.PI;
+      const st = Math.sin(th), ct = Math.cos(th);
+      for (let j = 0; j <= lon; j++) {
+        const ph = (j / lon) * Math.PI * 2;
+        const dx = st * Math.cos(ph), dy = ct, dz = st * Math.sin(ph);
+        // Sculpted lumpy organic coral brain-dome lobes matching small-molecule Coral Reef!
+        const bump = 1 + 0.19 * Math.sin(dx * 5 + salt) * Math.cos(dy * 5 - salt) + 0.11 * Math.sin(dz * 7 + ph * 3);
+        const r = R * bump;
+        const pos: V3 = [ctr[0] + dx * r, ctr[1] + dy * r, ctr[2] + dz * r];
+        const ao = 0.08 + 0.28 * Math.max(0, 1 - bump);
+        b.pushV(pos, [dx, dy, dz], [-Math.sin(ph), 0, Math.cos(ph)], 0, i / lat, j / lon, pid, entIdx, 1, [ao, 0, 0, 0], [0.9, 0.4, 0.3, 0], 0, 0.08 + 0.22 * (bump - 0.8));
+      }
+    }
+    for (let i = 0; i < lat; i++) {
+      for (let j = 0; j < lon; j++) {
+        const a = vStart + i * stride + j;
+        b.IDX.push(a, a + stride, a + 1, a + 1, a + stride, a + stride + 1);
+      }
+    }
+    b.recomputeNormals(vStart, (lat + 1) * stride, triStart, lat + 1, stride);
+  };
+
+  // Helper: smooth curved organic branching Acropora staghorn coral fingers with ROUNDED ivory bud tips!
   const addStaghorn = (origin: V3, dir: V3, len: number, rad: number, entIdx: number, salt: number) => {
     const fwd = vNorm(dir);
     const [u, v] = basisFromDir(fwd);
-    const mid = vAdd(origin, vMul(fwd, len * 0.52));
-    const tip = vAdd(mid, vMul(vNorm(vAdd(fwd, vMul(u, 0.35))), len * 0.56));
-    b.addTube([origin, mid, tip], (f) => rad * (1 - 0.38 * f), 8, 0, b.nextPiece(), entIdx, {
-      capEnds: true,
-      runXFn: (f) => 0.08 + 0.86 * f,
-      physFn: () => [0.14, 0, 0, 0],
+    const p1 = vAdd(origin, vAdd(vMul(fwd, len * 0.42), vMul(u, len * 0.14)));
+    const p2 = vAdd(p1, vAdd(vMul(fwd, len * 0.48), vMul(u, len * 0.24)));
+    b.addTube([origin, p1, p2], (f) => rad * (1 - 0.22 * f), 8, 0, b.nextPiece(), entIdx, {
+      capEnds: false,
+      runXFn: (f) => 0.12 + 0.86 * f,
+      physFn: () => [0.12, 0, 0, 0],
     });
-    // Secondary fork branch
-    const forkDir = vNorm(vAdd(fwd, vAdd(vMul(u, -0.58), vMul(v, (salt % 2 === 0 ? 0.38 : -0.38)))));
-    const forkTip = vAdd(mid, vMul(forkDir, len * 0.62));
-    b.addTube([mid, forkTip], (f) => rad * 0.74 * (1 - 0.35 * f), 7, 0, b.nextPiece(), entIdx, {
-      capEnds: true,
-      runXFn: (f) => 0.14 + 0.82 * f,
-      physFn: () => [0.14, 0, 0, 0],
+    b.addSphere(p2, rad * 0.86, 6, 8, 0, b.nextPiece(), entIdx, [0.9, 0.8, 0.7, 0]);
+    // Smooth organic curved side finger + rounded calcified tip
+    const fDir = vNorm(vAdd(fwd, vAdd(vMul(u, -0.58), vMul(v, salt % 2 === 0 ? 0.35 : -0.35))));
+    const fTip = vAdd(p1, vMul(fDir, len * 0.56));
+    b.addTube([p1, vLerp(p1, fTip, 0.5), fTip], (f) => rad * 0.76 * (1 - 0.18 * f), 7, 0, b.nextPiece(), entIdx, {
+      capEnds: false,
+      runXFn: (f) => 0.18 + 0.80 * f,
+      physFn: () => [0.12, 0, 0, 0],
     });
+    b.addSphere(fTip, rad * 0.66, 6, 8, 0, b.nextPiece(), entIdx, [0.9, 0.8, 0.7, 0]);
   };
 
-  // Helper: clustered round tubular polyp chimney (`ss = 1` coral sides, pale rim, crimson inner throat!)
+  // Helper: clustered bouquet of 3 round tubular polyp chimneys (`ss = 1` coral sides, pale rim, crimson throat!)
   const addPolypChimney = (origin: V3, dir: V3, height: number, rad: number, entIdx: number) => {
     const [u, v, w] = basisFromDir(dir);
-    const prof: [number, number, number, number][] = [
-      [rad * 0.85, 0, 0.25, 0],
-      [rad * 0.92, height * 0.55, 0.18, 0.45],
-      [rad * 1.12, height * 0.85, 0.12, 0.68],
-      [rad * 0.78, height * 0.95, 0.40, 0.82],
-      [rad * 0.32, height * 0.65, 0.85, 0.96],
-    ];
-    b.addLathe(origin, u, v, w, prof, 10, 1, b.nextPiece(), entIdx);
+    for (let k = 0; k < 3; k++) {
+      const a = k * 2.1;
+      const off = k === 0 ? ([0, 0, 0] as V3) : vAdd(vMul(u, Math.cos(a) * rad * 1.15), vMul(v, Math.sin(a) * rad * 1.15));
+      const tilt = k === 0 ? w : vNorm(vAdd(w, vMul(vAdd(vMul(u, Math.cos(a)), vMul(v, Math.sin(a))), 0.36)));
+      const [cu, cv, cw] = basisFromDir(tilt);
+      const h = height * (k === 0 ? 1.05 : 0.72 + 0.12 * k);
+      const r = rad * (k === 0 ? 0.95 : 0.72);
+      const prof: [number, number, number, number][] = [
+        [r * 0.85, 0, 0.25, 0],
+        [r * 0.94, h * 0.55, 0.18, 0.45],
+        [r * 1.16, h * 0.85, 0.12, 0.68],
+        [r * 0.78, h * 0.96, 0.40, 0.82],
+        [r * 0.32, h * 0.65, 0.85, 0.96],
+      ];
+      b.addLathe(vAdd(origin, off), cu, cv, cw, prof, 10, 1, b.nextPiece(), entIdx);
+    }
   };
 
-  // Helper: blooming luminous golden sea-anemone tentacle bouquet (`ss = 2`, `runX = 0..1`!)
+  // Helper: soft blooming 12-tentacle golden sea-anemone bouquet (`ss = 2`, bulbous rounded tips!)
   const addAnemone = (ctr: V3, up: V3, R: number, entIdx: number) => {
     const [u, v, w] = basisFromDir(up);
-    const count = 10;
+    const count = 12;
     for (let k = 0; k < count; k++) {
       const a = (k / count) * Math.PI * 2;
+      const tier = k % 2 === 0 ? 1.0 : 0.74;
       const out = vAdd(vMul(u, Math.cos(a)), vMul(v, Math.sin(a)));
       const p0 = vAdd(ctr, vMul(out, R * 0.18));
-      const p1 = vAdd(ctr, vAdd(vMul(out, R * 0.62), vMul(w, R * 0.68)));
-      const p2 = vAdd(ctr, vAdd(vMul(out, R * 1.05), vMul(w, R * 1.15)));
-      b.addTube([p0, p1, p2], (f) => R * (0.16 * (1 - 0.25 * f) + (f > 0.78 ? 0.10 : 0)), 6, 2, b.nextPiece(), entIdx, {
+      const p1 = vAdd(ctr, vAdd(vMul(out, R * 0.58 * tier), vMul(w, R * 0.66 * tier)));
+      const p2 = vAdd(ctr, vAdd(vMul(out, R * 0.98 * tier), vMul(w, R * 1.04 * tier)));
+      b.addTube([p0, p1, p2], (f) => R * (0.14 * (1 - 0.20 * f) + (f > 0.75 ? 0.08 : 0)), 6, 2, b.nextPiece(), entIdx, {
         capEnds: true,
         runXFn: (f) => f,
         physFn: () => [0.1, 0, 0, 0],
@@ -474,18 +779,18 @@ export function buildMacroCoral(motifs: MacroMotifs, seed: number, frameAxes: [V
     for (let k = Math.max(0, finStart); k < b.P.length / 3; k++) b.PH[4 * k + 3] = 2.0;
   };
 
-  // ---- PROTEINS: Helices = rich Great-Barrier tangerine brain-coral limbs with staghorn antlers, polyp chimneys & anemones! ----
+  // ---- PROTEINS: Helices = MASSIVE porous Great-Barrier brain-coral limbs bristling with antlers, chimneys & anemones! ----
   for (const hx of motifs.helices) {
     b.addTube(
       hx.spine.map((s) => s.pos),
-      (f, ang) => 0.98 * (1 + 0.16 * Math.sin(ang * 6 + f * 12)),
+      (f, ang) => 1.18 * mS * (1 + 0.22 * Math.sin(ang * 6 + f * 12)),
       10,
       0,
       b.nextPiece(),
       hx.entityIdx,
       {
         capEnds: true,
-        runXFn: (_f, ang) => 0.08 + 0.24 * (0.5 + 0.5 * Math.sin(ang * 6)),
+        runXFn: (_f, ang) => 0.08 + 0.28 * (0.5 + 0.5 * Math.sin(ang * 6)),
         physFn: (_f, ang) => [0.08 + 0.42 * (0.5 - 0.5 * Math.sin(ang * 6)), 0, 0, 0],
       },
     );
@@ -494,26 +799,26 @@ export function buildMacroCoral(motifs: MacroMotifs, seed: number, frameAxes: [V
       const t = hx.turns[ti];
       const mod = (hx.index + ti) % 3;
       if (mod === 0) {
-        addStaghorn(t.caPos, t.radial, 3.2 + 1.5 * hash1(hx.index * 17 + ti + seed), 0.56, hx.entityIdx, ti);
+        addStaghorn(t.caPos, t.radial, (4.4 + 2.2 * hash1(hx.index * 17 + ti + seed)) * mS, 0.72 * mS, hx.entityIdx, ti);
       } else if (mod === 1) {
-        addAnemone(vAdd(t.caPos, vMul(t.radial, 0.55)), t.radial, 2.05, hx.entityIdx);
+        addAnemone(vAdd(t.caPos, vMul(t.radial, 0.7 * mS)), t.radial, 2.55 * mS, hx.entityIdx);
       } else {
-        addPolypChimney(vAdd(t.caPos, vMul(t.radial, 0.4)), t.radial, 1.85, 0.72, hx.entityIdx);
+        addPolypChimney(vAdd(t.caPos, vMul(t.radial, 0.5 * mS)), t.radial, 2.35 * mS, 0.88 * mS, hx.entityIdx);
       }
     }
   }
 
-  // ---- BETA-STRANDS: Vibrant ruffled Montipora plating coral shelves (`ss = 0` rich coral with pale outer rim!) ----
+  // ---- BETA-STRANDS: Sweeping ruffled Montipora plating coral terraces + dense reef crowns! ----
   for (const st of motifs.strands) {
     b.addTube(
       st.spine.map((s) => s.pos),
-      (f, ang) => 1.12 * (1 + 0.24 * Math.sin(f * 14 + st.index) * Math.abs(Math.cos(ang))),
+      (f, ang) => 1.25 * mS * (1 + 0.28 * Math.sin(f * 14 + st.index) * Math.abs(Math.cos(ang))),
       12,
       0,
       b.nextPiece(),
       st.entityIdx,
       {
-        elliptical: [1.62, 0.34],
+        elliptical: [1.68, 0.36],
         capEnds: true,
         hints: st.spine.map((s) => s.normal),
         runXFn: (_f, ang) => 0.10 + 0.48 * Math.pow(Math.abs(Math.cos(ang)), 2.2),
@@ -523,673 +828,478 @@ export function buildMacroCoral(motifs: MacroMotifs, seed: number, frameAxes: [V
   }
   for (const sh of motifs.sheets) {
     const outN = vDot(vSub(sh.center, motifs.center), sh.normal) >= 0 ? sh.normal : vMul(sh.normal, -1);
-    addAnemone(vAdd(sh.center, vMul(outN, 0.95)), outN, 2.65, sh.entityIdx);
-    addStaghorn(vAdd(sh.center, vAdd(vMul(outN, 0.7), vMul(sh.uAxis, 2.2))), vNorm(vAdd(outN, vMul(sh.uAxis, 0.4))), 3.4, 0.58, sh.entityIdx, sh.sheetId);
-    addPolypChimney(vAdd(sh.center, vAdd(vMul(outN, 0.7), vMul(sh.uAxis, -2.0))), outN, 2.0, 0.85, sh.entityIdx);
+    addAnemone(vAdd(sh.center, vMul(outN, 1.1 * mS)), outN, 3.15 * mS, sh.entityIdx);
+    addStaghorn(vAdd(sh.center, vAdd(vMul(outN, 0.8 * mS), vMul(sh.uAxis, 2.4 * mS))), vNorm(vAdd(outN, vMul(sh.uAxis, 0.45))), 4.8 * mS, 0.72 * mS, sh.entityIdx, sh.sheetId);
+    addPolypChimney(vAdd(sh.center, vAdd(vMul(outN, 0.8 * mS), vMul(sh.uAxis, -2.2 * mS))), outN, 2.5 * mS, 0.96 * mS, sh.entityIdx);
   }
 
   // ---- LOOPS ----
   for (const lp of motifs.loops) {
     if (lp.spine.length < 2) continue;
-    b.addTube(lp.spine.map((s) => s.pos), () => 0.62, 8, 0, b.nextPiece(), lp.entityIdx, {
+    b.addTube(lp.spine.map((s) => s.pos), () => 0.74 * mS, 8, 0, b.nextPiece(), lp.entityIdx, {
       capEnds: true,
       runXFn: () => 0.16,
       physFn: () => [0.18, 0, 0, 0],
     });
-    if (lp.spine.length >= 4 && lp.index % 2 === 0) {
+    if (lp.spine.length >= 3) {
       const midSp = lp.spine[Math.floor(lp.spine.length * 0.5)];
       const outDir = vNorm(vSub(midSp.pos, motifs.center));
-      if (lp.index % 4 === 0) addStaghorn(midSp.pos, outDir, 3.6, 0.54, lp.entityIdx, lp.index);
-      else addPolypChimney(midSp.pos, outDir, 2.0, 0.78, lp.entityIdx);
+      if (lp.index % 2 === 0) addStaghorn(midSp.pos, outDir, 4.6 * mS, 0.65 * mS, lp.entityIdx, lp.index);
+      else addPolypChimney(midSp.pos, outDir, 2.4 * mS, 0.88 * mS, lp.entityIdx);
     }
   }
 
-  // ---- DNA / RNA: Vibrant tangerine coral reef double helix + lush branching staghorn antlers, polyp chimneys & anemones! ----
+  // ---- DNA / RNA: Smooth faired organic lumpy brain-coral reef double helix + white-tipped staghorn buds, polyp chimneys & anemones! ----
   for (let ri = 0; ri < motifs.rails.length; ri++) {
     const rl = motifs.rails[ri];
-    b.addTube(rl.spine.map((s) => s.pos), (_f, ang) => 0.84 * (1 + 0.18 * Math.sin(ang * 5)), 10, 0, b.nextPiece(), rl.entityIdx, {
+    const smoothRail = subdivideCatmullRom(fairCurvePts(rl.spine.map((s) => s.pos), 2), motifs.lod < 0.55 ? 1 : 2);
+    b.addTube(smoothRail, (f, ang) => 1.18 * mS * (1 + 0.22 * Math.sin(ang * 5 + f * 12)), 10, 0, b.nextPiece(), baseEnt, {
       capEnds: true,
-      runXFn: (_f, ang) => 0.10 + 0.26 * (0.5 + 0.5 * Math.sin(ang * 5)),
-      physFn: () => [0.15, 0, 0, 0],
+      runXFn: (_f, ang) => 0.08 + 0.22 * (0.5 + 0.5 * Math.sin(ang * 5)),
+      physFn: () => [0.14, 0, 0, 0],
     });
-    const rStep = Math.max(2, Math.floor(rl.spine.length / (motifs.lod < 0.6 ? 5 : 8)));
-    for (let si = 1; si < rl.spine.length - 1; si += rStep) {
+    const lobeStep = Math.max(2, Math.floor(rl.spine.length / (motifs.lod < 0.6 ? 6 : 11)));
+    for (let si = 1; si < rl.spine.length - 1; si += lobeStep) {
       const sp = rl.spine[si];
-      const outDir = vNorm(vAdd(vSub(sp.pos, motifs.center), vMul(sp.normal, 1.5)));
+      addCoralLobe(sp.pos, (1.65 + 0.55 * hash1(si * 17 + ri + seed)) * mS, baseEnt, si * 5 + ri);
+      const outDir = vNorm(vAdd(vSub(sp.pos, motifs.center), vMul(sp.normal, 1.2)));
       const kind = (ri + si) % 3;
-      if (kind === 0) addStaghorn(sp.pos, outDir, 3.8 + 1.4 * hash1(si * 13 + ri + seed), 0.58, rl.entityIdx, si);
-      else if (kind === 1) addPolypChimney(sp.pos, outDir, 2.1, 0.80, rl.entityIdx);
-      else addAnemone(vAdd(sp.pos, vMul(outDir, 0.45)), outDir, 2.25, rl.entityIdx);
+      if (kind === 0) addStaghorn(sp.pos, outDir, (3.4 + 1.4 * hash1(si * 13 + ri + seed)) * mS, 0.56 * mS, baseEnt, si);
+      else if (kind === 1) addPolypChimney(vAdd(sp.pos, vMul(outDir, 0.9 * mS)), outDir, 1.95 * mS, 0.72 * mS, baseEnt);
+      else addAnemone(vAdd(sp.pos, vMul(outDir, 1.0 * mS)), outDir, 2.05 * mS, baseEnt);
     }
   }
   const bpStep = motifs.basePairs.length > 40 ? 2 : 1;
   for (let i = 0; i < motifs.basePairs.length; i += bpStep) {
     const bp = motifs.basePairs[i];
-    b.addTube([bp.pA, bp.pB], () => 0.42, 7, 0, b.nextPiece(), bp.entityIdx, {
-      runXFn: (f) => 0.14 + 0.30 * Math.abs(f - 0.5) * 2,
-      physFn: () => [0.16, 0, 0, 0],
+    b.addTube([bp.pA, bp.pB], () => 0.62 * mS, 8, 0, b.nextPiece(), baseEnt, {
+      runXFn: (f) => 0.10 + 0.24 * Math.abs(f - 0.5) * 2,
+      physFn: () => [0.15, 0, 0, 0],
     });
-    if (i % (bpStep * 2) === 0) addAnemone(bp.mid, bp.normal, 2.25, bp.entityIdx);
-    else addStaghorn(bp.mid, bp.normal, 3.2, 0.50, bp.entityIdx, i);
+    addCoralLobe(bp.mid, (bp.isPaired ? 1.55 : 1.15) * mS, baseEnt, i * 11 + seed);
+    const face = vNorm(vAdd(bp.normal, vMul(viewZ, 0.65)));
+    if (i % (bpStep * 2) === 0) addAnemone(vAdd(bp.mid, vMul(face, 0.9 * mS)), face, 1.95 * mS, baseEnt);
+    else addStaghorn(vAdd(bp.mid, vMul(face, 0.7 * mS)), face, 3.0 * mS, 0.48 * mS, baseEnt, i);
+  }
+  // Add organic brain-coral lobes along protein helices too so 1UBQ/1TIM match Taxol's voluptuous Pixar coral look!
+  for (const hx of motifs.helices) {
+    for (const t of hx.turns) addCoralLobe(t.caPos, 1.75 * mS, baseEnt, hx.index * 13 + t.turnIndex);
   }
 
-  // Swim 2 bright Pixar Nemo clownfish cleanly around the coral fold (1.75x larger so stripes & eyes pop)!
-  const ent0 = motifs.helices[0]?.entityIdx ?? motifs.strands[0]?.entityIdx ?? motifs.rails[0]?.entityIdx ?? 0;
-  const fishLen = Math.max(4.4, Math.min(8.2, motifs.radius * 0.34));
-  addNemo(vAdd(motifs.center, vAdd(vMul(viewX, motifs.radius * 0.88), vMul(viewY, motifs.radius * 0.42))), vNorm(vAdd(vMul(viewX, -1), vMul(viewY, 0.25))), viewY, fishLen, ent0);
-  addNemo(vAdd(motifs.center, vAdd(vMul(viewX, -motifs.radius * 0.84), vMul(viewY, -motifs.radius * 0.35))), vNorm(vAdd(viewX, vMul(viewY, 0.22))), viewY, fishLen * 0.86, ent0);
-  void viewZ;
+  // Swim 3 vivid Pixar Nemo clownfish cleanly around the thriving coral reef!
+  const fishLen = Math.max(4.6, Math.min(8.4, motifs.radius * 0.34));
+  addNemo(vAdd(motifs.center, vAdd(vMul(viewX, motifs.radius * 0.88), vMul(viewY, motifs.radius * 0.44))), vNorm(vAdd(vMul(viewX, -1), vMul(viewY, 0.25))), viewY, fishLen, baseEnt);
+  addNemo(vAdd(motifs.center, vAdd(vMul(viewX, -motifs.radius * 0.86), vMul(viewY, -motifs.radius * 0.36))), vNorm(vAdd(viewX, vMul(viewY, 0.22))), viewY, fishLen * 0.82, baseEnt);
+  addNemo(vAdd(motifs.center, vAdd(vMul(viewX, motifs.radius * 0.16), vAdd(vMul(viewY, motifs.radius * 0.62), vMul(viewZ, motifs.radius * 0.32)))), vNorm(vAdd(viewX, vMul(viewY, -0.18))), viewY, fishLen * 0.60, baseEnt);
 
-  return b.finish();
+  const coralRes = b.finish();
+  for (let i = 0; i < coralRes.vertexCount; i++) coralRes.info[4 * i] = baseEnt;
+  return coralRes;
 }
 
 // =========================================================================
-// 6. CARVED WOOD (`woodcut`): Warm furrowed driftwood helices + golden carved timber planks + Trametes fungi & moss!
+// 6. CARVED WOOD (`woodcut`): Dark gnarled ancient walnut driftwood + refined Trametes fungi, shavings & crevice moss!
 // =========================================================================
 export function buildMacroWood(motifs: MacroMotifs, seed: number): MeshData {
   const b = new MacroMeshBuilder();
+  const mS = Math.max(0.86, Math.min(1.34, motifs.radius / 18.4));
+  const baseEnt = motifs.helices[0]?.entityIdx ?? motifs.strands[0]?.entityIdx ?? motifs.rails[0]?.entityIdx ?? 0;
 
   const addBracketFungus = (origin: V3, dir: V3, up: V3, R: number, entIdx: number) => {
-    const [u, , w] = basisFromDir(dir, up);
-    // Tiered ruffled Trametes turkey-tail shelf mushroom (`ss = 3`, `aux = 1.0` for striped cream-amber cap!)
+    const [, , w] = basisFromDir(dir, up);
+    // Refined 3-tier ruffled Trametes turkey-tail shelf mushroom (`ss = 3`)
     for (let tier = 0; tier < 3; tier++) {
-      const o = vAdd(origin, vMul(up, tier * R * 0.24));
+      const o = vAdd(origin, vMul(up, tier * R * 0.20));
       const sc = R * (1.0 - tier * 0.22);
       const before = b.P.length / 3;
       b.addLeaf(o, w, up, sc * 1.15, sc * 1.05, -0.10, 3, b.nextPiece(), entIdx);
       for (let k = before; k < b.P.length / 3; k++) {
-        b.PH[4 * k] = 0.10; // low AO so bright cream & amber Trametes stripes pop!
-        b.PH[4 * k + 1] = 1.0; // striped upper cap
+        b.PH[4 * k] = 0.08;
+        b.PH[4 * k + 1] = 1.0;
       }
     }
-    void u;
   };
 
-  // Helper: translucent curling golden carpenter wood shaving (`ss = 2`)
   const addShaving = (origin: V3, dir: V3, up: V3, R: number, entIdx: number) => {
     const [u, v, w] = basisFromDir(dir, up);
     const pts: V3[] = [];
-    for (let k = 0; k <= 12; k++) {
-      const f = k / 12;
-      const a = f * Math.PI * 2.4;
+    for (let k = 0; k <= 14; k++) {
+      const f = k / 14;
+      const a = f * Math.PI * 2.5;
       const rad = R * (0.55 - 0.30 * f);
-      pts.push(vAdd(origin, vAdd(vMul(w, f * R * 1.1), vAdd(vMul(u, Math.cos(a) * rad), vMul(v, Math.sin(a) * rad)))));
+      pts.push(vAdd(origin, vAdd(vMul(w, f * R * 1.10), vAdd(vMul(u, Math.cos(a) * rad), vMul(v, Math.sin(a) * rad)))));
     }
-    b.addTube(pts, () => R * 0.22, 6, 2, b.nextPiece(), entIdx, {
+    b.addTube(pts, () => R * 0.20, 6, 2, b.nextPiece(), entIdx, {
       elliptical: [1.9, 0.14],
       capEnds: true,
-      physFn: () => [0.06, 0.8, 0, 0],
+      physFn: () => [0.08, 0.85, 0, 0],
     });
   };
 
-  // ---- PROTEINS: Helices = warm fissured oak limbs + creamy saw-cut annual rings + twigs, shavings & bracket fungi! ----
+  // ---- PROTEINS: Helices = rich dark furrowed ancient oak/walnut limbs + gnarled branches + curled shavings & fungi! ----
+  const wScale = Math.max(1.0, Math.min(2.15, motifs.radius / 15.0));
   for (const hx of motifs.helices) {
+    const smoothHx = subdivideCatmullRom(fairCurvePts(hx.spine.map((s) => s.pos), 1), motifs.lod < 0.6 ? 1 : 2);
     b.addTube(
-      hx.spine.map((s) => s.pos),
-      (f, ang) => 1.02 * (1 + 0.15 * Math.sin(ang * 5 + f * 7 + hx.index)),
-      10,
+      smoothHx,
+      (f, ang) => 1.16 * mS * (1 + 0.24 * Math.sin(ang * 6 + f * 9 + hx.index)),
+      12,
       0,
       b.nextPiece(),
-      hx.entityIdx,
+      baseEnt,
       {
         capEnds: true,
         runXFn: (f) => f,
-        physFn: (_f, ang) => [0.08 + 0.36 * Math.pow(0.5 - 0.5 * Math.sin(ang * 5), 2.0), 0.32, 0, 0],
+        physFn: (_f, ang) => [0.12 + 0.44 * Math.pow(0.5 - 0.5 * Math.sin(ang * 6), 2.0), 0.18, 0, 0],
       },
     );
-    // Bright creamy saw-cut annual-ring end caps (`ss = 1`, `runX = 0..1` radial!) on BOTH helix ends!
     const [u0, v0] = basisFromDir(hx.axisDir);
-    b.addLathe(hx.startPos, u0, v0, vMul(hx.axisDir, -1), [[0.04, 0, 0.08, 0], [1.65, 0.08, 0.14, 1]], 12, 1, b.nextPiece(), hx.entityIdx);
-    b.addLathe(hx.endPos, u0, v0, hx.axisDir, [[0.04, 0, 0.08, 0], [1.65, 0.08, 0.14, 1]], 12, 1, b.nextPiece(), hx.entityIdx);
+    b.addLathe(hx.startPos, u0, v0, vMul(hx.axisDir, -1), [[0.04, 0, 0.08, 0], [1.65 * mS, 0.10, 0.14, 1]], 14, 1, b.nextPiece(), baseEnt);
+    b.addLathe(hx.endPos, u0, v0, hx.axisDir, [[0.04, 0, 0.08, 0], [1.65 * mS, 0.10, 0.14, 1]], 14, 1, b.nextPiece(), baseEnt);
 
     const midT = hx.turns[Math.floor(hx.turns.length * 0.5)];
-    const twigTip = vAdd(midT.caPos, vMul(midT.radial, 3.6));
-    b.addTube([midT.caPos, twigTip], (f) => 0.48 * (1 - 0.55 * f), 7, 0, b.nextPiece(), hx.entityIdx, {
+    const twigMid = vAdd(midT.caPos, vAdd(vMul(midT.radial, 2.2 * wScale), vMul(midT.axisDir, 0.6 * wScale)));
+    const twigTip = vAdd(twigMid, vAdd(vMul(midT.radial, 2.1 * wScale), vMul(midT.binormal, 0.8 * wScale)));
+    b.addTube([midT.caPos, twigMid, twigTip], (f) => 0.54 * mS * (1 - 0.62 * f), 8, 0, b.nextPiece(), baseEnt, {
       capEnds: true,
-      physFn: () => [0.14, 0.25, 0, 0],
+      physFn: () => [0.18, 0.16, 0, 0],
+    });
+    // Secondary forked sub-twig for organic gnarled silhouette
+    const forkTip = vAdd(twigMid, vAdd(vMul(midT.radial, 1.5 * wScale), vMul(midT.binormal, -1.1 * wScale)));
+    b.addTube([twigMid, forkTip], (f) => 0.32 * mS * (1 - 0.65 * f), 7, 0, b.nextPiece(), baseEnt, {
+      capEnds: true,
+      physFn: () => [0.18, 0.18, 0, 0],
     });
     if (hx.index % 2 === 0) {
-      addBracketFungus(vAdd(midT.caPos, vMul(midT.binormal, 0.85)), midT.binormal, midT.axisDir, 2.85, hx.entityIdx);
+      addBracketFungus(vAdd(midT.caPos, vMul(midT.binormal, 0.9 * mS)), midT.binormal, midT.axisDir, 2.55 * wScale, baseEnt);
     } else {
-      addShaving(vAdd(midT.caPos, vMul(midT.radial, 0.8)), midT.radial, midT.axisDir, 2.4, hx.entityIdx);
-      // Emerald bark-crevice moss tuft (`ss = 4`)
-      b.addSphere(vAdd(midT.caPos, vMul(midT.binormal, 0.75)), 0.95, 6, 8, 4, b.nextPiece(), hx.entityIdx);
+      addShaving(vAdd(midT.caPos, vMul(midT.radial, 0.85 * mS)), midT.radial, midT.axisDir, 2.45 * wScale, baseEnt);
+      b.addSphere(vAdd(midT.caPos, vMul(midT.binormal, 0.85 * mS)), 0.96 * mS, 8, 12, 4, b.nextPiece(), baseEnt);
     }
   }
 
-  // ---- BETA-STRANDS: Warm freshly-carved golden honey-oak timber planks (`aux = 0.85`) + Trametes shelf fungi! ----
   for (const st of motifs.strands) {
     b.addTube(
       st.spine.map((s) => s.pos),
-      () => 1.02,
-      8,
+      () => 1.08 * mS,
+      10,
       0,
       b.nextPiece(),
-      st.entityIdx,
+      baseEnt,
       {
-        elliptical: [1.52, 0.36],
+        elliptical: [1.52, 0.38],
         capEnds: true,
         hints: st.spine.map((s) => s.normal),
         runXFn: (f) => f,
-        physFn: (_f, ang) => [0.06 + 0.16 * Math.abs(Math.sin(ang)), 0.85, 0, 0],
+        physFn: (_f, ang) => [0.10 + 0.24 * Math.abs(Math.sin(ang)), 0.34, 0, 0],
       },
     );
     if (st.index % 2 === 0) {
       const sp = st.spine[Math.floor(st.spine.length * 0.5)];
       const outB = vDot(vSub(sp.pos, motifs.center), sp.binormal) >= 0 ? sp.binormal : vMul(sp.binormal, -1);
-      addBracketFungus(vAdd(sp.pos, vMul(outB, 0.5)), sp.normal, outB, 2.75, st.entityIdx);
+      addBracketFungus(vAdd(sp.pos, vMul(outB, 0.60 * mS)), sp.normal, outB, 2.35 * wScale, baseEnt);
     }
   }
   for (const sh of motifs.sheets) {
     const outN = vDot(vSub(sh.center, motifs.center), sh.normal) >= 0 ? sh.normal : vMul(sh.normal, -1);
-    addShaving(vAdd(sh.center, vMul(outN, 0.8)), sh.uAxis, outN, 2.6, sh.entityIdx);
+    addShaving(vAdd(sh.center, vMul(outN, 0.90 * mS)), sh.uAxis, outN, 2.55 * wScale, baseEnt);
   }
-
-  // ---- LOOPS: Twisting carved sapwood twigs ----
   for (const lp of motifs.loops) {
     if (lp.spine.length < 2) continue;
-    b.addTube(lp.spine.map((s) => s.pos), () => 0.48, 8, 0, b.nextPiece(), lp.entityIdx, {
+    b.addTube(lp.spine.map((s) => s.pos), () => 0.56 * mS, 8, 0, b.nextPiece(), baseEnt, {
       capEnds: true,
-      physFn: () => [0.12, 0.55, 0, 0],
+      physFn: () => [0.16, 0.22, 0, 0],
     });
   }
 
-  // ---- DNA / RNA: Carved honey-oak driftwood double helix + gnarled twigs, annual-ring dowels, shavings, moss & bracket fungi! ----
+  // ---- DNA / RNA: Smooth gnarled dark walnut driftwood double helix + forked twigs + curled shavings & fungi! ----
   for (let ri = 0; ri < motifs.rails.length; ri++) {
     const rl = motifs.rails[ri];
-    b.addTube(rl.spine.map((s) => s.pos), (f, ang) => 0.86 * (1 + 0.20 * Math.sin(ang * 5 + f * 8)), 10, 0, b.nextPiece(), rl.entityIdx, {
+    const smoothRail = subdivideCatmullRom(fairCurvePts(rl.spine.map((s) => s.pos), 2), motifs.lod < 0.55 ? 1 : 2);
+    b.addTube(smoothRail, (f, ang) => 1.12 * mS * (1 + 0.26 * Math.sin(ang * 6 + f * 10)), 12, 0, b.nextPiece(), baseEnt, {
       capEnds: true,
-      physFn: (_f, ang) => [0.10 + 0.34 * Math.pow(0.5 - 0.5 * Math.sin(ang * 5), 2.0), 0.58, 0, 0],
+      physFn: (_f, ang) => [0.14 + 0.44 * Math.pow(0.5 - 0.5 * Math.sin(ang * 6), 2.0), 0.16, 0, 0],
     });
-    const rStep = Math.max(3, Math.floor(rl.spine.length / (motifs.lod < 0.6 ? 4 : 6)));
+    const rStep = Math.max(2, Math.floor(rl.spine.length / (motifs.lod < 0.6 ? 6 : 9)));
     for (let si = 1; si < rl.spine.length - 1; si += rStep) {
       const sp = rl.spine[si];
       const outDir = vNorm(vSub(sp.pos, motifs.center));
       if ((ri + si) % 3 === 0) {
-        // Gnarled carved branch knot/twig with saw-cut annual-ring end!
-        const twigTip = vAdd(sp.pos, vMul(outDir, 3.2));
-        b.addTube([sp.pos, twigTip], (f) => 0.52 * (1 - 0.45 * f), 7, 0, b.nextPiece(), rl.entityIdx, {
+        const twigMid = vAdd(sp.pos, vAdd(vMul(outDir, 2.3 * wScale), vMul(sp.tan, 0.65 * wScale)));
+        const twigTip = vAdd(twigMid, vAdd(vMul(outDir, 2.1 * wScale), vMul(sp.binormal, 0.75 * wScale)));
+        b.addTube([sp.pos, twigMid, twigTip], (f) => 0.56 * mS * (1 - 0.58 * f), 8, 0, b.nextPiece(), baseEnt, {
           capEnds: true,
-          physFn: () => [0.14, 0.32, 0, 0],
+          physFn: () => [0.18, 0.14, 0, 0],
+        });
+        const forkTip = vAdd(twigMid, vAdd(vMul(outDir, 1.5 * wScale), vMul(sp.binormal, -1.0 * wScale)));
+        b.addTube([twigMid, forkTip], (f) => 0.34 * mS * (1 - 0.62 * f), 7, 0, b.nextPiece(), baseEnt, {
+          capEnds: true,
+          physFn: () => [0.18, 0.16, 0, 0],
         });
         const [uT, vT] = basisFromDir(outDir);
-        b.addLathe(twigTip, uT, vT, outDir, [[0.03, 0, 0.08, 0], [0.42, 0.06, 0.14, 1]], 10, 1, b.nextPiece(), rl.entityIdx);
+        b.addLathe(twigTip, uT, vT, outDir, [[0.03, 0, 0.08, 0], [0.48 * mS, 0.06, 0.14, 1]], 12, 1, b.nextPiece(), baseEnt);
       } else if ((ri + si) % 3 === 1) {
-        addBracketFungus(vAdd(sp.pos, vMul(outDir, 0.45)), outDir, sp.tan, 3.05, rl.entityIdx);
+        addBracketFungus(vAdd(sp.pos, vMul(outDir, 0.55 * mS)), outDir, sp.tan, 2.35 * wScale, baseEnt);
       } else {
-        addShaving(vAdd(sp.pos, vMul(outDir, 0.55)), outDir, sp.tan, 2.35, rl.entityIdx);
-        b.addSphere(vAdd(sp.pos, vMul(sp.binormal, 0.65)), 0.92, 6, 8, 4, b.nextPiece(), rl.entityIdx);
+        addShaving(vAdd(sp.pos, vMul(outDir, 0.60 * mS)), outDir, sp.tan, 2.30 * wScale, baseEnt);
+        b.addSphere(vAdd(sp.pos, vMul(sp.binormal, 0.72 * mS)), 0.90 * mS, 8, 12, 4, b.nextPiece(), baseEnt);
       }
     }
   }
   const bpStep = motifs.basePairs.length > 40 ? 2 : 1;
   for (let i = 0; i < motifs.basePairs.length; i += bpStep) {
     const bp = motifs.basePairs[i];
-    b.addTube([bp.pA, bp.pB], () => 0.46, 7, 0, b.nextPiece(), bp.entityIdx, {
-      physFn: () => [0.08, 0.88, 0, 0],
+    b.addTube([bp.pA, bp.pB], () => 0.52 * mS, 10, 0, b.nextPiece(), baseEnt, {
+      physFn: () => [0.14, 0.28, 0, 0],
     });
-    if (i % (bpStep * 2) === 0) addBracketFungus(bp.mid, bp.dir, bp.normal, 2.85, bp.entityIdx);
-    else addShaving(bp.mid, bp.normal, bp.dir, 2.15, bp.entityIdx);
+    if (i % (bpStep * 2) === 0) addBracketFungus(bp.mid, bp.dir, bp.normal, 2.25 * wScale, baseEnt);
   }
   void seed;
 
-  return b.finish();
+  const woodRes = b.finish();
+  for (let i = 0; i < woodRes.vertexCount; i++) woodRes.info[4 * i] = baseEnt;
+  return woodRes;
 }
 
 // =========================================================================
-// 7. FLORAL VINE (`botanical`): Twisting emerald rose vines + lush veined leaves + big blooming garden roses!
+// 7. FLORAL VINE (`botanical`): True Cinema4D 5-whorl silky English Garden Roses (matching Taxol!) + delicate emerald vines!
 // =========================================================================
-export function buildMacroBotanical(motifs: MacroMotifs, seed: number): MeshData {
+export function buildMacroBotanical(motifs: MacroMotifs, seed: number, frameAxes?: [V3, V3, V3]): MeshData {
   const b = new MacroMeshBuilder();
+  const mS = Math.max(0.84, Math.min(1.32, motifs.radius / 18.6));
+  const viewZ: V3 = frameAxes ? vNorm(frameAxes[2]) : [0, 0, 1];
+  const baseEnt = motifs.helices[0]?.entityIdx ?? motifs.strands[0]?.entityIdx ?? motifs.rails[0]?.entityIdx ?? 0;
 
-  // Helper: lush 3-whorl cupped garden rose (`ss = 2`) with golden stamen crown (`ss = 3`) & veined leaves (`ss = 1`)!
-  const addGardenRose = (ctr: V3, up: V3, R: number, entIdx: number, salt: number) => {
-    const [u, v, w] = basisFromDir(up);
-    // Bright golden pollen heart (`ss = 3`)
-    b.addSphere(vAdd(ctr, vMul(w, R * 0.25)), R * 0.34, 6, 9, 3, b.nextPiece(), entIdx);
-    // 3 concentric whorls of cupped velvet rose petals (`ss = 2`)
-    for (let whorl = 0; whorl < 3; whorl++) {
-      const petals = whorl === 0 ? 5 : whorl === 1 ? 6 : 7;
-      const pLen = R * (whorl === 0 ? 0.72 : whorl === 1 ? 1.08 : 1.38);
-      const pWid = R * (whorl === 0 ? 0.56 : whorl === 1 ? 0.76 : 0.92);
-      const lift = whorl === 0 ? 0.78 : whorl === 1 ? 0.44 : 0.16;
-      for (let k = 0; k < petals; k++) {
-        const a = (k / petals) * Math.PI * 2 + whorl * 0.52 + salt;
-        const radial = vAdd(vMul(u, Math.cos(a)), vMul(v, Math.sin(a)));
-        const dir = vNorm(vAdd(radial, vMul(w, lift)));
-        b.addLeaf(ctr, dir, w, pLen, pWid, 0.34, 2, b.nextPiece(), entIdx);
+  // Helper: Silky high-res curved botanical rose leaflet (`ss = 1`, proper V-fold + midrib UV `across` = 0..1!)
+  const addRoseLeaf = (origin: V3, dir: V3, upHint: V3, length: number, width: number, salt: number) => {
+    const fwd = vNorm(dir);
+    let side = vCross(fwd, upHint);
+    if (vLen(side) < 0.1) side = vCross(fwd, [0, 1, 0]);
+    if (vLen(side) < 0.1) side = vCross(fwd, [1, 0, 0]);
+    side = vNorm(side);
+    const up = vNorm(vCross(side, fwd));
+    const NS = 8, NW = 6, stride = NW + 1;
+    const pid = b.nextPiece();
+    const tone = hash1(salt * 19 + seed);
+    for (const faceS of [1, -1]) {
+      const vStart = b.P.length / 3;
+      const triStart = b.IDX.length;
+      for (let i = 0; i <= NS; i++) {
+        const s = i / NS;
+        const baseEnv = Math.pow(Math.sin(Math.pow(s, 0.68) * Math.PI), 0.78);
+        const halfW = width * 0.5 * Math.max(0.015, baseEnv);
+        const arch = (Math.sin(s * Math.PI * 0.85) * 0.13 - s * s * 0.24) * length;
+        const spine = vAdd(vAdd(origin, vMul(fwd, s * length)), vMul(up, arch));
+        for (let j = 0; j <= NW; j++) {
+          const v = j / NW;
+          const x = (v - 0.5) * 2;
+          const vFold = (Math.abs(x) * 0.18 + Math.sin(Math.abs(x) * Math.PI) * 0.04) * width * Math.sin(s * Math.PI * 0.92);
+          const pos = vAdd(vAdd(spine, vMul(side, x * halfW)), vMul(up, vFold + faceS * 0.012));
+          const ao = (1 - s) * 0.42 + (1 - Math.abs(x)) * 0.10;
+          b.pushV(pos, vMul(up, faceS), fwd, 1, s, v, pid, baseEnt, 1, [ao, tone, s, v], [0.2, 0.6, 0.2, 0], 0, s);
+        }
       }
-    }
-    // 4 lush veined glossy compound green leaves cradling the rose (`ss = 1`)
-    for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * Math.PI * 2 + salt + 0.3;
-      const radial = vAdd(vMul(u, Math.cos(a)), vMul(v, Math.sin(a)));
-      b.addLeaf(vAdd(ctr, vMul(w, -R * 0.14)), radial, w, R * 1.65, R * 0.72, 0.16, 1, b.nextPiece(), entIdx);
+      for (let i = 0; i < NS; i++) {
+        for (let j = 0; j < NW; j++) {
+          const a0 = vStart + i * stride + j;
+          if (faceS > 0) b.IDX.push(a0, a0 + 1, a0 + stride, a0 + 1, a0 + stride + 1, a0 + stride);
+          else b.IDX.push(a0, a0 + stride, a0 + 1, a0 + 1, a0 + stride, a0 + stride + 1);
+        }
+      }
+      b.recomputeNormals(vStart, (NS + 1) * stride, triStart);
     }
   };
 
-  // ---- PROTEINS: Helices = emerald rose canes bursting with lush garden roses & baby's breath! ----
+  // Helper: Silky 4-whorl Cinema4D English Garden Rose (`ss = 2`, broad rounded cupped recurved petals matching Taxol!)
+  const addEnglishRose = (ctr: V3, up: V3, scale: number, isBud: boolean, salt: number) => {
+    const faceUp = vNorm(vAdd(vNorm(up), vMul(viewZ, 0.95)));
+    const [uAx, vAx, wAx] = basisFromDir(faceUp);
+    const pid = b.nextPiece();
+
+    // 5 crisp dark-green calyx sepals cradling base
+    for (let k = 0; k < 5; k++) {
+      const ang = (k / 5) * Math.PI * 2 + salt;
+      const rad = vAdd(vMul(uAx, Math.cos(ang)), vMul(vAx, Math.sin(ang)));
+      const sDir = vNorm(vAdd(vMul(rad, isBud ? 0.55 : 0.92), vMul(wAx, isBud ? 0.78 : -0.18)));
+      addRoseLeaf(vSub(ctr, vMul(wAx, 0.12 * scale)), sDir, wAx, 1.05 * scale, 0.42 * scale, salt + k);
+    }
+
+    // Delicate golden stamen crown tucked deep in rose heart (`ss = 3` — tiny filaments, NEVER a huge yellow ball!)
+    if (!isBud) {
+      for (let st = 0; st < 7; st++) {
+        const ang = (st / 7) * Math.PI * 2 + salt;
+        const rad = vAdd(vMul(uAx, Math.cos(ang)), vMul(vAx, Math.sin(ang)));
+        const tip = vAdd(vAdd(ctr, vMul(rad, 0.12 * scale)), vMul(wAx, 0.24 * scale));
+        b.addSphere(tip, 0.08 * scale, 4, 5, 3, pid, baseEnt);
+      }
+    }
+
+    // Broad semicircular deeply cupped English Garden Rose petals (exact Taxol botanicalMesh curve!)
+    const whorls = isBud
+      ? [
+          { n: 4, r0: 0.02, tilt: 0.12, len: 0.52, wid: 0.58, curl: -0.28, widId: 0.04, ruf: 0.02 },
+          { n: 5, r0: 0.08, tilt: 0.34, len: 0.68, wid: 0.78, curl: 0.10, widId: 0.48, ruf: 0.03 },
+        ]
+      : [
+          { n: 4, r0: 0.02, tilt: 0.12, len: 0.46, wid: 0.56, curl: -0.28, widId: 0.02, ruf: 0.018 },
+          { n: 5, r0: 0.08, tilt: 0.32, len: 0.64, wid: 0.80, curl: 0.02, widId: 0.26, ruf: 0.026 },
+          { n: 7, r0: 0.14, tilt: 0.58, len: 0.82, wid: 1.04, curl: 0.36, widId: 0.58, ruf: 0.038 },
+          { n: 8, r0: 0.21, tilt: 0.88, len: 0.98, wid: 1.24, curl: 0.68, widId: 0.92, ruf: 0.048 },
+        ];
+    const NU = 8, NV = 6, stride = NU + 1;
+    whorls.forEach((wh, wi) => {
+      for (let k = 0; k < wh.n; k++) {
+        const ang = (k / wh.n) * Math.PI * 2 + wi * 1.18 + hash1(salt * 17 + wi * 13 + k) * 0.22;
+        const rad = vAdd(vMul(uAx, Math.cos(ang)), vMul(vAx, Math.sin(ang)));
+        const tang = vAdd(vMul(uAx, -Math.sin(ang)), vMul(vAx, Math.cos(ang)));
+        const pOrigin = vAdd(vAdd(ctr, vMul(rad, wh.r0 * scale)), vMul(wAx, (wi === 0 ? 0.06 : wi * 0.02) * scale));
+        const pLen = wh.len * scale * (0.94 + 0.12 * hash1(salt * 31 + wi * 7 + k));
+        const pWid = wh.wid * scale;
+        const ph = hash1(salt * 53 + wi * 11 + k) * Math.PI * 2;
+        const gridP: V3[][] = [];
+        for (let iv = 0; iv <= NV; iv++) {
+          const fv = iv / NV;
+          const rowP: V3[] = [];
+          const widthEnv = Math.pow(Math.sin(Math.pow(fv, 0.46) * Math.PI * 0.90), 0.52);
+          const angOut = wh.tilt * (0.40 + 0.60 * fv) + wh.curl * fv * fv * 0.68;
+          const spine = vAdd(vAdd(pOrigin, vMul(wAx, fv * pLen * Math.cos(angOut))), vMul(rad, fv * pLen * Math.sin(angOut)));
+          for (let iu = 0; iu <= NU; iu++) {
+            const fu = (iu / NU) * 2 - 1;
+            const capCurve = 1 - 0.16 * fu * fu * fv;
+            const cupIn = (1 - fu * fu) * 0.34 * pWid * Math.sin(fv * Math.PI * 0.88);
+            const rimRoll = fv > 0.62 ? Math.pow((fv - 0.62) / 0.38, 2) * wh.curl * 0.24 * scale * (0.75 + 0.35 * fu * fu) : 0;
+            const ruffle = Math.sin(fu * Math.PI * 1.6 + ph) * wh.ruf * scale * fv * fv;
+            rowP.push(
+              vAdd(
+                vAdd(vAdd(pOrigin, vMul(vSub(spine, pOrigin), capCurve)), vMul(tang, fu * pWid * 0.5 * widthEnv)),
+                vAdd(vMul(rad, -cupIn * 0.50 + rimRoll + ruffle), vMul(wAx, -Math.abs(fu) * 0.03 * pLen * fv)),
+              ),
+            );
+          }
+          gridP.push(rowP);
+        }
+        for (const sideS of [1, -1]) {
+          const vStart = b.P.length / 3;
+          const triStart = b.IDX.length;
+          for (let iv = 0; iv <= NV; iv++) {
+            const fv = iv / NV;
+            for (let iu = 0; iu <= NU; iu++) {
+              const fu = iu / NU;
+              const ao = Math.min(0.95, (1 - wh.widId) * (1 - fv * 0.72) * 0.88 + (1 - fv) * 0.38);
+              const colorU = Math.min(1, wh.widId * 0.48 + fv * 0.62);
+              b.pushV(gridP[iv][iu], vMul(wAx, sideS), tang, 2, colorU, fu, pid, baseEnt, 1, [ao, wh.widId, colorU, fu], [0.95, 0.65, 0.72, 0], 0, colorU);
+            }
+          }
+          for (let iv = 0; iv < NV; iv++) {
+            for (let iu = 0; iu < NU; iu++) {
+              const a0 = vStart + iv * stride + iu;
+              if (sideS > 0) b.IDX.push(a0, a0 + 1, a0 + stride, a0 + 1, a0 + stride + 1, a0 + stride);
+              else b.IDX.push(a0, a0 + stride, a0 + 1, a0 + 1, a0 + stride, a0 + stride + 1);
+            }
+          }
+          b.recomputeNormals(vStart, (NV + 1) * stride, triStart);
+        }
+      }
+    });
+  };
+
+  const addTendril = (origin: V3, dir: V3, len: number, salt: number) => {
+    const [u, v, w] = basisFromDir(dir);
+    const pts: V3[] = [];
+    for (let k = 0; k <= 12; k++) {
+      const f = k / 12;
+      const a = f * Math.PI * 4.2 + salt;
+      const r = len * 0.16 * (0.4 + 0.6 * f);
+      pts.push(vAdd(origin, vAdd(vMul(w, f * len), vAdd(vMul(u, Math.cos(a) * r), vMul(v, Math.sin(a) * r)))));
+    }
+    b.addTube(pts, (f) => 0.14 * mS * (1 - 0.55 * f), 5, 0, b.nextPiece(), baseEnt, { capEnds: true });
+  };
+
+  // Proportional bloom scale so tRNA (R~28) & large dimers (R~36) bloom as richly as B-DNA (R~17) & Taxol!
+  const roseS = Math.max(2.35, Math.min(4.15, motifs.radius * 0.142));
+  const leafL = Math.max(3.1, Math.min(5.2, motifs.radius * 0.185));
+
+  // ---- PROTEINS: Graceful twisting emerald vines + airy Cinema4D silky English Garden Roses! ----
+  const placedRoses: V3[] = [];
+  const tryRose = (pos: V3, up: V3, scale: number, isBud: boolean, salt: number, minGap = roseS * 1.45) => {
+    if (!isBud && placedRoses.some((q) => vLen(vSub(q, pos)) < minGap)) return false;
+    if (!isBud) placedRoses.push(pos);
+    addEnglishRose(pos, up, scale, isBud, salt);
+    return true;
+  };
+
   for (const hx of motifs.helices) {
-    b.addTube(hx.spine.map((s) => s.pos), () => 0.48, 8, 0, b.nextPiece(), hx.entityIdx, { capEnds: true });
-    const step = motifs.lod < 0.6 ? 2 : 1;
+    const smoothHx = subdivideCatmullRom(fairCurvePts(hx.spine.map((s) => s.pos), 1), motifs.lod < 0.6 ? 1 : 2);
+    b.addTube(smoothHx, () => 0.46 * mS, 10, 0, b.nextPiece(), baseEnt, { capEnds: true });
+    const step = motifs.lod < 0.6 ? 3 : 2;
     for (let ti = 0; ti < hx.turns.length; ti += step) {
       const t = hx.turns[ti];
-      const pos = vAdd(t.caPos, vMul(t.radial, 0.55));
-      if ((hx.index + ti) % 2 === 0) {
-        addGardenRose(pos, t.radial, 2.75, hx.entityIdx, hx.index + ti + seed);
-      } else {
-        b.addLeaf(pos, t.binormal, t.radial, 3.8, 1.55, 0.18, 1, b.nextPiece(), hx.entityIdx);
-        // Delicate cluster of white baby's-breath florets (`ss = 4`)
-        for (let k = 0; k < 3; k++) {
-          const off = vAdd(vMul(t.radial, 1.2 + k * 0.35), vMul(t.axisDir, (k - 1) * 0.6));
-          b.addSphere(vAdd(pos, off), 0.55, 5, 7, 4, b.nextPiece(), hx.entityIdx);
-        }
+      const pos = vAdd(t.caPos, vMul(t.radial, 0.55 * mS));
+      if (!tryRose(pos, t.radial, roseS * 0.96, false, hx.index * 11 + ti + seed)) {
+        addRoseLeaf(pos, t.binormal, viewZ, leafL, leafL * 0.48, hx.index * 7 + ti);
+        addTendril(pos, t.radial, leafL, hx.index * 7 + ti);
       }
     }
   }
-
-  // ---- BETA-STRANDS: Woven leafy rose-vine trellises with grand whole-sheet centerpiece roses! ----
   for (const st of motifs.strands) {
-    b.addTube(st.spine.map((s) => s.pos), () => 0.46, 8, 0, b.nextPiece(), st.entityIdx, { capEnds: true });
+    b.addTube(st.spine.map((s) => s.pos), () => 0.42 * mS, 8, 0, b.nextPiece(), baseEnt, { capEnds: true });
     for (let k = 1; k < st.spine.length - 1; k += 2) {
       const sp = st.spine[k];
       const sgn = k % 4 === 1 ? 1 : -1;
-      b.addLeaf(sp.pos, vNorm(vAdd(sp.tan, vMul(sp.normal, sgn * 0.9))), sp.binormal, 3.5, 1.45, 0.18, 1, b.nextPiece(), st.entityIdx);
+      addRoseLeaf(sp.pos, vNorm(vAdd(sp.tan, vMul(sp.normal, sgn * 0.9))), viewZ, leafL * 0.95, leafL * 0.46, st.index * 13 + k);
     }
   }
   for (const sh of motifs.sheets) {
     const outN = vDot(vSub(sh.center, motifs.center), sh.normal) >= 0 ? sh.normal : vMul(sh.normal, -1);
-    addGardenRose(vAdd(sh.center, vMul(outN, 1.0)), outN, 3.65, sh.entityIdx, sh.sheetId * 3 + seed);
+    tryRose(vAdd(sh.center, vMul(outN, 0.9 * mS)), outN, roseS * 1.08, false, sh.sheetId * 5 + seed);
   }
-
-  // ---- LOOPS: Twining rose vines with leaves ----
   for (const lp of motifs.loops) {
     if (lp.spine.length < 2) continue;
-    b.addTube(lp.spine.map((s) => s.pos), () => 0.36, 7, 0, b.nextPiece(), lp.entityIdx, { capEnds: true });
+    b.addTube(lp.spine.map((s) => s.pos), () => 0.36 * mS, 8, 0, b.nextPiece(), baseEnt, { capEnds: true });
+    if (lp.spine.length >= 4) {
+      const sp = lp.spine[Math.floor(lp.spine.length * 0.5)];
+      const outDir = vNorm(vSub(sp.pos, motifs.center));
+      if (!tryRose(sp.pos, outDir, roseS * 0.88, false, lp.index + seed, roseS * 1.9)) {
+        if (lp.index % 2 === 0) addEnglishRose(sp.pos, outDir, roseS * 0.65, true, lp.index + seed);
+      }
+    }
   }
 
-  // ---- DNA / RNA: Blooming double-helix rose vines with lush veined leaves, tendrils & big garden roses! ----
+  // ---- DNA / RNA: Smooth graceful emerald double-helix vines garlanded with silky English Garden Roses! ----
   for (let ri = 0; ri < motifs.rails.length; ri++) {
     const rl = motifs.rails[ri];
-    b.addTube(rl.spine.map((s) => s.pos), () => 0.62, 8, 0, b.nextPiece(), rl.entityIdx, { capEnds: true });
-    const lStep = Math.max(2, Math.floor(rl.spine.length / (motifs.lod < 0.6 ? 6 : 10)));
+    const smoothRail = subdivideCatmullRom(fairCurvePts(rl.spine.map((s) => s.pos), 2), motifs.lod < 0.55 ? 1 : 2);
+    b.addTube(smoothRail, () => 0.52 * mS, 10, 0, b.nextPiece(), baseEnt, { capEnds: true });
+    const lStep = Math.max(2, Math.floor(rl.spine.length / (motifs.lod < 0.6 ? 7 : 12)));
     for (let si = 1; si < rl.spine.length - 1; si += lStep) {
       const sp = rl.spine[si];
       const outDir = vNorm(vSub(sp.pos, motifs.center));
-      if ((ri + si) % 3 === 0) {
-        addGardenRose(vAdd(sp.pos, vMul(outDir, 0.55)), outDir, 2.85, rl.entityIdx, ri * 7 + si + seed);
-      } else {
-        b.addLeaf(sp.pos, vNorm(vAdd(outDir, vMul(sp.tan, 0.55))), sp.binormal, 4.1, 1.85, 0.20, 1, b.nextPiece(), rl.entityIdx);
-        b.addLeaf(sp.pos, vNorm(vAdd(outDir, vMul(sp.tan, -0.55))), sp.normal, 3.6, 1.65, 0.18, 1, b.nextPiece(), rl.entityIdx);
+      if (!tryRose(vAdd(sp.pos, vMul(outDir, 0.65 * mS)), outDir, roseS * 1.05, false, ri * 17 + si + seed, roseS * 1.25)) {
+        addRoseLeaf(sp.pos, vNorm(vAdd(outDir, vMul(sp.tan, 0.55))), viewZ, leafL, leafL * 0.48, ri * 23 + si);
+        addRoseLeaf(sp.pos, vNorm(vAdd(outDir, vMul(sp.tan, -0.55))), viewZ, leafL * 0.86, leafL * 0.44, ri * 29 + si);
+        addTendril(sp.pos, outDir, leafL, ri * 13 + si);
       }
     }
   }
   const bpStep = motifs.basePairs.length > 40 ? 2 : 1;
   for (let i = 0; i < motifs.basePairs.length; i += bpStep) {
     const bp = motifs.basePairs[i];
-    b.addTube([bp.pA, bp.pB], () => 0.34, 6, 0, b.nextPiece(), bp.entityIdx);
-    if (i % (bpStep * 2) === 0) addGardenRose(bp.mid, bp.normal, 2.95, bp.entityIdx, i + seed);
-    else {
-      b.addLeaf(bp.mid, bp.dir, bp.normal, 3.9, 1.75, 0.20, 1, b.nextPiece(), bp.entityIdx);
+    b.addTube([bp.pA, bp.pB], () => 0.28 * mS, 8, 0, b.nextPiece(), baseEnt);
+    if (i % (bpStep * 3) === 1) {
+      tryRose(bp.mid, bp.normal, roseS * 0.96, false, i * 7 + seed, roseS * 1.4);
+    } else if (i % (bpStep * 3) === 2) {
+      addEnglishRose(bp.mid, bp.normal, roseS * 0.64, true, i * 11 + seed);
+    } else {
+      addRoseLeaf(bp.mid, bp.dir, viewZ, leafL * 0.90, leafL * 0.44, i * 13 + seed);
       for (let k = 0; k < 3; k++) {
-        b.addSphere(vAdd(bp.mid, vAdd(vMul(bp.normal, 0.9 + k * 0.3), vMul(bp.dir, (k - 1) * 0.55))), 0.52, 5, 7, 4, b.nextPiece(), bp.entityIdx);
+        b.addSphere(vAdd(bp.mid, vAdd(vMul(bp.normal, (0.7 + k * 0.28) * mS), vMul(bp.dir, (k - 1) * 0.45 * mS))), 0.36 * mS, 6, 8, 4, b.nextPiece(), baseEnt);
       }
     }
   }
 
-  return b.finish();
-}
-
-// =========================================================================
-// 8. MODALITY-NATIVE MASTER PAINTER REDRAWS & OVERLAYS
-//    (`matisse`, `picasso`, `warhol`, `klimt`, `vangogh`, `hokusai`, `kandinsky`, `monet`, `dali`, `basquiat`)
-// =========================================================================
-export function buildMacroPainterNative(
-  baseRibbon: MeshData,
-  motifs: MacroMotifs,
-  kind: string,
-  seed: number,
-  frameAxes: [V3, V3, V3],
-  artOn: boolean,
-): MeshData | null {
-  const [viewX, viewY, viewZ] = frameAxes;
-  const b = new MacroMeshBuilder();
-
-  // ---- MATISSE: Full Papier Découpé Scissors-Cut Gouache Fronds & Icarus Stars! ----
-  if (kind === 'matisse') {
-    const addFrond = (ctr: V3, dir: V3, faceN: V3, len: number, wid: number, tone: number, entIdx: number) => {
-      const fwd = vNorm(dir);
-      const side = vNorm(vCross(fwd, faceN));
-      const nrm = vNorm(vCross(side, fwd));
-      const pid = b.nextPiece();
-      // Multi-lobed organic scissors-cut gouache frond (`ss = 3`)!
-      const lobes = 4;
-      for (let i = 0; i < lobes; i++) {
-        const f0 = (i / lobes) - 0.5;
-        const f1 = ((i + 1) / lobes) - 0.5;
-        const w0 = wid * (0.45 + 0.55 * Math.sin(((i + 0.5) / lobes) * Math.PI));
-        const p0 = vAdd(ctr, vAdd(vMul(fwd, f0 * len), vMul(side, -w0 * 0.45)));
-        const p1 = vAdd(ctr, vAdd(vMul(fwd, f0 * len), vMul(side, w0 * 0.45)));
-        const p2 = vAdd(ctr, vAdd(vMul(fwd, f1 * len), vMul(side, w0 * 0.92)));
-        const p3 = vAdd(ctr, vAdd(vMul(fwd, f1 * len), vMul(side, -w0 * 0.92)));
-        b.addPaperQuad(p0, p1, p2, p3, 3, pid, entIdx, tone, 0.08);
-      }
-      void nrm;
-    };
-
-    const addIcarusStar = (ctr: V3, R: number, tone: number, entIdx: number) => {
-      const pid = b.nextPiece();
-      for (let k = 0; k < 5; k++) {
-        const a0 = (k / 5) * Math.PI * 2;
-        const a1 = ((k + 0.5) / 5) * Math.PI * 2;
-        const a2 = ((k + 1) / 5) * Math.PI * 2;
-        const pt = (a: number, r: number) => vAdd(ctr, vAdd(vMul(viewX, Math.cos(a) * r), vMul(viewY, Math.sin(a) * r)));
-        b.addPaperQuad(ctr, pt(a0, R), pt(a1, R * 0.42), pt(a2, R * 0.42), 4, pid, entIdx, tone, 0.06);
-      }
-    };
-
-    for (const st of motifs.strands) {
-      addFrond(st.center, st.dir, st.normal, st.length * 1.15, 3.25, ((st.index + seed) % 5) / 5 + 0.08, st.entityIdx);
-    }
-    for (const hx of motifs.helices) {
-      // Sweeping broad gouache backbone silhouette + rhythmic overlapping scissors-cut fronds!
-      addFrond(hx.center, hx.axisDir, viewZ, hx.length * 1.08, 3.35, ((hx.index + seed) % 5) / 5 + 0.08, hx.entityIdx);
-      const step = motifs.lod < 0.6 ? 2 : 1;
-      for (let ti = 0; ti < hx.turns.length; ti += step) {
-        const t = hx.turns[ti];
-        addFrond(t.caPos, t.binormal, viewZ, 4.8, 2.45, ((hx.index + ti + 2 + seed) % 5) / 5 + 0.08, hx.entityIdx);
-      }
-    }
-    for (const lp of motifs.loops) {
-      if (lp.spine.length < 2) continue;
-      b.addTube(lp.spine.map((s) => s.pos), () => 0.68, 8, 0, b.nextPiece(), lp.entityIdx, { capEnds: true });
-    }
-    for (const rl of motifs.rails) {
-      b.addTube(rl.spine.map((s) => s.pos), () => 0.82, 8, 0, b.nextPiece(), rl.entityIdx, { capEnds: true });
-    }
-    for (let i = 0; i < motifs.basePairs.length; i++) {
-      const bp = motifs.basePairs[i];
-      addFrond(bp.mid, bp.dir, viewZ, bp.length * 1.05, 2.45, ((i + seed) % 5) / 5 + 0.08, bp.entityIdx);
-    }
-    // Joyful Icarus paper stars orbiting outer bends!
-    const ent0 = motifs.helices[0]?.entityIdx ?? motifs.strands[0]?.entityIdx ?? motifs.rails[0]?.entityIdx ?? 0;
-    for (let k = 0; k < 7; k++) {
-      const a = (k / 7) * Math.PI * 2 + 0.4;
-      const dist = motifs.radius * (0.94 + 0.18 * hash1(k * 17 + seed));
-      const p = vAdd(motifs.center, vAdd(vMul(viewX, Math.cos(a) * dist), vMul(viewY, Math.sin(a) * dist)));
-      addIcarusStar(p, Math.max(2.1, motifs.radius * 0.105), (k % 4) * 0.26 + 0.08, ent0);
-    }
-    return b.finish();
-  }
-
-  // ---- PICASSO: Whole β-Sheet Exploded Cubist Collage Planes + Taut Black Guitar Strings! ----
-  if (kind === 'picasso') {
-    for (const sh of motifs.sheets) {
-      const pid = b.nextPiece();
-      // Overlapping angled Cubist canvas & vintage newspaper collage planes (`ss = 3, 4, 5`) spanning the whole sheet!
-      for (let k = 0; k < 2; k++) {
-        const off = vMul(sh.normal, (k - 0.5) * 1.4);
-        const tiltU = vNorm(vAdd(sh.uAxis, vMul(sh.vAxis, k === 0 ? 0.25 : -0.32)));
-        const tiltV = vNorm(vCross(sh.normal, tiltU));
-        const hw = Math.max(2.4, sh.length * 0.52);
-        const hh = Math.max(2.2, sh.width * 0.48);
-        b.addBox(vAdd(sh.center, off), tiltU, tiltV, sh.normal, hw, hh, 0.14, k === 0 ? 4 : 5, pid, sh.entityIdx, 0.35 + k * 0.3);
-      }
-      // 4 taut black Cubist guitar strings slicing across the beta-sheet!
-      for (let s = -1.5; s <= 1.5; s += 1.0) {
-        const sOff = vAdd(vMul(sh.vAxis, s * 0.65), vMul(sh.normal, 0.95));
-        const p0 = vAdd(sh.center, vAdd(sOff, vMul(sh.uAxis, -sh.length * 0.68)));
-        const p1 = vAdd(sh.center, vAdd(sOff, vMul(sh.uAxis, sh.length * 0.68)));
-        b.addTube([p0, p1], () => 0.11, 5, 6, b.nextPiece(), sh.entityIdx);
-      }
-    }
-    // Faceted Cubist prism planes intersecting outer helices & DNA grooves
-    for (const hx of motifs.helices) {
-      if (hx.index % 2 !== 0) continue;
-      const t = hx.turns[Math.floor(hx.turns.length * 0.5)];
-      b.addBox(vAdd(t.caPos, vMul(t.radial, 0.8)), t.axisDir, t.binormal, t.radial, Math.min(3.5, hx.length * 0.35), 1.8, 0.14, 3, b.nextPiece(), hx.entityIdx, 0.5);
-    }
-    for (let i = 0; i < motifs.basePairs.length; i += 4) {
-      const bp = motifs.basePairs[i];
-      b.addBox(bp.mid, bp.dir, bp.binormal, bp.normal, bp.length * 0.52, 1.5, 0.12, i % 8 === 0 ? 5 : 4, b.nextPiece(), bp.entityIdx, 0.4);
-    }
-    return mergeMeshData([baseRibbon, b.finish()]);
-  }
-
-  // ---- WARHOL: Bright Multi-Plate Pop Silkscreen Ribbon + Off-Register Black Shadow + Bold 1964 Hibiscus Flowers! ----
-  if (kind === 'warhol') {
-    // Stamp distinct Pop-Art silkscreen colour blocks across structural regions of the main ribbon
-    // (shader hashes `floor(s.phys.x / 16.0) + s.chain * 19.0` -> Hot Magenta, Acid Yellow, Electric Cyan!)
-    const popPH = new Float32Array(baseRibbon.phys);
-    const popSU = new Float32Array(baseRibbon.surf);
-    const cellSz = Math.max(8.0, motifs.radius * 0.52);
-    for (let i = 0; i < baseRibbon.vertexCount; i++) {
-      const px = baseRibbon.positions[3 * i] - motifs.center[0];
-      const py = baseRibbon.positions[3 * i + 1] - motifs.center[1];
-      const qx = px >= 0 ? 1 : 0;
-      const qy = py >= 0 ? 2 : 0;
-      const band = Math.floor((px + py) / cellSz) & 3;
-      popPH[4 * i] = ((qx + qy + band) % 5) * 18.0 + 4.0;
-      // Keep `ss` in `0..1` so all 3 fluorescent ink plates (popA, popC, popB) shine brightly!
-      if (popSU[4 * i + 3] > 1.5 && ((qx + qy) % 2 === 0)) popSU[4 * i + 3] = 1.0;
-    }
-    const popRibbon: MeshData = { ...baseRibbon, phys: popPH, surf: popSU };
-
-    // Physical 3D off-register black silkscreen shadow plate (`ss = 3`) shifted cleanly behind the ribbon!
-    const shift = vAdd(vMul(viewX, motifs.radius * 0.085), vAdd(vMul(viewY, -motifs.radius * 0.075), vMul(viewZ, -motifs.radius * 0.16)));
-    const shP = new Float32Array(baseRibbon.positions);
-    const shSU = new Float32Array(baseRibbon.surf);
-    for (let i = 0; i < baseRibbon.vertexCount; i++) {
-      shP[3 * i] += shift[0];
-      shP[3 * i + 1] += shift[1];
-      shP[3 * i + 2] += shift[2];
-      shSU[4 * i + 3] = 3; // Jet-black silkscreen shadow ink!
-    }
-    const shadowPlate: MeshData = { ...baseRibbon, positions: shP, surf: shSU };
-
-    // Bold 1964 Pop-Art 4-petal neon Hibiscus flowers (`ss = 4`) blooming on front-facing domains!
-    const addPopFlower = (ctr: V3, R: number, tone: number, entIdx: number) => {
-      const pid = b.nextPiece();
-      for (let k = 0; k < 4; k++) {
-        const a = (k / 4) * Math.PI * 2 + 0.4;
-        const dir = vAdd(vMul(viewX, Math.cos(a)), vMul(viewY, Math.sin(a)));
-        const before = b.P.length / 3;
-        b.addLeaf(ctr, dir, viewZ, R, R * 0.54, -0.05, 4, pid, entIdx);
-        for (let vi = before; vi < b.P.length / 3; vi++) b.SU[4 * vi + 2] = tone;
-      }
-      b.addSphere(vAdd(ctr, vMul(viewZ, 0.35)), R * 0.26, 6, 8, 3, pid, entIdx);
-    };
-    const flowerSpots: { pos: V3; ent: number }[] = [
-      ...motifs.sheets.slice(0, 4).map((sh) => ({ pos: vAdd(sh.center, vMul(viewZ, motifs.radius * 0.18)), ent: sh.entityIdx })),
-      ...motifs.helices.filter((_, i) => i % Math.max(1, Math.floor(motifs.helices.length / 4)) === 0).slice(0, 4).map((hx) => ({ pos: vAdd(hx.center, vMul(viewZ, motifs.radius * 0.22)), ent: hx.entityIdx })),
-      ...motifs.basePairs.filter((_, i) => i % Math.max(2, Math.floor(motifs.basePairs.length / 4)) === 1).slice(0, 4).map((bp) => ({ pos: vAdd(bp.mid, vMul(viewZ, motifs.radius * 0.18)), ent: bp.entityIdx })),
-    ];
-    flowerSpots.forEach((fs, idx) => addPopFlower(fs.pos, Math.max(2.8, motifs.radius * 0.175), (idx % 4) * 0.26 + 0.08, fs.ent));
-    return mergeMeshData([shadowPlate, popRibbon, b.finish()]);
-  }
-
-  // ---- KLIMT: Grand Byzantine Peacock-Eye Medallions on Whole β-Sheets + Extruded Gold Spirals on Helices! ----
-  if (kind === 'klimt') {
-    const addGoldSpiral = (origin: V3, uAx: V3, vAx: V3, R: number, entIdx: number) => {
-      const pts: V3[] = [];
-      for (let k = 0; k <= 24; k++) {
-        const f = k / 24;
-        const ang = f * Math.PI * 4.5;
-        const r = R * (0.12 + 0.88 * f);
-        pts.push(vAdd(origin, vAdd(vMul(uAx, Math.cos(ang) * r), vMul(vAx, Math.sin(ang) * r))));
-      }
-      b.addTube(pts, (f) => 0.38 * (1 - 0.30 * f), 7, 5, b.nextPiece(), entIdx, { capEnds: true });
-    };
-
-    for (const sh of motifs.sheets) {
-      const outN = vDot(vSub(sh.center, motifs.center), sh.normal) >= 0 ? sh.normal : vMul(sh.normal, -1);
-      // Grand Byzantine Peacock-Eye Medallion (`ss = 6`) centered on every β-sheet!
-      b.addBox(vAdd(sh.center, vMul(outN, 1.35)), sh.uAxis, sh.vAxis, outN, 3.4, 2.5, 0.28, 6, b.nextPiece(), sh.entityIdx, 0.5);
-      // Sparkling flanking Byzantine jewel tiles (`ss = 4`)
-      for (let k = -1; k <= 1; k += 2) {
-        const p = vAdd(sh.center, vAdd(vMul(sh.uAxis, k * 4.2), vMul(outN, 1.15)));
-        b.addBox(p, sh.uAxis, sh.vAxis, outN, 1.15, 1.15, 0.26, 4, b.nextPiece(), sh.entityIdx, (k > 0 ? 0.12 : 0.32));
-      }
-    }
-    for (const hx of motifs.helices) {
-      if (hx.index % 2 === 0) {
-        addGoldSpiral(vAdd(hx.endPos, vMul(viewZ, 1.4)), viewX, viewY, 3.6, hx.entityIdx);
-      }
-      // Jewel mosaic tiles & medallions studding outer helices!
-      const t = hx.turns[Math.floor(hx.turns.length * 0.5)];
-      const ss = hx.index % 3 === 0 ? 6 : 4;
-      b.addBox(vAdd(t.caPos, vMul(t.radial, 1.05)), t.axisDir, t.binormal, t.radial, ss === 6 ? 2.4 : 1.35, ss === 6 ? 1.8 : 1.05, 0.26, ss, b.nextPiece(), hx.entityIdx, (hx.index % 5) * 0.18);
-    }
-    for (let i = 0; i < motifs.basePairs.length; i += 3) {
-      const bp = motifs.basePairs[i];
-      if (i % 6 === 0) b.addBox(bp.mid, bp.dir, bp.binormal, bp.normal, 2.1, 1.55, 0.26, 6, b.nextPiece(), bp.entityIdx, 0.5);
-      else addGoldSpiral(vAdd(bp.mid, vMul(bp.binormal, 1.8)), viewX, viewY, 2.2, bp.entityIdx);
-    }
-    return mergeMeshData([baseRibbon, b.finish()]);
-  }
-
-  // ---- VAN GOGH: Bold Swirling 3D Impasto Oil Brushstrokes + Luminous Starry Night Vortices! ----
-  if (kind === 'vangogh') {
-    const strokeStep = motifs.lod < 0.6 ? 2 : 1;
-    for (const hx of motifs.helices) {
-      for (let k = 0; k < hx.spine.length - 1; k += strokeStep) {
-        const sp = hx.spine[k];
-        const off = vAdd(sp.pos, vMul(sp.normal, 0.92));
-        const ss = (hx.index + k) % 3 === 0 ? 4 : 3;
-        b.addBox(off, sp.tan, sp.binormal, sp.normal, 2.15, 0.62, 0.24, ss, b.nextPiece(), hx.entityIdx, ((k * 0.23) % 1));
-      }
-    }
-    for (const st of motifs.strands) {
-      for (let k = 0; k < st.spine.length; k += strokeStep) {
-        const sp = st.spine[k];
-        b.addBox(vAdd(sp.pos, vMul(sp.binormal, 0.72)), sp.tan, sp.normal, sp.binormal, 2.25, 0.68, 0.24, k % 2 === 0 ? 3 : 4, b.nextPiece(), st.entityIdx, 0.5);
-      }
-    }
-    for (let i = 0; i < motifs.basePairs.length; i += strokeStep) {
-      const bp = motifs.basePairs[i];
-      b.addBox(bp.mid, bp.dir, bp.binormal, bp.normal, bp.length * 0.52, 0.64, 0.24, i % 2 === 0 ? 4 : 3, b.nextPiece(), bp.entityIdx, 0.5);
-    }
-    // 5 bold swirling golden Starry Night star vortices (`ss = 5`) framing the canopy!
-    const ent0 = motifs.helices[0]?.entityIdx ?? motifs.strands[0]?.entityIdx ?? motifs.rails[0]?.entityIdx ?? 0;
-    const starSc = Math.max(1.35, motifs.radius * 0.082);
-    for (let s = 0; s < 5; s++) {
-      const a = 0.25 + (s / 5) * Math.PI * 1.45;
-      const dist = motifs.radius * (0.94 + 0.16 * hash1(s * 17 + seed));
-      const starCtr = vAdd(motifs.center, vAdd(vMul(viewX, Math.cos(a) * dist), vMul(viewY, Math.sin(a) * dist)));
-      b.addSphere(starCtr, starSc * 0.72, 7, 10, 5, b.nextPiece(), ent0);
-      for (let ring = 0; ring < 2; ring++) {
-        const nD = ring === 0 ? 8 : 12;
-        const r = starSc * (ring === 0 ? 1.45 : 2.25);
-        for (let d = 0; d < nD; d++) {
-          const da = (d / nD) * Math.PI * 2 + ring * 0.25;
-          const dp = vAdd(starCtr, vAdd(vMul(viewX, Math.cos(da) * r), vMul(viewY, Math.sin(da) * r)));
-          const dt = vAdd(vMul(viewX, -Math.sin(da)), vMul(viewY, Math.cos(da)));
-          const dn = vAdd(vMul(viewX, Math.cos(da)), vMul(viewY, Math.sin(da)));
-          b.addBox(dp, dt, dn, viewZ, starSc * 0.52, starSc * 0.20, 0.16, 5, b.nextPiece(), ent0, 0.5);
-        }
-      }
-    }
-    return mergeMeshData([baseRibbon, b.finish()]);
-  }
-
-  // ---- HOKUSAI: Dramatic Curling Great Wave Crests Breaking Off Outer Helices & DNA Grooves + Classic Edo Seal! ----
-  if (kind === 'hokusai') {
-    const addWaveCrest = (origin: V3, outDir: V3, scale: number, entIdx: number) => {
-      const [u, , w] = basisFromDir(outDir, viewY);
-      const pts: V3[] = [];
-      for (let k = 0; k <= 12; k++) {
-        const f = k / 12;
-        const ang = f * Math.PI * 1.22;
-        pts.push(vAdd(origin, vAdd(vMul(w, Math.sin(ang) * scale), vMul(u, (1 - Math.cos(ang)) * scale * 0.78))));
-      }
-      b.addTube(pts, (f) => scale * (0.36 * (1 - 0.42 * f)), 9, 3, b.nextPiece(), entIdx, { elliptical: [1.85, 0.36], capEnds: true });
-      // Sharp jagged white sea-foam claws & spray droplets (`ss = 4`) bursting off the curling crest!
-      const tip = pts[pts.length - 1];
-      for (let d = 0; d < 10; d++) {
-        const ang = (d / 10) * Math.PI * 1.6 - 0.6;
-        const off = vAdd(vMul(w, Math.cos(ang) * scale * (0.28 + 0.35 * hash1(d * 19 + seed))), vMul(u, Math.sin(ang) * scale * (0.28 + 0.35 * hash1(d * 31 + seed))));
-        b.addSphere(vAdd(tip, off), scale * (0.11 + 0.08 * hash1(d * 41 + seed)), 5, 7, 4, b.nextPiece(), entIdx);
-      }
-    };
-    const waveTargets: { pos: V3; dir: V3; ent: number }[] = [
-      ...motifs.helices.filter((_, i) => i % Math.max(1, Math.floor(motifs.helices.length / 5)) === 0).slice(0, 5).map((hx) => {
-        const t = hx.turns[Math.floor(hx.turns.length * 0.5)];
-        return { pos: t.caPos, dir: vNorm(vAdd(t.radial, vMul(viewY, 0.5))), ent: hx.entityIdx };
-      }),
-      ...motifs.basePairs.filter((_, i) => i % Math.max(2, Math.floor(motifs.basePairs.length / 5)) === 1).slice(0, 5).map((bp) => ({
-        pos: bp.pA,
-        dir: vNorm(vAdd(bp.binormal, vMul(viewY, 0.6))),
-        ent: bp.entityIdx,
-      })),
-    ];
-    const waveSc = Math.max(3.6, Math.min(6.4, motifs.radius * 0.29));
-    for (const wt of waveTargets) addWaveCrest(wt.pos, wt.dir, waveSc, wt.ent);
-    // Single authentic crimson Edo hanko cartouche seal (`ss = 5`, crisp 1 : 1.35 proportion) at upper-left
-    const ent0 = motifs.helices[0]?.entityIdx ?? motifs.strands[0]?.entityIdx ?? motifs.rails[0]?.entityIdx ?? 0;
-    const sealPos = vAdd(motifs.center, vAdd(vMul(viewX, -motifs.radius * 0.85), vMul(viewY, motifs.radius * 0.72)));
-    b.addBox(sealPos, viewX, viewY, viewZ, motifs.radius * 0.068, motifs.radius * 0.092, 0.16, 5, b.nextPiece(), ent0, 0.5);
-    return mergeMeshData([baseRibbon, b.finish()]);
-  }
-
-  // ---- KANDINSKY: Bauhaus Geometric Rings, Stacked Primary Orbs on Helices, Triangles on Sheets & Black Vectors! ----
-  if (kind === 'kandinsky') {
-    for (const hx of motifs.helices) {
-      if (hx.index % 2 === 0) {
-        const t = hx.turns[Math.floor(hx.turns.length * 0.5)];
-        b.addSphere(vAdd(t.caPos, vMul(t.radial, 0.85)), 1.35, 8, 12, 3 + (hx.index % 3), b.nextPiece(), hx.entityIdx);
-      }
-    }
-    for (const sh of motifs.sheets) {
-      // Crisp Bauhaus primary triangle mounted cleanly on the beta-sheet!
-      const R = Math.max(2.2, Math.min(4.2, sh.length * 0.4));
-      const p0 = vAdd(sh.center, vAdd(vMul(sh.normal, 0.9), vMul(sh.uAxis, R)));
-      const p1 = vAdd(sh.center, vAdd(vMul(sh.normal, 0.9), vAdd(vMul(sh.uAxis, -R * 0.5), vMul(sh.vAxis, R * 0.86))));
-      const p2 = vAdd(sh.center, vAdd(vMul(sh.normal, 0.9), vAdd(vMul(sh.uAxis, -R * 0.5), vMul(sh.vAxis, -R * 0.86))));
-      b.addPaperQuad(p0, p1, p2, p2, 3 + (sh.sheetId % 3), b.nextPiece(), sh.entityIdx, 0.5, 0.08);
-    }
-    // 2 bold intersecting jet-black Bauhaus vectors (`ss = 6`) + orbiting golden ring (`ss = 5`)!
-    const ent0 = motifs.helices[0]?.entityIdx ?? motifs.strands[0]?.entityIdx ?? motifs.rails[0]?.entityIdx ?? 0;
-    const R = motifs.radius * 1.15;
-    b.addTube([vAdd(motifs.center, vMul(vNorm(vAdd(viewX, vMul(viewY, 0.45))), -R)), vAdd(motifs.center, vMul(vNorm(vAdd(viewX, vMul(viewY, 0.45))), R))], () => 0.24, 6, 6, b.nextPiece(), ent0);
-    b.addTube([vAdd(motifs.center, vMul(vNorm(vAdd(viewX, vMul(viewY, -0.75))), -R * 0.88)), vAdd(motifs.center, vMul(vNorm(vAdd(viewX, vMul(viewY, -0.75))), R * 0.88))], () => 0.20, 6, 6, b.nextPiece(), ent0);
-    const ringPts: V3[] = [];
-    for (let k = 0; k <= 28; k++) {
-      const a = (k / 28) * Math.PI * 2;
-      ringPts.push(vAdd(motifs.center, vAdd(vMul(viewX, Math.cos(a) * motifs.radius * 0.88), vMul(viewY, Math.sin(a) * motifs.radius * 0.88))));
-    }
-    b.addTube(ringPts, () => 0.28, 8, 5, b.nextPiece(), ent0);
-    return mergeMeshData([baseRibbon, b.finish()]);
-  }
-
-  // ---- DALI: Softly Melted Ribbon + Draped Melting Pocket Watches + Vertical Molten Drips + Wooden Y-Crutches! ----
-  if (kind === 'dali') {
-    const down = vMul(vNorm(viewY), -1);
-    const melted = meltMesh(baseRibbon, { amount: artOn ? 0.55 : 0.30, gravity: down, seed, scale: motifs.radius });
-    // Hang liquid-gold stalactite drips (`ss = 6`) from lowest helix/loop points!
-    const dripTargets = [
-      ...motifs.helices.map((h) => ({ pos: h.center, ent: h.entityIdx })),
-      ...motifs.loops.filter((l) => l.length > 8).map((l) => ({ pos: l.spine[Math.floor(l.spine.length * 0.5)].pos, ent: l.entityIdx })),
-      ...motifs.basePairs.filter((_, i) => i % 4 === 0).map((bp) => ({ pos: bp.mid, ent: bp.entityIdx })),
-    ].sort((a, c) => vDot(a.pos, viewY) - vDot(c.pos, viewY)).slice(0, 8);
-    for (let i = 0; i < dripTargets.length; i++) {
-      const dt = dripTargets[i];
-      const dLen = 2.6 + 2.8 * hash1(i * 19 + seed);
-      const end = vAdd(dt.pos, vMul(down, dLen));
-      b.addTube([dt.pos, vLerp(dt.pos, end, 0.72), end], (f) => (f > 0.76 ? 0.58 : 0.34 * (1 - 0.55 * f)), 8, 6, b.nextPiece(), dt.ent, { capEnds: true });
-    }
-    // Prop up 2 overhanging domains with slender surrealist wooden Y-crutches (`ss = 7`)!
-    for (let i = 0; i < Math.min(2, dripTargets.length); i++) {
-      const dt = dripTargets[i];
-      const foot = vAdd(dt.pos, vMul(down, motifs.radius * 0.48));
-      const fork = vAdd(dt.pos, vMul(down, 1.4));
-      b.addTube([foot, fork], () => 0.24, 7, 7, b.nextPiece(), dt.ent, { capEnds: true });
-      b.addTube([fork, vAdd(dt.pos, vMul(viewX, -0.9))], () => 0.18, 6, 7, b.nextPiece(), dt.ent, { capEnds: true });
-      b.addTube([fork, vAdd(dt.pos, vMul(viewX, 0.9))], () => 0.18, 6, 7, b.nextPiece(), dt.ent, { capEnds: true });
-    }
-    return mergeMeshData([melted, b.finish()]);
-  }
-
-  return null;
+  const botRes = b.finish();
+  for (let i = 0; i < botRes.vertexCount; i++) botRes.info[4 * i] = baseEnt;
+  return botRes;
 }
 
 // =========================================================================

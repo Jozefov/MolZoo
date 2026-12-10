@@ -10,6 +10,16 @@ export const clayStyle: ArtStyle = {
   category: 'sculptural',
   technique: 'Stop-motion modeling clay: hand-squished irregular plasticine blobs in bold primary colours with sculpted fingerprint ridges and soft matte studio light.',
   mesh: 'surface',
+  palette: {
+    colors: [[0.92, 0.32, 0.28], [0.24, 0.54, 0.88]],
+    presets: [
+      ['Primary Play-Doh', '#eb5247', '#3d8ae0'],
+      ['Terracotta & Sage', '#cf6543', '#5c9169'],
+      ['Pastel Clay', '#f28ca0', '#7ab5e8'],
+      ['Sunset Ochre', '#e88b35', '#7c4da8'],
+      ['Berry & Mint', '#d9487b', '#4eb88e'],
+    ],
+  },
   surface: { sigma: 0.78, iso: 0.26, spacing: 0.20, maxPoints: 2.2e6, bondBridges: true, swellHetero: 1.28, irregular: 0.52, budding: 0.32, softProbe: true },
   art: {
     note: 'squished Play-Doh creature: chunky asymmetric hand-molded lumps and playful bulging blobs.',
@@ -19,10 +29,10 @@ export const clayStyle: ArtStyle = {
 vec3 shadeSurface(Surface s){
   float near = s.phys.x, far = s.phys.y;
   // Vibrant stop-motion plasticine clay sticks (coral-red, butter-yellow, cobalt, pistachio)
-  vec3 red = vec3(0.92, 0.32, 0.28);
-  vec3 yellow = vec3(0.98, 0.80, 0.24);
-  vec3 blue = vec3(0.24, 0.54, 0.88);
-  vec3 green = vec3(0.42, 0.78, 0.50);
+  vec3 red = uColA;
+  vec3 yellow = mix(vec3(0.98, 0.80, 0.24), uColA, 0.18);
+  vec3 blue = uColB;
+  vec3 green = mix(vec3(0.42, 0.78, 0.50), uColB, 0.22);
 
   // Smoothly marbled plasticine clay blending where coloured lumps are pressed together
   float ringW = clamp(s.across, 0.0, 1.0);

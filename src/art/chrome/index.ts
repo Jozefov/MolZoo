@@ -9,6 +9,16 @@ export const chromeStyle: ArtStyle = {
   category: 'sculptural',
   technique: 'Liquid mercury sculpture: flowing coalesced metal blobs reflecting curved studio softboxes, dark horizon bands and subtle prismatic rim dispersion.',
   mesh: 'surface',
+  palette: {
+    colors: [[0.92, 0.95, 1.0], [0.96, 0.92, 0.98]],
+    presets: [
+      ['Pure Silver', '#ebf2ff', '#f5ebfa'],
+      ['Rose Gold', '#ffd6cc', '#f0a69e'],
+      ['24k Gold', '#ffe599', '#f5b841'],
+      ['Titanium Blue', '#b3d4ff', '#6b9ce8'],
+      ['Emerald Chrome', '#b8f2d8', '#4ab88c'],
+    ],
+  },
   surface: { sigma: 0.78, iso: 0.29, spacing: 0.19, maxPoints: 2.2e6, bondBridges: true, swellHetero: 1.22, irregular: 0.36, softProbe: true },
   art: {
     note: 'liquid T-1000 splash: elongated coalescing droplets and organic mercury ripples.',
@@ -57,9 +67,9 @@ vec3 shadeSurface(Surface s){
 
   // Grazing Fresnel: bright silver-white rim with faint iridescent sky tint
   float fres = pow(1.0 - clamp(dot(n, s.v), 0.0, 1.0), 3.0);
-  vec3 tint = s.ss > 1.5 ? lin(vec3(0.96, 0.92, 0.98)) : lin(vec3(0.92, 0.95, 1.0));
+  vec3 tint = s.ss > 1.5 ? lin(uColB) : lin(uColA);
   vec3 c = env * tint;
-  c = mix(c, lin(vec3(0.94, 0.97, 1.0)), fres * 0.45);
+  c = mix(c, lin(mix(uColA, vec3(1.0), 0.35)), fres * 0.45);
   c += vec3(1.1) * blinn(n, s.v, 220.0) * 0.55;
   return c;
 }`,

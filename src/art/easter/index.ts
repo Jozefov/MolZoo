@@ -1,28 +1,30 @@
 import { ArtStyle, baseInk } from '../types';
 
 /**
- * Easter — braided golden willow basketry, hand-painted pastel kraslice Easter eggs
- * (mint, lilac, buttercup, blossom pink & sky blue with painted folk-chevron & polka-dot bands),
- * sunlit spring grass, blooming daisies, pastel ribbons, and plush sculpted 3D bunny ears.
+ * Easter: luminous spring porcelain-and-pastel sculpture with champagne-ivory silk lace,
+ * Faberge-smooth hand-painted pastel kraslice Easter eggs (mint, lilac, buttercup,
+ * blossom pink & sky blue with painted folk-chevron, floral diamond & gold-trim bands),
+ * sunlit spring botanical stems & curved leaves, cupped 3D daisies, pastel satin ribbons,
+ * and plush velvety 3D bunny ears.
  *
  * `s.ss` material map:
- *   0 = braided golden willow wicker basketry (interlaced warm honey-straw weave)
- *   1 = hand-painted glossy pastel Easter eggs (5 spring pastel glazes + chevron/polka-dot bands)
- *   2 = sunlit spring meadow grass & tender willow leaves
- *   3 = plush snow-white bunny ears (across < 0.5) & soft pink inner-ear suede (across >= 0.5)
- *   4 = spring daisies & tulip petals (white/buttercup/lilac petals + golden pollen core)
- *   5 = pastel spring satin basket ribbons
+ *   0 = sunlit champagne-ivory silk-lace cord & warm pearl basket trim (NO muddy brown!)
+ *   1 = hand-painted glossy pastel kraslice Easter eggs (5 spring porcelain glazes + folk bands + gold trim)
+ *   2 = sunlit spring meadow vine stems & curved tender sprout leaves
+ *   3 = plush velvety snow-white bunny ears (across < 0.5) & blush-pink velvet inner ear (across >= 0.5)
+ *   4 = sculpted 3D cupped spring daisies & pastel blossoms (white/blossom/lilac petals + golden pollen dome)
+ *   5 = glossy pastel spring satin ribbons (smoothly shaded silk with soft pearl-gold edge sheen)
  */
 export const easterStyle: ArtStyle = {
   id: 'easter',
   label: 'Easter',
   category: 'sculptural',
-  technique: 'Joyful 3D spring sculpture: braided golden willow wicker, hand-painted pastel Easter eggs with painted patterns, blooming daisies, pastel ribbons, and plush bunny ears.',
+  technique: 'Pixar-grade 3D spring sculpture: pastel satin ribbons, champagne-ivory silk lace, hand-painted glossy kraslice Easter eggs, cupped 3D spring daisies, tender sprout vines, and velvety bunny ears.',
   mesh: 'easter',
   easter: { eggScale: 1.0, flowerDensity: 1.0 },
   art: {
     easter: { eggScale: 1.24, flowerDensity: 1.38 },
-    note: 'festive Easter basket: plumper painted kraslice eggs, lush spring blossoms, and taller playful bunny ears.',
+    note: 'festive Easter centerpiece: plumper painted kraslice eggs, lush spring blossoms, and taller velvety bunny ears.',
   },
   palette: {
     colors: [[0.48, 0.88, 0.80], [0.80, 0.62, 0.98]],
@@ -38,103 +40,129 @@ vec3 shadeSurface(Surface s){
   vec3 key = normalize(KEY);
   float ndl = dot(s.n, key);
   float ndv = clamp(dot(s.n, s.v), 0.0, 1.0);
-  float wrap = clamp((ndl + 0.58) / 1.58, 0.0, 1.0);
+  float wrap = clamp((ndl + 0.62) / 1.62, 0.0, 1.0);
   float sky = s.n.y * 0.5 + 0.5;
   float fres = pow(1.0 - ndv, 3.0);
   vec3 r = reflect(-s.v, s.n);
-  float softbox = sstep(-0.70, -0.18, r.x) * (1.0 - sstep(0.12, 0.48, r.x))
-                * sstep(0.18, 0.52, r.y) * (1.0 - sstep(0.84, 0.98, r.y));
-  float ao = clamp(s.phys.x, 0.0, 0.72);
+  float softbox = sstep(-0.72, -0.16, r.x) * (1.0 - sstep(0.10, 0.48, r.x))
+                * sstep(0.16, 0.50, r.y) * (1.0 - sstep(0.84, 0.98, r.y));
+  float softbox2 = sstep(0.28, 0.54, r.x) * (1.0 - sstep(0.74, 0.92, r.x))
+                 * sstep(-0.08, 0.24, r.y) * (1.0 - sstep(0.56, 0.78, r.y));
+  float ao = clamp(s.phys.x, 0.0, 0.65);
 
   vec3 colA = lin(uColA);
   vec3 colB = lin(uColB);
 
-  // 0: Braided Golden Willow Wicker Basketry (true arc-length s.run.x braid!)
+  // 0: Luminous Champagne-Ivory Silk-Lace Cord & Warm Pearl Trim (airy, bright, zero muddy brown!)
   if (s.ss < 0.5) {
-    float braid = sin(s.run.x * 3.8 + s.across * 12.566) * sin(s.run.x * 2.2 - s.across * 6.283);
-    float weave = clamp(0.5 + 0.5 * braid, 0.0, 1.0);
-    vec3 honey = lin(vec3(0.84, 0.64, 0.32));
-    vec3 straw = lin(vec3(0.95, 0.82, 0.52));
-    vec3 groove = lin(vec3(0.50, 0.33, 0.14));
-    vec3 base = mix(groove, mix(honey, straw, weave), 0.35 + 0.65 * weave);
-    vec3 c = base * (0.40 + 0.60 * wrap) * (1.0 - 0.30 * ao);
-    c += vec3(1.0, 0.94, 0.78) * blinn(s.n, s.v, 32.0) * 0.16;
+    float braid = 0.5 + 0.5 * sin(s.run.x * 4.5 + s.across * 12.566) * cos(s.run.x * 2.8 - s.across * 6.283);
+    vec3 ivory = lin(vec3(0.99, 0.96, 0.90));
+    vec3 champagne = lin(vec3(0.95, 0.87, 0.72));
+    vec3 warmGold = lin(vec3(0.90, 0.76, 0.50));
+    vec3 base = mix(warmGold, mix(champagne, ivory, braid), 0.45 + 0.55 * braid);
+    vec3 c = base * (0.48 + 0.52 * wrap + 0.12 * sky) * (1.0 - 0.22 * ao);
+    c = mix(c, vec3(1.0, 0.99, 0.95), fres * 0.34);
+    c += vec3(1.0, 0.97, 0.88) * (blinn(s.n, s.v, 72.0) * 0.36 + softbox * 0.22);
     return c;
   }
 
-  // 1: Hand-Painted Glossy Pastel Easter Eggs (Pisanki / Kraslice! Using s.around = 0..1 pole-to-pole!)
+  // 1: Faberge-Smooth Hand-Painted Glossy Pastel Kraslice Easter Eggs (continuous seamless UV!)
   if (s.ss < 1.5) {
     float idx = fract(s.across);
     vec3 eggBase = idx < 0.20 ? colA
                  : idx < 0.40 ? colB
-                 : idx < 0.60 ? lin(vec3(1.0, 0.86, 0.34))
-                 : idx < 0.80 ? lin(vec3(1.0, 0.64, 0.78))
-                 : lin(vec3(0.50, 0.78, 1.0));
-    // Bold hand-painted folk-Easter equatorial chevron + twin border bands + polka dots!
-    // Uses continuous (cos, sin) in s.phys.yz so there is ZERO UV wrap seam at any zoom!
-    float v = s.around; // 0 = bottom pole, 1 = top pole
-    float ang = atan(s.phys.z, s.phys.y); // -PI..PI continuous around egg
-    float zig = abs(sin(ang * 3.0)) * 0.085;
-    float chevron = 1.0 - sstep(0.024, 0.044, abs(v - 0.50 - zig + 0.042));
-    float stripe1 = 1.0 - sstep(0.016, 0.032, abs(v - 0.31));
-    float stripe2 = 1.0 - sstep(0.016, 0.032, abs(v - 0.69));
-    // Seamless 8-fold folk polka dots along upper & lower bands
-    float dotU1 = cos(ang * 8.0) * 0.5 + 0.5;
-    float dotU2 = cos(ang * 8.0 + 3.14159265) * 0.5 + 0.5;
-    float dRing1 = 1.0 - sstep(0.022, 0.048, abs(v - 0.20));
-    float dRing2 = 1.0 - sstep(0.022, 0.048, abs(v - 0.80));
-    float dots = max(dRing1 * sstep(0.62, 0.86, dotU1), dRing2 * sstep(0.62, 0.86, dotU2));
+                 : idx < 0.60 ? lin(vec3(1.0, 0.84, 0.28))
+                 : idx < 0.80 ? lin(vec3(1.0, 0.58, 0.76))
+                 : lin(vec3(0.46, 0.78, 1.0));
+    // Seamless continuous angle (atan of phys.yz) + pole-to-pole v = s.around
+    float v = s.around;
+    float ang = atan(s.phys.z, s.phys.y);
+    // Delicate scalloped folk rickrack wave + subtle diamond lattice + twin gold-leaf fillets + pearl dots
+    float zig = abs(sin(ang * 4.0)) * 0.068;
+    float chevron = 1.0 - sstep(0.016, 0.032, abs(v - 0.50 - zig + 0.034));
+    float chevron2 = 1.0 - sstep(0.014, 0.028, abs(v - 0.50 + zig - 0.034));
+    float goldLine1 = 1.0 - sstep(0.012, 0.025, abs(v - 0.33));
+    float goldLine2 = 1.0 - sstep(0.012, 0.025, abs(v - 0.67));
+    float bandFill = sstep(0.34, 0.37, v) * (1.0 - sstep(0.63, 0.66, v));
+    // Crisp 10-fold floral pearl beads along upper & lower crowns
+    float dotU1 = cos(ang * 10.0) * 0.5 + 0.5;
+    float dotU2 = cos(ang * 10.0 + 3.14159265) * 0.5 + 0.5;
+    float dRing1 = 1.0 - sstep(0.018, 0.038, abs(v - 0.23));
+    float dRing2 = 1.0 - sstep(0.018, 0.038, abs(v - 0.77));
+    float dots = max(dRing1 * sstep(0.66, 0.88, dotU1), dRing2 * sstep(0.66, 0.88, dotU2));
 
-    vec3 paintCream = lin(vec3(1.0, 0.99, 0.94));
-    vec3 paintAccent = idx < 0.40 ? lin(vec3(0.98, 0.44, 0.62))
-                     : idx < 0.60 ? lin(vec3(0.32, 0.58, 0.96))
-                     : lin(vec3(1.0, 0.84, 0.24));
-    vec3 base = mix(eggBase, paintCream, clamp(chevron * 0.94 + dots * 0.90, 0.0, 1.0));
-    base = mix(base, paintAccent, clamp((stripe1 + stripe2) * 0.88, 0.0, 1.0));
+    vec3 paintCream = lin(vec3(1.0, 0.995, 0.96));
+    vec3 goldLeaf = lin(vec3(0.96, 0.74, 0.22));
+    vec3 bandTint = mix(eggBase, paintCream, 0.20);
+    vec3 base = mix(eggBase, bandTint, bandFill * 0.55);
+    base = mix(base, paintCream, clamp((chevron + chevron2 * 0.55) * 0.94 + dots * 0.94, 0.0, 1.0));
+    base = mix(base, goldLeaf, clamp((goldLine1 + goldLine2) * 0.94, 0.0, 1.0));
 
-    vec3 c = base * (0.42 + 0.58 * wrap + 0.14 * sky) * (1.0 - 0.24 * ao);
-    c = mix(c, vec3(1.0, 0.99, 0.97), fres * 0.40);
-    c += vec3(1.0, 0.99, 0.97) * (softbox * 0.66 + blinn(s.n, s.v, 210.0) * 1.05) * (1.0 - 0.28 * ao);
+    // Luminous pastel porcelain glaze + crisp 3D studio depth + double softbox clearcoat!
+    vec3 c = base * (0.36 + 0.64 * wrap + 0.14 * sky) * (1.0 - 0.24 * ao);
+    c = mix(c, vec3(1.0, 0.995, 0.98), fres * 0.38);
+    c += vec3(1.0, 0.995, 0.97) * (softbox * 0.78 + softbox2 * 0.36 + blinn(s.n, s.v, 240.0) * 1.18) * (1.0 - 0.22 * ao);
     return c;
   }
 
-  // 2: Sunlit Spring Grass & Willow Leaves
+  // 2: Sunlit Tender Spring Meadow Vine Stems & Curved Dewy Leaves
   if (s.ss < 2.5) {
-    vec3 fresh = lin(vec3(0.36, 0.78, 0.26));
-    vec3 sunlit = lin(vec3(0.68, 0.92, 0.34));
-    vec3 c = mix(fresh, sunlit, clamp(0.25 + 0.55 * s.around + 0.30 * wrap, 0.0, 1.0)) * (1.0 - 0.26 * ao);
-    c += vec3(0.88, 0.98, 0.70) * blinn(s.n, s.v, 30.0) * 0.12;
+    float vein = 0.5 + 0.5 * sin(s.across * 18.0 + s.run.x * 2.0);
+    vec3 sage = lin(vec3(0.28, 0.68, 0.30));
+    vec3 sprout = lin(vec3(0.56, 0.86, 0.34));
+    vec3 dewTip = lin(vec3(0.78, 0.95, 0.54));
+    vec3 base = mix(sage, sprout, clamp(0.28 + 0.50 * s.around + 0.22 * vein, 0.0, 1.0));
+    base = mix(base, dewTip, sstep(0.72, 1.0, s.around) * 0.36);
+    vec3 c = base * (0.38 + 0.62 * wrap + 0.10 * sky) * (1.0 - 0.24 * ao);
+    c = mix(c, vec3(0.90, 0.99, 0.76), fres * 0.24);
+    c += vec3(0.94, 1.0, 0.82) * (blinn(s.n, s.v, 68.0) * 0.28 + softbox * 0.18);
     return c;
   }
 
-  // 3: Plush Snow-White Bunny Ears + Soft Pink Inner Suede
+  // 3: Plush Velvety Snow-White Bunny Ears + Soft Blush-Pink Velvet Inner Ear
   if (s.ss < 3.5) {
     float isInner = sstep(0.45, 0.55, s.across);
-    vec3 whiteFur = lin(vec3(0.99, 0.97, 0.95));
-    vec3 pinkInner = lin(vec3(1.0, 0.72, 0.80));
+    float microPlush = 0.95 + 0.05 * sin(s.run.x * 22.0 + s.around * 28.0);
+    vec3 whiteFur = lin(vec3(0.98, 0.96, 0.94)) * microPlush;
+    vec3 pinkInner = lin(vec3(1.0, 0.66, 0.78));
     vec3 base = mix(whiteFur, pinkInner, isInner);
-    vec3 c = base * (0.48 + 0.52 * wrap) * (1.0 - 0.22 * ao);
-    c += vec3(1.0, 0.97, 0.98) * pow(1.0 - ndv, 2.0) * 0.28;
+    vec3 c = base * (0.42 + 0.58 * wrap + 0.08 * sky) * (1.0 - 0.22 * ao);
+    // Soft Pixar velvet-fuzz rim glow!
+    c += mix(vec3(1.0, 0.98, 0.99), vec3(1.0, 0.84, 0.90), isInner) * pow(1.0 - ndv, 1.9) * 0.30;
     return c;
   }
 
-  // 4: Spring Daisies & Blossoms (across > 0.75 = golden pollen center!)
+  // 4: Sculpted 3D Cupped Spring Daisies & Blossoms (across > 0.75 = tufted golden pollen cushion!)
   if (s.ss < 4.5) {
     if (s.across > 0.75) {
-      vec3 pollen = lin(vec3(1.0, 0.80, 0.14));
-      return pollen * (0.50 + 0.50 * wrap) + vec3(1.0, 0.94, 0.60) * blinn(s.n, s.v, 48.0) * 0.22;
+      float tuft = 0.90 + 0.10 * sin(s.canvas.x * 26.0) * cos(s.canvas.y * 26.0);
+      vec3 honey = lin(vec3(1.0, 0.72, 0.10));
+      vec3 sunlitPollen = lin(vec3(1.0, 0.90, 0.36));
+      vec3 base = mix(honey, sunlitPollen, clamp(0.35 + 0.55 * wrap, 0.0, 1.0)) * tuft;
+      return base * (0.48 + 0.52 * wrap) + vec3(1.0, 0.96, 0.68) * blinn(s.n, s.v, 54.0) * 0.30;
     }
-    vec3 petal = s.across < 0.25 ? lin(vec3(1.0, 0.99, 0.96))
-               : s.across < 0.50 ? lin(vec3(1.0, 0.82, 0.90))
-               : colB * 1.12;
-    return petal * (0.48 + 0.52 * wrap) * (1.0 - 0.18 * ao) + vec3(1.0) * fres * 0.22;
+    vec3 petal = s.across < 0.25 ? lin(vec3(0.99, 0.98, 0.95))
+               : s.across < 0.50 ? lin(vec3(1.0, 0.76, 0.86))
+               : colB;
+    // Warm sunlit translucency at petal base
+    vec3 warmCore = lin(vec3(1.0, 0.92, 0.68));
+    petal = mix(warmCore, petal, sstep(0.05, 0.42, s.around));
+    vec3 c = petal * (0.42 + 0.58 * wrap + 0.10 * sky) * (1.0 - 0.20 * ao);
+    c += vec3(1.0, 0.99, 0.98) * (fres * 0.26 + blinn(s.n, s.v, 70.0) * 0.22);
+    return c;
   }
 
-  // 5: Pastel Spring Satin Ribbon
-  vec3 rib = mix(colA, colB, sstep(0.15, 0.85, fract(s.across)));
-  vec3 c = rib * (0.44 + 0.56 * wrap) * (1.0 - 0.22 * ao);
-  c += vec3(1.0, 0.98, 1.0) * (blinn(s.n, s.v, 80.0) * 0.36 + fres * 0.30);
+  // 5: Glossy Pastel Spring Satin Ribbons (silky multi-tone pastel gradient + rich 3D depth & pearl sheen!)
+  float slot = fract(s.across);
+  vec3 ribCol = slot < 0.25 ? mix(colA, lin(vec3(0.56, 0.90, 0.82)), 0.08)
+              : slot < 0.50 ? mix(colB, lin(vec3(0.76, 0.58, 0.98)), 0.08)
+              : slot < 0.75 ? lin(vec3(1.0, 0.66, 0.78))
+              : lin(vec3(1.0, 0.86, 0.38));
+  float silkRipple = 0.95 + 0.05 * sin(s.run.x * 3.2 + s.around * 6.283);
+  vec3 c = ribCol * silkRipple * (0.36 + 0.64 * wrap + 0.12 * sky) * (1.0 - 0.22 * ao);
+  c = mix(c, vec3(1.0, 0.99, 1.0), fres * 0.34);
+  c += vec3(1.0, 0.99, 0.98) * (blinn(s.n, s.v, 118.0) * 0.56 + softbox * 0.38);
   return c;
 }`,
-  ink: { ...baseInk, color: [0.34, 0.24, 0.14], color2: [0.36, 0.28, 0.48], width: 0.48, opacity: 0.18, softness: 1.4 },
+  ink: { ...baseInk, color: [0.40, 0.32, 0.48], color2: [0.28, 0.42, 0.40], width: 0.48, opacity: 0.20, softness: 1.5 },
 };

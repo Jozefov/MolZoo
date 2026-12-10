@@ -14,6 +14,16 @@ export const hokusaiStyle: ArtStyle = {
   technique: 'The Great Wave 3D woodblock: curling Prussian-blue ocean wave crests bursting into jagged white sea-foam talons, airborne spray droplets and a vermilion Edo cartouche seal.',
   mesh: 'smooth',
   painterArt: 'hokusai',
+  palette: {
+    colors: [[0.13, 0.33, 0.56], [0.78, 0.14, 0.10]],
+    presets: [
+      ['Kanagawa Indigo', '#21548f', '#c7241a'],
+      ['Red Fuji', '#b83724', '#1d4375'],
+      ['Emerald Sea', '#1a6661', '#cc3b26'],
+      ['Wisteria Wave', '#4a3a7d', '#c4334b'],
+      ['Midnight Ink', '#1a2747', '#d94826'],
+    ],
+  },
   molecule: { atomScale: 1.05, bondScale: 1.05, aromaticRings: true },
   flow: { width: 0.72, thickness: 0.14, flatness: 12, smooth: 0.32, taperEnds: true, faceCamera: true },
   art: {
@@ -25,15 +35,15 @@ vec3 shadeSurface(Surface s){
   float X = s.phys.x, Y = s.phys.y;
   vec3 paper = lin(vec3(0.96, 0.92, 0.82));
   vec3 paperShade = lin(vec3(0.86, 0.80, 0.68));
-  vec3 indigo = lin(vec3(0.07, 0.13, 0.32));
-  vec3 prussian = lin(vec3(0.13, 0.33, 0.56));
-  vec3 pale = lin(vec3(0.55, 0.70, 0.82));
+  vec3 indigo = lin(uColA * 0.48);
+  vec3 prussian = lin(uColA);
+  vec3 pale = lin(mix(uColA, vec3(0.86, 0.92, 0.95), 0.52));
   // Appended 3D Hokusai Great Wave crests (ss=3), jagged white sea-foam talons & spray (ss=4), vermilion Edo seal (ss=5)!
   if (s.ss > 4.5) {
     // Vermilion Japanese Edo woodblock cartouche seal with subtle carved calligraphy lines
     float border = step(0.10, X) * step(X, 0.90) * step(0.08, Y) * step(Y, 0.92);
     float glyph = step(0.54, vnoise2(vec2(X * 6.0, Y * 14.0) + s.seed));
-    vec3 sealRed = lin(vec3(0.78, 0.14, 0.10));
+    vec3 sealRed = lin(uColB);
     return mix(sealRed, paper, border * glyph * 0.72);
   }
   if (s.ss > 3.5) {
@@ -50,9 +60,9 @@ vec3 shadeSurface(Surface s){
     col = mix(col, indigo * 0.75, stripe * 0.48 * (1.0 - smoothstep(0.75, 0.95, fu)));
     return col;
   }
-  if (abs(s.faceY) < 0.45) return lin(vec3(0.12, 0.25, 0.45));
+  if (abs(s.faceY) < 0.45) return lin(uColA * 0.82);
   float L = halfLambert(s.n);
-  vec3 deep = lin(vec3(0.12, 0.25, 0.45)), mid = lin(vec3(0.29, 0.45, 0.66));
+  vec3 deep = lin(uColA * 0.82), mid = lin(mix(uColA, vec3(0.55, 0.72, 0.86), 0.36));
   vec3 c;
   // carved lines: the block cutter's parallel strokes, following the ribbon in long gentle curves
   float carve = abs(fract(Y * 2.6 + 0.35 * sin(X * 0.22 + s.seed)) - 0.5);
@@ -84,5 +94,5 @@ vec3 shadeSurface(Surface s){
   c = mix(c, paper, blue * 0.28 * sstep(0.62, 0.80, vnoise2(vec2(X * 0.9, Y * 3.0) + s.seed * 3.0)));
   return c;
 }`,
-  ink: { ...baseInk, color: [0.1, 0.11, 0.14], color2: [0.1, 0.11, 0.14], width: 3.2, widthVar: 0.25, softness: 0.35, frequency: 0.8, misregister: [1.3, -0.9] },
+  ink: { ...baseInk, color: [0.1, 0.11, 0.14], color2: [0.1, 0.11, 0.14], width: 1.55, widthVar: 0.18, softness: 0.25, frequency: 0.8, misregister: [0, 0] },
 };

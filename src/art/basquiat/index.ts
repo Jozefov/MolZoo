@@ -164,5 +164,5 @@ vec3 shadeSurface(Surface s){
   col *= 0.82 + 0.24 * L;
   return lin(col);
 }`,
-  ink: { ...baseInk, color: [0.04, 0.04, 0.05], color2: [0.10, 0.07, 0.06], width: 1.75, widthVar: 0.70, breaks: 0.10, double: 0.65, wobble: 2.3, misregister: [1.4, -1.1], pooling: 0.16, softness: 0.25, frequency: 2.2 },
+  ink: { ...baseInk, color: [0.04, 0.04, 0.05], color2: [0.06, 0.05, 0.06], width: 1.25, widthVar: 0.40, breaks: 0.06, double: 0.0, wobble: 1.1, misregister: [0, 0], pooling: 0.10, softness: 0.20, frequency: 1.8 },
 };

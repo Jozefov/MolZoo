@@ -37,6 +37,8 @@ import {
   buildMacroFrosted,
   buildMacroCrystal,
   buildMacroSoapBubble,
+  buildMacroGlass,
+  buildMacroCeramic,
   buildMacroCoral,
   buildMacroWood,
   buildMacroBotanical,
@@ -549,15 +551,15 @@ export function buildMacroLayerMesh(
         let nativeMesh: MeshData | null = null;
         if (hasMotifs) {
           if (style.mesh === 'dimsum') {
-            nativeMesh = buildMacroDimSum(motifs, ctx.seed);
+            nativeMesh = buildMacroDimSum(motifs, ctx.seed, ctx.frameAxes);
           } else if (style.mesh === 'spaghetti') {
             nativeMesh = buildMacroSpaghetti(motifs, ctx.seed, ctx.frameAxes[1]);
           } else if (style.mesh === 'kompot') {
-            nativeMesh = buildMacroKompot(motifs, ctx.seed);
+            nativeMesh = buildMacroKompot(motifs, ctx.seed, ctx.frameAxes);
           } else if (style.mesh === 'slovakfolk') {
-            nativeMesh = buildMacroSlovakFolk(motifs, ctx.seed);
+            nativeMesh = buildMacroSlovakFolk(motifs, ctx.seed, ctx.frameAxes);
           } else if (style.mesh === 'cicmany') {
-            nativeMesh = buildMacroCicmany(motifs);
+            nativeMesh = buildMacroCicmany(motifs, ctx.frameAxes);
           } else if (style.mesh === 'origami') {
             nativeMesh = buildMacroOrigami(motifs);
           } else if (style.mesh === 'balloon') {
@@ -567,7 +569,7 @@ export function buildMacroLayerMesh(
           } else if (style.mesh === 'wood') {
             nativeMesh = buildMacroWood(motifs, ctx.seed);
           } else if (style.mesh === 'botanical') {
-            nativeMesh = buildMacroBotanical(motifs, ctx.seed);
+            nativeMesh = buildMacroBotanical(motifs, ctx.seed, ctx.frameAxes);
           } else if (style.mesh === 'fur') {
             const ribbonCore = mergeMeshData([
               buildProteinRibbon(mol, { entityIndices: polyIds, scale: 1.08, plump: true, waveAmp: 0, flare: 0 }),
@@ -780,8 +782,8 @@ export function buildMacroLayerMesh(
           base.face = new Float32Array(base.vertexCount * 4);
         }
 
-        // Native 1:1 motif-sculpted material upgrades for Crystal Quartz & Iridescent Soap Bubbles!
-        if (style.id === 'crystal' || style.id === 'iridescent') {
+        // Native 1:1 motif-sculpted material upgrades for Blown Glass, Celadon Porcelain, Crystal Quartz & Soap Bubbles!
+        if (style.id === 'crystal' || style.id === 'iridescent' || style.id === 'glass' || style.id === 'ceramic') {
           const motifs = extractMacroMotifs(mol, polymerEnts);
           const hasMotifs =
             motifs.helices.length > 0 ||
@@ -791,7 +793,11 @@ export function buildMacroLayerMesh(
           if (hasMotifs) {
             base = style.id === 'crystal'
               ? buildMacroCrystal(base, motifs, ctx.seed)
-              : buildMacroSoapBubble(base, motifs, ctx.seed);
+              : style.id === 'glass'
+                ? buildMacroGlass(motifs, ctx.seed, artOn)
+                : style.id === 'ceramic'
+                  ? buildMacroCeramic(motifs, ctx.seed, artOn)
+                  : buildMacroSoapBubble(base, motifs, ctx.seed);
           }
         }
 
@@ -808,9 +814,10 @@ export function buildMacroLayerMesh(
             // Pure 90-degree De Stijl primary-color framed cuboids & Manhattan steel rods (ZERO backdrop!)
             parts.push(buildMacroMondrian(motifs, ctx.seed, ctx.frameAxes));
             base = mergeMeshData([]);
-          } else if (hasMotifs && style.painterArt !== 'dali') {
-            // Try SSE/sheet-anchored modality-native painter builder (`matisse`, `picasso`, `warhol`,
-            // `klimt`, `vangogh`, `hokusai`, `kandinsky`); fall back to proxy flourishes for others!
+          } else if (hasMotifs) {
+            // Full 1:1 modality-native painter redraws for ALL 14 Master Artists (`matisse`, `picasso`,
+            // `warhol`, `klimt`, `vangogh`, `hokusai`, `kandinsky`, `dali`, `monet`, `basquiat`,
+            // `okeeffe`, `davinci`, `schiele`, `sumie`)!
             const nativePainter = buildMacroPainterNative(base, motifs, style.painterArt, ctx.seed, ctx.frameAxes, artOn);
             if (nativePainter && nativePainter.vertexCount > 0) {
               base = nativePainter;

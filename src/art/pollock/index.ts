@@ -12,6 +12,16 @@ export const pollockStyle: ArtStyle = {
   label: 'Pollock',
   technique: 'Action painting: chrome-yellow/orange enamel over the molecular skeleton with looping navy and red paint skeins, flung lines and spatter droplets.',
   mesh: 'splatter',
+  palette: {
+    colors: [[0.97, 0.74, 0.05], [0.89, 0.27, 0.10]],
+    presets: [
+      ['No. 5 Gold & Red', '#f7bd0d', '#e3451a'],
+      ['Blue Poles', '#1c4da8', '#eb4028'],
+      ['Autumn Rhythm', '#d99843', '#291e17'],
+      ['Convergence', '#f2cf1d', '#2466cc'],
+      ['Neon Drip', '#e62e8a', '#00c2b8'],
+    ],
+  },
   splatter: { seed: 0, layers: 5, drops: 9, dropReach: 10, dropSize: 0.45, flickReach: 34, density: 1.3, flickDots: true },
   molecule: { atomScale: 0.92, bondScale: 0.98, aromaticRings: false },
   flow: { width: 0.48, thickness: 0.22, flatness: 4, smooth: 0.42, flare: 0.7, taperEnds: true, faceCamera: false },
@@ -21,8 +31,8 @@ export const pollockStyle: ArtStyle = {
   },
   surfaceGLSL: /* glsl */ `
 vec3 paint(float layer){
-  // navy, chrome yellow, red-orange, orange, navy-black
-  return layer < 0.5 ? vec3(0.08, 0.13, 0.30) : (layer < 1.5 ? vec3(0.97, 0.74, 0.05) : (layer < 2.5 ? vec3(0.89, 0.27, 0.10) : (layer < 3.5 ? vec3(0.97, 0.80, 0.12) : vec3(0.06, 0.08, 0.18))));
+  // navy, primary pour (uColA), accent splatter (uColB), bright highlight, navy-black
+  return layer < 0.5 ? vec3(0.08, 0.13, 0.30) : (layer < 1.5 ? uColA : (layer < 2.5 ? uColB : (layer < 3.5 ? mix(uColA, vec3(1.0, 0.94, 0.62), 0.35) : vec3(0.06, 0.08, 0.18))));
 }
 vec3 shadeSurface(Surface s){
   float X = s.phys.x, Y = s.phys.y;
@@ -35,14 +45,14 @@ vec3 shadeSurface(Surface s){
   // flat poured enamel: chrome yellow, with irregular orange pools (no lengthwise airbrush streaks)
   float bleed = (vnoise2(vec2(X * 6.0, Y * 6.0) + s.seed) - 0.5) * 0.05;   // ragged pool edges
   float pool = fbm2(vec2(X * 0.45, Y * 0.9) + s.seed) + bleed;
-  c = vec3(0.97, 0.80, 0.12);   // chrome yellow leads
-  if (pool > 0.74) c = vec3(0.95, 0.60, 0.12);
-  // navy and red paint pooled on the ribbon in irregular patches
+  c = uColA;   // primary pour leads
+  if (pool > 0.74) c = mix(uColA, uColB, 0.45);
+  // navy and accent paint pooled on the ribbon in irregular patches
   float navy = fbm2(vec2(X * 0.42, Y * 1.0) + s.seed * 3.0 + s.chain * 7.0);
   float red = fbm2(vec2(X * 0.45, Y * 1.4) + s.seed * 5.0 + 40.0);
   navy += bleed;
   if (navy > 0.57) c = vec3(0.11, 0.16, 0.29);
-  else if (red > 0.62) c = vec3(0.85, 0.26, 0.12);
+  else if (red > 0.62) c = uColB;
   // fine flicked dots on the ribbon
   vec2 g = vec2(X, Y) * 2.2;
   vec2 gi = floor(g);

@@ -10,6 +10,7 @@
  * Atomic coordinates (`mol.coords`) are never mutated.
  */
 import type { MeshData } from './moleculeMesh';
+export { buildMacroSlovakFolk, buildMacroCicmany } from './macroNativeSlovakHeritage';
 import {
   basisFromDir,
   MacroMotifs,
@@ -362,8 +363,8 @@ export class MacroMeshBuilder {
     const fwd = vNorm(dir);
     const side = vNorm(vCross(fwd, up));
     const nUp = vNorm(vCross(side, fwd));
-    const rows = 5;
-    const cols = 4;
+    const rows = 10;
+    const cols = 8;
     const vStart = this.P.length / 3;
     const triStart = this.IDX.length;
     for (let i = 0; i <= rows; i++) {
@@ -409,319 +410,447 @@ export class MacroMeshBuilder {
 }
 
 // =========================================================================
-// 1. DIM SUM: Stacked per-helix-turn dumplings + bamboo steamer beta-sheets + DNA dumpling rungs!
+// 1. DIM SUM: Stacked jumbo per-helix-turn dumplings + circular bamboo steamer baskets on DNA & beta-sheets!
 // =========================================================================
-export function buildMacroDimSum(motifs: MacroMotifs, seed: number): MeshData {
-  const b = new MacroMeshBuilder();
-  const segs = motifs.lod < 0.6 ? 12 : 16;
+/** Smooth C2 Catmull-Rom curve subdivision so spaghetti strands & bamboo canes are silky (zero 90s kinks!). */
+function smoothCatmull(pts: V3[], sub = 2): V3[] {
+  const n = pts.length;
+  if (n < 3 || sub <= 1) return pts;
+  const out: V3[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(n - 1, i + 2)];
+    for (let s = 0; s < sub; s++) {
+      const f = s / sub, f2 = f * f, f3 = f2 * f;
+      const ev = (a: number, b: number, c: number, d: number) =>
+        0.5 * (2 * b + (-a + c) * f + (2 * a - 5 * b + 4 * c - d) * f2 + (-a + 3 * b - 3 * c + d) * f3);
+      out.push([ev(p0[0], p1[0], p2[0], p3[0]), ev(p0[1], p1[1], p2[1], p3[1]), ev(p0[2], p1[2], p2[2], p3[2])]);
+    }
+  }
+  out.push(pts[n - 1]);
+  return out;
+}
 
-  // Helper: emit ONE sculpted 3D dim sum piece oriented along `up` at `pos` with scale `R`
+// =========================================================================
+// 1. DIM SUM: Photorealistic Cantonese Steamer Baskets (white perforated
+//    parchment liner + woven bamboo double-band rim + 36-seg hand-pleated
+//    Xiao Long Bao, Siu Mai with crab-roe clusters, Har Gow, Jade Spinach,
+//    Char Siu Bao & Dan Tat egg tarts) + silky bamboo canes & porcelain saucers!
+// =========================================================================
+export function buildMacroDimSum(motifs: MacroMotifs, seed: number, frameAxes?: [V3, V3, V3]): MeshData {
+  const b = new MacroMeshBuilder();
+  const segs = motifs.lod < 0.55 ? 24 : 36;
+  const mS = Math.max(0.88, Math.min(1.36, motifs.radius / 18.0));
+  const basketR = Math.max(3.35, Math.min(5.6, motifs.radius * 0.195));
+  const viewZ: V3 = frameAxes ? vNorm(frameAxes[2]) : [0, 0, 1];
+  const viewX: V3 = frameAxes ? vNorm(frameAxes[0]) : [1, 0, 0];
+  const viewY: V3 = frameAxes ? vNorm(frameAxes[1]) : [0, 1, 0];
+
+  // Helper: smooth radial disc (`ss = 5` perforated steamer parchment or `ss = 3` glossy Dan Tat egg custard mirror!)
+  const addDisc = (
+    ctr: V3, uAx: V3, vAx: V3, wAx: V3, R: number, dome: number, dSegs: number, rings: number,
+    ss: number, entIdx: number, elemBase: [number, number, number, number],
+  ) => {
+    const pid = b.nextPiece();
+    const stride = dSegs + 1;
+    const vStart = b.P.length / 3;
+    const triStart = b.IDX.length;
+    for (let i = 0; i <= rings; i++) {
+      const rf = i / rings;
+      for (let j = 0; j <= dSegs; j++) {
+        const ang = ((j % dSegs) / dSegs) * Math.PI * 2;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const rad = vAdd(vMul(uAx, ca), vMul(vAx, sa));
+        const pos = vAdd(ctr, vAdd(vMul(rad, Math.max(0.002, R * rf)), vMul(wAx, dome * (1 - rf * rf))));
+        b.pushV(pos, wAx, rad, ss, rf, j / dSegs, pid, entIdx, 1, [0.32 * rf * rf, 0.5, 0, 0], [elemBase[0], ca * rf, sa * rf, elemBase[3]]);
+      }
+    }
+    for (let i = 0; i < rings; i++) for (let j = 0; j < dSegs; j++) {
+      const a0 = vStart + i * stride + j;
+      b.IDX.push(a0, a0 + 1, a0 + stride, a0 + 1, a0 + stride + 1, a0 + stride);
+    }
+    b.recomputeNormals(vStart, (rings + 1) * stride, triStart, rings + 1, stride);
+  };
+
+  // Helper: emit ONE silky high-res (12-station x 36-seg!) sculpted Cantonese dim sum piece!
   const addDumpling = (pos: V3, uAx: V3, vAx: V3, up: V3, R: number, kind: number, entIdx: number) => {
     const pid = b.nextPiece();
     const k = ((kind % 6) + 6) % 6;
     if (k === 0) {
-      // Xiao Long Bao: 14-pleat spiral twisted soup dumpling!
-      const prof: [number, number, number, number][] = [
-        [0.05 * R, -0.52 * R, 0.15, 0],
-        [0.86 * R, -0.44 * R, 0.25, 0.1],
-        [1.04 * R, -0.08 * R, 0.35, 0.3],
-        [0.92 * R, 0.36 * R, 0.45, 0.6],
-        [0.44 * R, 0.72 * R, 0.55, 0.85],
-        [0.20 * R, 0.88 * R, 0.65, 1.0],
-        [0.02 * R, 0.94 * R, 0.7, 1.0],
-      ];
+      // Xiao Long Bao: 16-pleat silky translucent spiral soup dumpling with pinched top crown!
+      const prof: [number, number, number, number][] = [];
+      for (let s = 0; s <= 12; s++) {
+        const pf = s / 12;
+        const r = pf < 0.08 ? 0.04 + pf * 8.5 : pf < 0.72 ? Math.sin(Math.pow(pf, 0.78) * Math.PI * 0.92) * 1.06 : 0.42 * (1 - (pf - 0.72) / 0.28) + 0.04;
+        const z = (-0.42 + pf * 1.32) * R;
+        prof.push([Math.max(0.02, r) * R, z, 0.48 * (1 - pf), pf]);
+      }
       b.addLathe(pos, uAx, vAx, up, prof, segs, 2, pid, entIdx, [0, 0, 0, 0], (ang, pf) =>
-        1 + 0.085 * Math.sin(ang * 14 + pf * 2.8) * Math.sin(pf * Math.PI),
+        1 + 0.085 * Math.sin(ang * 16 + pf * 3.4) * Math.sin(pf * Math.PI),
       );
     } else if (k === 1) {
-      // Siu Mai: corrugated golden open-top cup with glowing orange crab roe dome!
-      const cupProf: [number, number, number, number][] = [
-        [0.05 * R, -0.58 * R, 0.15, 0],
-        [0.84 * R, -0.50 * R, 0.25, 0.1],
-        [0.92 * R, 0.05 * R, 0.35, 0.5],
-        [0.98 * R, 0.58 * R, 0.48, 0.9],
-        [0.72 * R, 0.64 * R, 0.55, 1.0],
-      ];
-      b.addLathe(pos, uAx, vAx, up, cupProf, segs, 2, pid, entIdx, [1, 0, 0, 0], (ang, pf) =>
-        1 + 0.09 * Math.sin(ang * 12) * Math.pow(pf, 0.7),
+      // Siu Mai: delicate pleated golden wrapper cup + savory pork filling (fType=0) + glistening orange crab-roe pearl cluster (fType=1)!
+      const prof: [number, number, number, number][] = [];
+      for (let s = 0; s <= 10; s++) {
+        const pf = s / 10;
+        const r = pf === 0 ? 0.04 : 0.78 + 0.22 * Math.sin(pf * Math.PI * 0.85) + 0.06 * pf;
+        prof.push([r * R, (-0.48 + pf * 1.04) * R, 0.42 * (1 - pf), pf]);
+      }
+      b.addLathe(pos, uAx, vAx, up, prof, segs, 2, pid, entIdx, [1, 0, 0, 0], (ang, pf) =>
+        1 + 0.095 * Math.sin(ang * 14) * Math.pow(pf, 0.65),
       );
-      const roeCtr = vAdd(pos, vMul(up, 0.60 * R));
-      b.addSphere(roeCtr, 0.56 * R, 6, 10, 3, b.nextPiece(), entIdx, [0, 0, 0, 0]);
+      // Savory golden-pink minced pork & shrimp top (`ss=3, fType=0`)
+      addDisc(vAdd(pos, vMul(up, 0.50 * R)), uAx, vAx, up, 0.82 * R, 0.14 * R, 20, 4, 3, entIdx, [0, 0, 0, 0]);
+      // Cluster of 7 glistening translucent orange tobiko/crab-roe pearls (`ss=3, fType=1`)!
+      for (let rIdx = 0; rIdx < 7; rIdx++) {
+        const ra = (rIdx / 6) * Math.PI * 2;
+        const rr = rIdx === 0 ? 0 : 0.24 * R;
+        const rPos = vAdd(pos, vAdd(vAdd(vMul(uAx, Math.cos(ra) * rr), vMul(vAx, Math.sin(ra) * rr)), vMul(up, (rIdx === 0 ? 0.66 : 0.61) * R)));
+        b.addSphere(rPos, 0.14 * R, 8, 12, 3, b.nextPiece(), entIdx, [1, 0, 0, 0]);
+      }
     } else if (k === 2) {
-      // Jade Spinach Dumpling: translucent emerald plump bun with crimped crest!
-      const prof: [number, number, number, number][] = [
-        [0.05 * R, -0.48 * R, 0.15, 0],
-        [0.96 * R, -0.30 * R, 0.28, 0.2],
-        [1.06 * R, 0.14 * R, 0.42, 0.55],
-        [0.68 * R, 0.62 * R, 0.55, 0.85],
-        [0.03 * R, 0.78 * R, 0.65, 1.0],
-      ];
+      // Jade Spinach Dumpling: silky emerald translucent crescent bun with 12 pleated ribs!
+      const prof: [number, number, number, number][] = [];
+      for (let s = 0; s <= 10; s++) {
+        const pf = s / 10;
+        const r = Math.sin(Math.pow(pf, 0.68) * Math.PI) * 1.04;
+        prof.push([Math.max(0.03, r) * R, (-0.38 + pf * 1.12) * R, 0.42 * (1 - pf), pf]);
+      }
       b.addLathe(pos, uAx, vAx, up, prof, segs, 2, pid, entIdx, [2, 0, 0, 0], (ang, pf) =>
-        (1 + 0.18 * Math.cos(ang * 2)) * (1 + 0.07 * Math.sin(ang * 10) * Math.sin(pf * Math.PI)),
+        (1 + 0.20 * Math.cos(ang * 2)) * (1 + 0.07 * Math.sin(ang * 12) * Math.sin(pf * Math.PI)),
       );
     } else if (k === 3) {
-      // Char Siu Bao: pillowy snow-white bun with honey-glazed ruby BBQ pork peeking out top!
-      const prof: [number, number, number, number][] = [
-        [0.05 * R, -0.52 * R, 0.12, 0],
-        [0.96 * R, -0.35 * R, 0.22, 0.2],
-        [1.08 * R, 0.12 * R, 0.35, 0.55],
-        [0.86 * R, 0.58 * R, 0.45, 0.85],
-        [0.42 * R, 0.76 * R, 0.55, 1.0],
-      ];
+      // Char Siu Bao: pillowy snow-white steamed bun with 3-petal split crown revealing crimson-mahogany BBQ pork (`fType=2`)!
+      const prof: [number, number, number, number][] = [];
+      for (let s = 0; s <= 11; s++) {
+        const pf = s / 11;
+        const r = pf < 0.86 ? Math.sin(Math.pow(pf, 0.65) * Math.PI * 0.94) * 1.08 : 0.44;
+        prof.push([Math.max(0.03, r) * R, (-0.42 + pf * 1.18) * R, 0.36 * (1 - pf), pf]);
+      }
       b.addLathe(pos, uAx, vAx, up, prof, segs, 2, pid, entIdx, [3, 0, 0, 0], (ang, pf) =>
-        1 + 0.11 * Math.sin(ang * 3) * Math.pow(pf, 1.5),
+        1 + 0.13 * Math.sin(ang * 3) * Math.pow(pf, 1.8),
       );
-      b.addSphere(vAdd(pos, vMul(up, 0.62 * R)), 0.44 * R, 6, 10, 3, b.nextPiece(), entIdx, [1, 0, 0, 0]);
+      b.addSphere(vAdd(pos, vMul(up, 0.56 * R)), 0.38 * R, 10, 16, 3, b.nextPiece(), entIdx, [2, 0, 0, 0]);
     } else if (k === 4) {
-      // Har Gow: pearlescent crystal shrimp dumpling with 11 fine fan pleats!
-      const prof: [number, number, number, number][] = [
-        [0.05 * R, -0.46 * R, 0.15, 0],
-        [0.94 * R, -0.28 * R, 0.28, 0.2],
-        [1.04 * R, 0.16 * R, 0.40, 0.55],
-        [0.72 * R, 0.58 * R, 0.52, 0.85],
-        [0.03 * R, 0.74 * R, 0.65, 1.0],
-      ];
+      // Har Gow: pearlescent crystal shrimp dumpling with 12 crisp fan pleats!
+      const prof: [number, number, number, number][] = [];
+      for (let s = 0; s <= 10; s++) {
+        const pf = s / 10;
+        const r = Math.sin(Math.pow(pf, 0.72) * Math.PI) * 1.04;
+        prof.push([Math.max(0.03, r) * R, (-0.36 + pf * 1.08) * R, 0.44 * (1 - pf), pf]);
+      }
       b.addLathe(pos, uAx, vAx, up, prof, segs, 2, pid, entIdx, [4, 0, 0, 0], (ang, pf) =>
-        (1 + 0.14 * Math.sin(ang * 2)) * (1 + 0.08 * Math.sin(ang * 11) * Math.sin(pf * Math.PI)),
+        (1 + 0.18 * Math.sin(ang * 2)) * (1 + 0.08 * Math.sin(ang * 12) * Math.sin(pf * Math.PI)),
       );
     } else {
-      // Dan Tat: fluted golden puff-pastry egg tart with glossy yellow custard dome!
-      const tartProf: [number, number, number, number][] = [
-        [0.05 * R, -0.42 * R, 0.18, 0],
-        [0.82 * R, -0.36 * R, 0.28, 0.2],
-        [1.05 * R, 0.34 * R, 0.45, 0.85],
-        [0.82 * R, 0.42 * R, 0.55, 1.0],
-      ];
-      b.addLathe(pos, uAx, vAx, up, tartProf, segs, 2, pid, entIdx, [6, 0, 0, 0], (ang, pf) =>
-        1 + 0.06 * Math.sin(ang * 16) * pf,
-      );
-      b.addSphere(vAdd(pos, vMul(up, 0.30 * R)), 0.72 * R, 6, 12, 3, b.nextPiece(), entIdx, [2, 0, 0, 0]);
-    }
-  };
-
-  // Helper: woven bamboo steamer collar ring around helix ends
-  const addBambooRing = (pos: V3, uAx: V3, vAx: V3, wAx: V3, R: number, h: number, entIdx: number) => {
-    const prof: [number, number, number, number][] = [
-      [R * 0.90, -h, 0.2, 0],
-      [R * 1.08, -h, 0.35, 0.2],
-      [R * 1.10, h, 0.45, 0.8],
-      [R * 0.90, h, 0.3, 1.0],
-    ];
-    b.addLathe(pos, uAx, vAx, wAx, prof, segs, 0, b.nextPiece(), entIdx, [0, 0, 0, 0]);
-  };
-
-  // ---- PROTEINS: Each α-helix IS a tight stacked tower of plump dim sum dumplings stuck together! ----
-  const totalTurns = motifs.helices.reduce((s, h) => s + h.turns.length, 0);
-  const turnStride = totalTurns > 150 ? 2 : 1;
-  for (const hx of motifs.helices) {
-    const baseKind = (hx.index + seed) % 6;
-    const [u0, v0] = basisFromDir(hx.axisDir);
-    // Woven bamboo steamer basket collar rings cradling the ends (and mid-tier on long helices)
-    addBambooRing(hx.startPos, u0, v0, hx.axisDir, 2.95, 0.52, hx.entityIdx);
-    addBambooRing(hx.endPos, u0, v0, hx.axisDir, 2.95, 0.52, hx.entityIdx);
-    if (hx.length > 15) {
-      addBambooRing(hx.center, u0, v0, hx.axisDir, 3.05, 0.42, hx.entityIdx);
-    }
-
-    // Subtle central rosewood skewer linking the stacked dumplings
-    b.addTube([hx.startPos, hx.endPos], () => 0.34, 8, 1, b.nextPiece(), hx.entityIdx, { elem: [1, 0, 0, 0] });
-
-    // Place tightly stacked plump dumplings right along the helix axis so every turn touches the next!
-    const nStack = Math.max(hx.turns.length, Math.max(2, Math.round(hx.length / 3.6)));
-    const step = turnStride;
-    for (let ti = 0; ti < nStack; ti += step) {
-      const f = nStack === 1 ? 0.5 : (ti + 0.5) / nStack;
-      const pos = vLerp(hx.startPos, hx.endPos, f);
-      const refTurn = hx.turns[Math.min(hx.turns.length - 1, Math.floor(f * hx.turns.length))];
-      const dumR = step > 1 ? 2.95 : 2.62;
-      addDumpling(pos, refTurn.radial, refTurn.binormal, hx.axisDir, dumR, baseKind + ti, hx.entityIdx);
-    }
-  }
-
-  // ---- BETA-STRANDS: Woven bamboo steamer slat baskets packed with plump pleated dumplings! ----
-  for (const st of motifs.strands) {
-    const pts = st.spine.map((s) => s.pos);
-    const hints = st.spine.map((s) => s.normal);
-    b.addTube(pts, () => 1.05, 10, 0, b.nextPiece(), st.entityIdx, {
-      elliptical: [1.55, 0.34],
-      capEnds: true,
-      hints,
-      elem: [0, 0, 0, 0],
-    });
-    // Seat plump dim sum dumplings squarely along the outer face of each strand (e.g. GFP beta-barrel!)
-    const nDum = Math.max(1, Math.min(3, Math.round(st.length / 5.5)));
-    for (let d = 0; d < nDum; d++) {
-      const k = Math.min(st.spine.length - 1, Math.floor(((d + 0.5) / nDum) * st.spine.length));
-      const sp = st.spine[k];
-      const outDir = vDot(vSub(sp.pos, motifs.center), sp.binormal) >= 0 ? sp.binormal : vMul(sp.binormal, -1);
-      addDumpling(vAdd(sp.pos, vMul(outDir, 1.05)), sp.tan, sp.normal, outDir, 2.08, (st.index + d + seed) % 6, st.entityIdx);
-    }
-  }
-
-  // ---- LOOPS: Sleek tapered rosewood chopsticks with 24k gold collar bands! ----
-  for (const lp of motifs.loops) {
-    const pts = lp.spine.map((s) => s.pos);
-    if (pts.length < 2) continue;
-    b.addTube(pts, () => 0.44, 8, 1, b.nextPiece(), lp.entityIdx, { elem: [1, 0, 0, 0], capEnds: true });
-    const midSp = lp.spine[Math.floor(lp.spine.length * 0.5)];
-    const [lu, lv] = basisFromDir(midSp.tan);
-    b.addLathe(midSp.pos, lu, lv, midSp.tan, [[0.62, -0.52, 0.3, 0], [0.64, 0.52, 0.3, 1]], 10, 1, b.nextPiece(), lp.entityIdx, [2, 0, 0, 0]);
-    if (lp.length > 18) {
-      const count = Math.min(5, Math.floor(lp.length / 15));
-      for (let c = 1; c <= count; c++) {
-        const sp = lp.spine[Math.floor((c / (count + 1)) * (lp.spine.length - 1))];
-        addDumpling(sp.pos, sp.normal, sp.binormal, sp.tan, 2.05, (lp.index + c) % 6, lp.entityIdx);
+      // Dan Tat: fluted 18-ridge golden puff-pastry tart shell + silky caramelized egg custard mirror (`ss=3, fType=3`)!
+      const prof: [number, number, number, number][] = [];
+      for (let s = 0; s <= 8; s++) {
+        const pf = s / 8;
+        const r = pf === 0 ? 0.04 : 0.76 + 0.28 * pf;
+        prof.push([r * R, (-0.38 + pf * 0.78) * R, 0.38 * (1 - pf), pf]);
       }
+      b.addLathe(pos, uAx, vAx, up, prof, segs, 2, pid, entIdx, [6, 0, 0, 0], (ang, pf) =>
+        1 + 0.065 * Math.sin(ang * 18) * pf,
+      );
+      addDisc(vAdd(pos, vMul(up, 0.34 * R)), uAx, vAx, up, 0.90 * R, 0.06 * R, 24, 5, 3, entIdx, [3, 0, 0, 0]);
+    }
+  };
+
+  // Helper: authentic woven bamboo steamer basket with double-banded rattan rim + perforated white parchment liner (`ss=5`) + 4 tidy bite-sized dumplings!
+  const addSteamerBasket = (ctr: V3, faceDir: V3, R: number, baseKind: number, entIdx: number) => {
+    const wAx = vNorm(faceDir);
+    const [uAx, vAx] = basisFromDir(wAx);
+    const wallH = R * 0.38;
+    // Double-banded woven bamboo rim (`ss = 0`)
+    const rimProf: [number, number, number, number][] = [
+      [0.05 * R, -wallH * 0.78, 0.45, 0],
+      [0.92 * R, -wallH * 0.78, 0.40, 0.12],
+      [1.06 * R, -wallH * 0.70, 0.25, 0.22],
+      [1.09 * R, -wallH * 0.20, 0.18, 0.45],
+      [1.06 * R,  wallH * 0.20, 0.18, 0.62],
+      [1.10 * R,  wallH * 0.65, 0.15, 0.80],
+      [1.02 * R,  wallH * 0.78, 0.12, 0.88],
+      [0.92 * R,  wallH * 0.76, 0.24, 0.93],
+      [0.90 * R, -wallH * 0.32, 0.52, 1.0],
+    ];
+    b.addLathe(ctr, uAx, vAx, wAx, rimProf, segs, 0, b.nextPiece(), entIdx, [0, 0, 0, 0]);
+    // Authentic crinkled white perforated parchment steamer liner disc (`ss = 5`!)
+    addDisc(vAdd(ctr, vMul(wAx, -wallH * 0.24)), uAx, vAx, wAx, R * 0.89, 0.02 * R, 24, 5, 5, entIdx, [0, 0, 0, 0]);
+    // 4 neatly arranged, distinct bite-sized dumplings nestled cleanly inside the parchment liner!
+    const isFour = baseKind % 2 === 0;
+    const count = isFour ? 4 : 3;
+    for (let k = 0; k < count; k++) {
+      const a = (k / count) * Math.PI * 2 + baseKind * 0.6;
+      const off = vAdd(vMul(uAx, Math.cos(a) * R * (isFour ? 0.44 : 0.40)), vMul(vAx, Math.sin(a) * R * (isFour ? 0.44 : 0.40)));
+      const dPos = vAdd(ctr, vAdd(off, vMul(wAx, wallH * 0.08)));
+      addDumpling(dPos, uAx, vAx, wAx, R * (isFour ? 0.34 : 0.39), baseKind + (k % 2 === 0 ? 0 : 1), entIdx);
+    }
+  };
+
+  // Helper: small glazed Cantonese Ming porcelain soy/chili saucer (`ss = 4`)
+  const addPorcelainSaucer = (ctr: V3, faceDir: V3, R: number, entIdx: number) => {
+    const wAx = vNorm(faceDir);
+    const [uAx, vAx] = basisFromDir(wAx);
+    const prof: [number, number, number, number][] = [
+      [0.04 * R, -0.22 * R, 0.35, 0],
+      [0.62 * R, -0.22 * R, 0.25, 0.3],
+      [1.00 * R,  0.14 * R, 0.12, 0.85],
+      [0.92 * R,  0.18 * R, 0.14, 0.95],
+      [0.58 * R, -0.10 * R, 0.30, 1.0],
+    ];
+    b.addLathe(ctr, uAx, vAx, wAx, prof, 24, 4, b.nextPiece(), entIdx, [0, 0, 0, 0]);
+    // Glossy soy/chili glaze pool (`ss = 3, fType = 2`)
+    addDisc(vAdd(ctr, vMul(wAx, -0.02 * R)), uAx, vAx, wAx, 0.68 * R, 0.02 * R, 18, 3, 3, entIdx, [2, 0, 0, 0]);
+  };
+
+  // ---- PROTEINS: Silky Catmull-Rom bamboo canes + camera-facing parchment-lined steamer baskets! ----
+  const placedBaskets: V3[] = [];
+  const tryBasket = (pos: V3, face: V3, R: number, kind: number, entIdx: number, minGap = R * 1.95) => {
+    if (placedBaskets.some((q) => vLen(vSub(q, pos)) < minGap)) return false;
+    placedBaskets.push(pos);
+    addSteamerBasket(pos, face, R, kind, entIdx);
+    return true;
+  };
+
+  for (const hx of motifs.helices) {
+    const smoothHx = smoothCatmull(hx.spine.map((s) => s.pos), 2);
+    b.addTube(smoothHx, (f) => 0.72 * mS * (1 + 0.10 * Math.pow(Math.sin(f * Math.PI * 5), 8)), 14, 0, b.nextPiece(), hx.entityIdx, { capEnds: true, elem: [0, 0, 0, 0] });
+    const midT = hx.turns[Math.floor(hx.turns.length * 0.5)];
+    const face = vNorm(vAdd(vMul(viewZ, 1.6), vMul(midT.radial, 0.45)));
+    if (!tryBasket(vAdd(hx.center, vMul(viewZ, 0.9 * mS)), face, basketR * 0.92, hx.index + seed, hx.entityIdx)) {
+      addPorcelainSaucer(vAdd(midT.caPos, vMul(midT.radial, 1.2 * mS)), face, basketR * 0.42, hx.entityIdx);
+    }
+  }
+  for (const st of motifs.strands) {
+    const pts = smoothCatmull(st.spine.map((s) => s.pos), 2);
+    b.addTube(pts, () => 0.88 * mS, 12, 0, b.nextPiece(), st.entityIdx, { elliptical: [1.50, 0.34], capEnds: true, elem: [0, 0, 0, 0] });
+  }
+  for (const sh of motifs.sheets) {
+    const outN = vDot(vSub(sh.center, motifs.center), sh.normal) >= 0 ? sh.normal : vMul(sh.normal, -1);
+    const face = vNorm(vAdd(outN, vMul(viewZ, 1.5)));
+    tryBasket(vAdd(sh.center, vMul(face, 1.4 * mS)), face, basketR * 1.05, sh.sheetId * 2 + seed, sh.entityIdx);
+  }
+  for (const lp of motifs.loops) {
+    if (lp.spine.length < 2) continue;
+    const smoothLp = smoothCatmull(lp.spine.map((s) => s.pos), 2);
+    b.addTube(smoothLp, () => 0.44 * mS, 10, 1, b.nextPiece(), lp.entityIdx, { elem: [1, 0, 0, 0], capEnds: true });
+    if (lp.length > 14 && lp.index % 2 === 0) {
+      const sp = lp.spine[Math.floor(lp.spine.length * 0.5)];
+      addPorcelainSaucer(vAdd(sp.pos, vMul(viewZ, 0.6 * mS)), viewZ, basketR * 0.40, lp.entityIdx);
     }
   }
 
-  // ---- DNA / RNA: Woven bamboo steamer rails + plump dim sum dumplings on EVERY base-pair rung! ----
+  // ---- DNA / RNA: Silky Catmull-Rom bamboo rails with realistic internodes + parchment-lined steamer baskets! ----
   for (const rl of motifs.rails) {
-    const pts = rl.spine.map((s) => s.pos);
-    b.addTube(pts, () => 0.72, 10, 0, b.nextPiece(), rl.entityIdx, { capEnds: true, elem: [0, 0, 0, 0] });
+    const smoothRail = smoothCatmull(rl.spine.map((s) => s.pos), 2);
+    b.addTube(smoothRail, (f) => 0.74 * mS * (1 + 0.12 * Math.pow(Math.sin(f * Math.PI * 8), 10)), 16, 0, b.nextPiece(), rl.entityIdx, { capEnds: true, elem: [0, 0, 0, 0] });
   }
   const bpStride = motifs.basePairs.length > 56 ? 2 : 1;
+  const nBaskets = Math.min(5, Math.max(3, Math.round(motifs.basePairs.length / 3.5)));
+  const basketIdxs = new Set<number>();
+  if (motifs.basePairs.length > 0) {
+    for (let k = 0; k < nBaskets; k++) {
+      basketIdxs.add(Math.min(motifs.basePairs.length - 1, Math.floor(((k + 0.5) / nBaskets) * motifs.basePairs.length)));
+    }
+  }
   for (let i = 0; i < motifs.basePairs.length; i += bpStride) {
     const bp = motifs.basePairs[i];
-    b.addTube([bp.pA, bp.pB], () => 0.28, 6, 1, b.nextPiece(), bp.entityIdx, { elem: [1, 0, 0, 0] });
-    const dumR = bp.isPaired ? 2.35 : 1.72;
-    addDumpling(bp.mid, bp.dir, bp.binormal, bp.normal, dumR, (bp.isPurine ? 0 : 2) + (i % 4), bp.entityIdx);
+    // Sleek lacquered rosewood chopstick rung (`ss = 1`, `elem[0] = 1`)
+    b.addTube([bp.pA, bp.pB], () => 0.28 * mS, 10, 1, b.nextPiece(), bp.entityIdx, { elem: [1, 0, 0, 0] });
+    if (basketIdxs.has(i)) {
+      const face = vNorm(vAdd(vMul(viewZ, 1.85), vAdd(vMul(bp.normal, 0.30), vMul(viewY, 0.12))));
+      tryBasket(vAdd(bp.mid, vMul(viewZ, 1.15 * mS)), face, basketR * 0.96, i + seed, bp.entityIdx, basketR * 1.65);
+    } else if (i % 3 === 0) {
+      addPorcelainSaucer(vAdd(bp.mid, vMul(viewZ, 0.45 * mS)), viewZ, basketR * 0.38, bp.entityIdx);
+    }
   }
+  void viewX;
 
-  return b.finish();
+  const res = b.finish();
+  const baseEnt = motifs.helices[0]?.entityIdx ?? motifs.strands[0]?.entityIdx ?? motifs.rails[0]?.entityIdx ?? 0;
+  for (let i = 0; i < res.vertexCount; i++) res.info[4 * i] = baseEnt;
+  return res;
 }
 
 // =========================================================================
-// 2. SPAGHETTI: 3-strand twirled spaghetti helices + ruffled lasagna sheets + meatballs & drips!
+// 2. SPAGHETTI: Silky Catmull-Rom al-dente braided pasta strands + wavy
+//    melting marinara sauce blankets + organic seared meatballs + smooth
+//    10-station sinuous liquid sauce drips + shaved Parmigiano & fresh basil!
 // =========================================================================
 export function buildMacroSpaghetti(motifs: MacroMotifs, seed: number, viewY: V3): MeshData {
   const b = new MacroMeshBuilder();
   const grav = vMul(vNorm(viewY), -1);
+  const mS = Math.max(0.88, Math.min(1.36, motifs.radius / 18.0));
 
+  // Helper: smooth 10-station sinuous liquid marinara sauce drip with plump teardrop bead (`segs = 14`, zero 90s cones!)
+  const addSmoothSauceDrip = (start: V3, length: number, rTop: number, entIdx: number, salt: number) => {
+    const [ru, rv] = basisFromDir(grav);
+    const pts: V3[] = [];
+    for (let k = 0; k <= 9; k++) {
+      const f = k / 9;
+      const sway = Math.sin(f * Math.PI * 1.4 + salt) * rTop * 0.55;
+      pts.push(vAdd(vAdd(start, vMul(grav, f * length)), vAdd(vMul(ru, sway), vMul(rv, Math.cos(f * Math.PI + salt) * rTop * 0.25))));
+    }
+    b.addTube(
+      pts,
+      (f) => {
+        // Silky viscous sauce taper -> slender neck -> plump liquid teardrop bulb at f = 0.86 -> rounded tip!
+        if (f > 0.72) {
+          const t = (f - 0.72) / 0.28;
+          return rTop * (0.48 + 0.92 * Math.sin(t * Math.PI));
+        }
+        return rTop * (1.0 - 0.56 * Math.pow(f / 0.72, 0.85));
+      },
+      14,
+      2,
+      b.nextPiece(),
+      entIdx,
+      { capEnds: true },
+    );
+    // Glossy detached falling sauce pearl suspended smoothly below!
+    b.addSphere(vAdd(pts[9], vMul(grav, rTop * 2.4)), rTop * 0.92, 10, 14, 2, b.nextPiece(), entIdx);
+  };
+
+  // Helper: organic seared Italian meatball (`18x26`) + sculpted wavy melting marinara blanket + shaved Parmesan & fresh Genovese basil!
   const addMeatball = (pos: V3, R: number, entIdx: number, salt: number) => {
     const pid = b.nextPiece();
-    b.addSphere(pos, R, 9, 14, 1, pid, entIdx, [0, 0, 0, 0], (x, y, z) =>
-      1 + 0.11 * Math.sin(x * 7 + salt) * Math.cos(y * 6 - salt) + 0.07 * Math.sin(z * 11 + salt * 2),
+    b.addSphere(pos, R, 18, 26, 1, pid, entIdx, [0, 0, 0, 0], (x, y, z) =>
+      1 + 0.11 * Math.sin(x * 7 + salt) * Math.cos(y * 6 - salt) + 0.065 * Math.sin(z * 11 + salt * 2) + 0.035 * Math.cos(x * 15 + z * 13),
     );
-    // Glossy crimson marinara blanket + bold gravity drips!
-    const topPos = vAdd(pos, vMul(viewY, R * 0.45));
-    b.addSphere(topPos, R * 0.90, 8, 12, 2, b.nextPiece(), entIdx, [0, 0, 0, 0]);
-    for (let dr = 0; dr < 2; dr++) {
-      const [ru, rv] = basisFromDir(viewY);
-      const off = dr === 0 ? ([0, 0, 0] as V3) : vAdd(vMul(ru, R * 0.45), vMul(rv, R * 0.25));
-      const dripStart = vAdd(vAdd(pos, off), vMul(grav, R * 0.55));
-      const dripEnd = vAdd(dripStart, vMul(grav, R * (1.7 + 0.9 * hash1(salt * 19 + dr * 7))));
-      b.addTube(
-        [dripStart, vLerp(dripStart, dripEnd, 0.55), dripEnd],
-        (f) => (f > 0.72 ? R * 0.36 : R * (0.34 * (1 - f * 0.58))),
-        8,
-        2,
-        b.nextPiece(),
-        entIdx,
-        { capEnds: true },
-      );
+    // Sculpted scalloped melting marinara sauce cap hugging the top of the meatball (smooth wavy skirt, NOT a clipped sphere!)
+    const [ru, rv] = basisFromDir(viewY);
+    const capProf: [number, number, number, number][] = [];
+    for (let s = 0; s <= 12; s++) {
+      const f = s / 12;
+      const phi = f * Math.PI * 0.56;
+      const r = Math.sin(phi) * R * 1.12;
+      const z = Math.cos(phi) * R * 1.10;
+      capProf.push([Math.max(0.03, r), z, 0.12 + 0.30 * f, f]);
     }
-    // Pair of lush bright-green cupped sweet basil leaves fanning beside the meatball!
-    const [lu, lv] = basisFromDir(viewY);
-    b.addLeaf(vAdd(pos, vMul(lu, R * 0.65)), vAdd(lu, vMul(viewY, 0.55)), viewY, R * 2.15, R * 0.92, 0.26, 3, b.nextPiece(), entIdx);
-    b.addLeaf(vAdd(pos, vMul(lv, R * 0.65)), vAdd(lv, vMul(viewY, 0.45)), viewY, R * 1.85, R * 0.80, 0.24, 3, b.nextPiece(), entIdx);
-    // Snowy Parmigiano crumbs atop marinara!
+    b.addLathe(pos, ru, rv, viewY, capProf, 28, 2, b.nextPiece(), entIdx, [0, 0, 0, 0], (ang, pf) =>
+      1 + 0.16 * Math.pow(pf, 1.8) * Math.sin(ang * 5 + salt) + 0.08 * Math.pow(pf, 2.2) * Math.cos(ang * 8 - salt),
+    );
+    // 2 silky sinuous marinara drips oozing off the scalloped sauce skirt!
+    for (let dr = 0; dr < 2; dr++) {
+      const a = dr * 2.6 + salt;
+      const off = vAdd(vMul(ru, Math.cos(a) * R * 0.55), vMul(rv, Math.sin(a) * R * 0.55));
+      addSmoothSauceDrip(vAdd(vAdd(pos, off), vMul(grav, R * 0.25)), R * (1.55 + 0.75 * hash1(salt * 19 + dr * 7)), R * 0.20, entIdx, salt + dr * 3);
+    }
+    // 2 silky cupped Genovese basil leaves (`10x8` high-res!)
+    b.addLeaf(vAdd(pos, vMul(ru, R * 0.58)), vAdd(ru, vMul(viewY, 0.58)), viewY, R * 1.75, R * 0.84, 0.24, 3, b.nextPiece(), entIdx);
+    b.addLeaf(vAdd(pos, vMul(rv, R * 0.58)), vAdd(rv, vMul(viewY, 0.48)), viewY, R * 1.55, R * 0.74, 0.22, 3, b.nextPiece(), entIdx);
+    // Shaved Parmigiano-Reggiano curls resting lightly on the sauce (`ss = 4`, crisp thin cheese shavings!)
     for (let k = 0; k < 4; k++) {
-      const a = k * 1.65 + salt;
-      const off = vAdd(vMul(viewY, R * 1.05), vAdd(vMul(lu, Math.cos(a) * R * 0.55), vMul(lv, Math.sin(a) * R * 0.55)));
-      b.addSphere(vAdd(pos, off), R * 0.20, 4, 6, 4, b.nextPiece(), entIdx);
+      const a = k * 1.55 + salt;
+      const pDir = vNorm(vAdd(vMul(ru, Math.cos(a)), vMul(rv, Math.sin(a))));
+      const cPos = vAdd(pos, vAdd(vMul(viewY, R * 1.06), vMul(pDir, R * 0.32)));
+      b.addLeaf(cPos, pDir, viewY, R * 0.52, R * 0.28, 0.18, 4, b.nextPiece(), entIdx);
     }
   };
 
-  // ---- PROTEINS: Helices = 3 intertwined twirled golden spaghetti strands + rich marinara & meatballs! ----
-  const strandCount = motifs.lod < 0.65 ? 2 : 3;
+  // ---- PROTEINS: Helices = silky Catmull-Rom 4-strand braided golden spaghetti + glossy marinara & seared meatballs! ----
+  const strandCount = motifs.lod < 0.6 ? 3 : 4;
   for (const hx of motifs.helices) {
+    const smoothSp = smoothCatmull(hx.spine.map((s) => s.pos), 2);
     for (let s = 0; s < strandCount; s++) {
       const ph = (s / strandCount) * Math.PI * 2;
-      const pts: V3[] = hx.spine.map((sp, k) => {
-        const tw = ph + k * 0.75;
-        const r = 0.52;
-        return vAdd(sp.pos, vAdd(vMul(sp.normal, Math.cos(tw) * r), vMul(sp.binormal, Math.sin(tw) * r)));
+      const pts: V3[] = smoothSp.map((p, k) => {
+        const refSp = hx.spine[Math.min(hx.spine.length - 1, Math.floor((k / Math.max(1, smoothSp.length - 1)) * (hx.spine.length - 1)))];
+        const tw = ph + k * 0.42;
+        const r = 0.58 * mS;
+        return vAdd(p, vAdd(vMul(refSp.normal, Math.cos(tw) * r), vMul(refSp.binormal, Math.sin(tw) * r)));
       });
-      b.addTube(pts, () => 0.40, 8, 0, b.nextPiece(), hx.entityIdx, { capEnds: true });
+      b.addTube(pts, () => 0.42 * mS, 12, 0, b.nextPiece(), hx.entityIdx, { capEnds: true });
     }
-    // Drizzled glossy marinara sauce ribbon weaving along the outer helix face!
-    if (hx.spine.length >= 3) {
-      const saucePts = hx.spine.slice(0, Math.max(3, Math.floor(hx.spine.length * 0.65))).map((sp) =>
-        vAdd(sp.pos, vMul(sp.normal, 0.62)),
-      );
-      b.addTube(saucePts, (f) => 0.52 * (0.65 + 0.55 * Math.sin(f * Math.PI)), 8, 2, b.nextPiece(), hx.entityIdx, { capEnds: true });
+    if (smoothSp.length >= 4) {
+      const saucePts = smoothSp.map((p) => vAdd(p, vMul(viewY, 0.55 * mS)));
+      b.addTube(saucePts, (f) => 0.58 * mS * (0.55 + 0.55 * Math.sin(f * Math.PI)), 12, 2, b.nextPiece(), hx.entityIdx, { capEnds: true });
     }
-    // Generous savory meatball drenched in marinara on every helix!
     const midT = hx.turns[Math.floor(hx.turns.length * 0.5)];
-    const mbPos = vAdd(midT.axisPos, vMul(midT.radial, midT.radius * 0.92));
-    addMeatball(mbPos, 2.25, hx.entityIdx, hx.index + seed);
+    addMeatball(vAdd(midT.axisPos, vMul(midT.radial, midT.radius * 0.92)), 2.25 * mS, hx.entityIdx, hx.index + seed);
   }
 
-  // ---- BETA-STRANDS: Broad ruffled lasagna / pappardelle pasta ribbons + cherry tomatoes & basil! ----
+  // ---- BETA-STRANDS: Silky ruffled tagliatelle / lasagna ribbons + glossy 12x18 cherry tomatoes & basil! ----
   for (const st of motifs.strands) {
-    const pts = st.spine.map((s) => s.pos);
-    const hints = st.spine.map((s) => s.normal);
-    b.addTube(pts, (f, ang) => 0.95 * (1 + 0.14 * Math.sin(f * 18) * Math.abs(Math.cos(ang))), 12, 0, b.nextPiece(), st.entityIdx, {
-      elliptical: [1.55, 0.24],
+    const pts = smoothCatmull(st.spine.map((s) => s.pos), 2);
+    b.addTube(pts, (f, ang) => 1.02 * mS * (1 + 0.16 * Math.sin(f * 20) * Math.abs(Math.cos(ang))), 14, 0, b.nextPiece(), st.entityIdx, {
+      elliptical: [1.58, 0.24],
       capEnds: true,
-      hints,
     });
     const sp = st.spine[Math.floor(st.spine.length * 0.5)];
     if (st.index % 2 === 0) {
-      b.addSphere(vAdd(sp.pos, vMul(sp.binormal, 0.95)), 1.28, 7, 10, 5, b.nextPiece(), st.entityIdx);
+      b.addSphere(vAdd(sp.pos, vMul(sp.binormal, 1.05 * mS)), 1.32 * mS, 12, 18, 5, b.nextPiece(), st.entityIdx);
     } else {
-      b.addLeaf(vAdd(sp.pos, vMul(sp.binormal, 0.7)), sp.tan, sp.binormal, 2.8, 1.2, 0.25, 3, b.nextPiece(), st.entityIdx);
+      b.addLeaf(vAdd(sp.pos, vMul(sp.binormal, 0.8 * mS)), sp.tan, sp.binormal, 3.1 * mS, 1.32 * mS, 0.24, 3, b.nextPiece(), st.entityIdx);
     }
   }
-  // Place a hero braised meatball + marinara pool right on each whole beta-sheet center!
   for (const sh of motifs.sheets) {
-    addMeatball(vAdd(sh.center, vMul(sh.normal, 1.5)), 2.55, sh.entityIdx, sh.sheetId * 7 + seed);
+    const outN = vDot(vSub(sh.center, motifs.center), sh.normal) >= 0 ? sh.normal : vMul(sh.normal, -1);
+    addMeatball(vAdd(sh.center, vMul(outN, 1.55 * mS)), 2.55 * mS, sh.entityIdx, sh.sheetId * 7 + seed);
   }
 
-  // ---- LOOPS: Twinned spaghetti strands with long hanging marinara drips! ----
+  // ---- LOOPS: Silky Catmull-Rom spaghetti strands with smooth sinuous marinara drips! ----
   for (const lp of motifs.loops) {
-    const pts = lp.spine.map((s) => s.pos);
-    if (pts.length < 2) continue;
-    b.addTube(pts, () => 0.42, 8, 0, b.nextPiece(), lp.entityIdx, { capEnds: true });
-    if (lp.length > 10) {
+    if (lp.spine.length < 2) continue;
+    const pts = smoothCatmull(lp.spine.map((s) => s.pos), 2);
+    b.addTube(pts, () => 0.46 * mS, 12, 0, b.nextPiece(), lp.entityIdx, { capEnds: true });
+    if (lp.length > 9) {
       const sp = lp.spine[Math.floor(lp.spine.length * 0.5)];
-      const end = vAdd(sp.pos, vMul(grav, 3.6));
-      b.addTube([sp.pos, vLerp(sp.pos, end, 0.6), end], (f) => (f > 0.72 ? 0.62 : 0.34), 8, 2, b.nextPiece(), lp.entityIdx, { capEnds: true });
+      addSmoothSauceDrip(sp.pos, 4.2 * mS, 0.34 * mS, lp.entityIdx, lp.index + seed);
     }
   }
 
-  // ---- DNA / RNA: Twin twisted spaghetti rails + saucy meatball, basil & cherry-tomato rungs! ----
+  // ---- DNA / RNA: Silky Catmull-Rom 4-strand braided golden spaghetti rails + sinuous marinara cascades + meatballs! ----
+  const dnaStrands = motifs.lod < 0.6 ? 3 : 4;
   for (const rl of motifs.rails) {
-    for (let s = 0; s < 2; s++) {
-      const ph = s * Math.PI;
-      const pts = rl.spine.map((sp, k) =>
-        vAdd(sp.pos, vAdd(vMul(sp.normal, Math.cos(ph + k * 0.6) * 0.45), vMul(sp.binormal, Math.sin(ph + k * 0.6) * 0.45))),
-      );
-      b.addTube(pts, () => 0.44, 8, 0, b.nextPiece(), rl.entityIdx, { capEnds: true });
+    const smoothRail = smoothCatmull(rl.spine.map((s) => s.pos), 3);
+    for (let s = 0; s < dnaStrands; s++) {
+      const ph = (s / dnaStrands) * Math.PI * 2;
+      const pts = smoothRail.map((p, k) => {
+        const refSp = rl.spine[Math.min(rl.spine.length - 1, Math.floor((k / Math.max(1, smoothRail.length - 1)) * (rl.spine.length - 1)))];
+        const tw = ph + k * 0.28;
+        return vAdd(p, vAdd(vMul(refSp.normal, Math.cos(tw) * 0.56 * mS), vMul(refSp.binormal, Math.sin(tw) * 0.56 * mS)));
+      });
+      b.addTube(pts, () => 0.44 * mS, 12, 0, b.nextPiece(), rl.entityIdx, { capEnds: true });
+    }
+    const sauceRail = smoothRail.map((p) => vAdd(p, vMul(viewY, 0.54 * mS)));
+    b.addTube(sauceRail, (f) => 0.48 * mS * (0.62 + 0.45 * Math.sin(f * 14)), 12, 2, b.nextPiece(), rl.entityIdx, { capEnds: true });
+    const dStep = Math.max(3, Math.floor(rl.spine.length / 5));
+    for (let k = 2; k < rl.spine.length - 1; k += dStep) {
+      const sp = rl.spine[k];
+      addSmoothSauceDrip(sp.pos, (3.2 + 2.0 * hash1(k * 17 + seed)) * mS, 0.30 * mS, rl.entityIdx, k * 13 + seed);
     }
   }
   const bpStep = motifs.basePairs.length > 36 ? 2 : 1;
   for (let i = 0; i < motifs.basePairs.length; i += bpStep) {
     const bp = motifs.basePairs[i];
-    b.addTube([bp.pA, bp.pB], () => 0.34, 7, 0, b.nextPiece(), bp.entityIdx);
+    b.addTube([bp.pA, bp.pB], () => 0.40 * mS, 12, 0, b.nextPiece(), bp.entityIdx, { capEnds: true });
     if (i % (bpStep * 2) === 0) {
-      addMeatball(bp.mid, bp.isPaired ? 1.85 : 1.38, bp.entityIdx, i * 11 + seed);
+      addMeatball(bp.mid, (bp.isPaired ? 2.15 : 1.58) * mS, bp.entityIdx, i * 11 + seed);
     } else {
-      b.addSphere(bp.mid, 1.22, 7, 10, 5, b.nextPiece(), bp.entityIdx);
-      b.addLeaf(bp.mid, bp.dir, bp.normal, 2.3, 0.95, 0.24, 3, b.nextPiece(), bp.entityIdx);
+      b.addSphere(bp.mid, 1.38 * mS, 12, 18, 5, b.nextPiece(), bp.entityIdx);
+      b.addLeaf(bp.mid, bp.dir, viewY, 3.2 * mS, 1.38 * mS, 0.24, 3, b.nextPiece(), bp.entityIdx);
     }
   }
 
-  return b.finish();
+  const res = b.finish();
+  const baseEnt = motifs.helices[0]?.entityIdx ?? motifs.strands[0]?.entityIdx ?? motifs.rails[0]?.entityIdx ?? 0;
+  for (let i = 0; i < res.vertexCount; i++) res.info[4 * i] = baseEnt;
+  return res;
 }
 
 // =========================================================================
-// 3. KOMPOT: Glass preserve-jar cylinder helices with crimped red-gold lids + cherry beta-sheets!
+// 3. KOMPOT: JUMBO upright glass preserve jars with crimped lids + glossy ruby-syrup ribbons & twin cherries!
 // =========================================================================
-export function buildMacroKompot(motifs: MacroMotifs, seed: number): MeshData {
+export function buildMacroKompot(motifs: MacroMotifs, seed: number, frameAxes?: [V3, V3, V3]): MeshData {
   const b = new MacroMeshBuilder();
-  const segs = motifs.lod < 0.6 ? 14 : 20;
+  const segs = motifs.lod < 0.6 ? 18 : 26;
+  const mS = Math.max(0.88, Math.min(1.36, motifs.radius / 18.0));
+  const viewY: V3 = frameAxes ? vNorm(frameAxes[1]) : [0, 1, 0];
+  const viewZ: V3 = frameAxes ? vNorm(frameAxes[2]) : [0, 0, 1];
 
   // Helper: authentic Slavic kompót glass jar along `(ctr, uAx, vAx, wAx)` with half-height `H` and radius `R`
   const addJar = (ctr: V3, uAx: V3, vAx: V3, wAx: V3, R: number, H: number, entIdx: number, flavor: number) => {
@@ -771,251 +900,64 @@ export function buildMacroKompot(motifs: MacroMotifs, seed: number): MeshData {
     );
   };
 
-  // ---- PROTEINS: Each α-helix IS a curved/upright glass kompót preserve jar with crimped lid! ----
+  // ---- PROTEINS: Upright JUMBO glass kompót preserve jars standing boldly on helices & beta-sheets! ----
+  const [upU, upV] = basisFromDir(viewY);
   for (const hx of motifs.helices) {
-    const [u, v] = basisFromDir(hx.axisDir);
-    const halfH = Math.max(2.4, Math.min(7.5, hx.length * 0.46));
-    addJar(hx.center, u, v, hx.axisDir, 2.55, halfH, hx.entityIdx, (hx.index + seed) % 3);
+    const jarR = 2.45 * mS;
+    const halfH = Math.max(2.95 * mS, Math.min(5.2 * mS, hx.length * 0.42));
+    addJar(vAdd(hx.center, vMul(viewZ, 0.65 * mS)), upU, upV, viewY, jarR, halfH, hx.entityIdx, (hx.index + seed) % 3);
   }
 
-  // ---- BETA-STRANDS: Glistening ruby-syrup glass ribbons studded with plump 3D sour cherries & leaves! ----
+  // ---- BETA-STRANDS & SHEETS: Thick glistening ruby-syrup ribbons studded with twin sour cherries + hero sheet jars! ----
   for (const st of motifs.strands) {
     const pts = st.spine.map((s) => s.pos);
     const hints = st.spine.map((s) => s.normal);
-    b.addTube(pts, () => 0.85, 10, 2, b.nextPiece(), st.entityIdx, { elliptical: [1.35, 0.35], capEnds: true, hints });
+    b.addTube(pts, () => 0.98 * mS, 10, 2, b.nextPiece(), st.entityIdx, { elliptical: [1.40, 0.42], capEnds: true, hints });
     const step = Math.max(1, Math.floor(st.spine.length / 2));
     for (let k = Math.floor(step * 0.5); k < st.spine.length; k += step) {
       const sp = st.spine[k];
-      const chPos = vAdd(sp.pos, vMul(sp.binormal, 1.05));
-      b.addSphere(chPos, 1.15, 7, 10, 1, b.nextPiece(), st.entityIdx);
-      b.addLeaf(chPos, sp.normal, sp.binormal, 1.9, 0.72, 0.22, 5, b.nextPiece(), st.entityIdx);
-    }
-  }
-
-  // ---- LOOPS: Glistening ruby-syrup conduits + occasional orchard cherries! ----
-  for (const lp of motifs.loops) {
-    const pts = lp.spine.map((s) => s.pos);
-    if (pts.length < 2) continue;
-    b.addTube(pts, () => 0.48, 8, 2, b.nextPiece(), lp.entityIdx, { capEnds: true });
-    if (lp.length > 16) {
-      const sp = lp.spine[Math.floor(lp.spine.length * 0.5)];
-      b.addSphere(sp.pos, 1.22, 7, 10, 1, b.nextPiece(), lp.entityIdx);
-    }
-  }
-
-  // ---- DNA / RNA: Ruby-syrup glass rails + glossy cherry base-pairs + stem preserve jars! ----
-  for (const rl of motifs.rails) {
-    b.addTube(rl.spine.map((s) => s.pos), () => 0.62, 10, 2, b.nextPiece(), rl.entityIdx, { capEnds: true });
-  }
-  for (let i = 0; i < motifs.basePairs.length; i++) {
-    const bp = motifs.basePairs[i];
-    b.addTube([bp.pA, bp.pB], () => 0.26, 6, 5, b.nextPiece(), bp.entityIdx);
-    if (i % 5 === 2 && bp.isPaired) {
-      const [u, v] = basisFromDir(bp.normal);
-      addJar(bp.mid, u, v, bp.normal, 1.75, 2.25, bp.entityIdx, (i + seed) % 3);
-    } else {
-      b.addSphere(bp.mid, bp.isPaired ? 1.12 : 0.85, 7, 10, 1, b.nextPiece(), bp.entityIdx);
-      if (i % 2 === 0) b.addLeaf(bp.mid, bp.dir, bp.normal, 1.65, 0.62, 0.2, 5, b.nextPiece(), bp.entityIdx);
-    }
-  }
-
-  return b.finish();
-}
-
-// =========================================================================
-// 4. SLOVAK FOLK: Embroidered folk β-sheet tapestries + blooming tulip/rose α-helices!
-// =========================================================================
-export function buildMacroSlovakFolk(motifs: MacroMotifs, seed: number): MeshData {
-  const b = new MacroMeshBuilder();
-
-  // Helper: authentic 3D blooming Slovak Folk tulip & embracing leaf plumes!
-  const addFolkTulip = (ctr: V3, dir: V3, faceN: V3, R: number, entIdx: number, variant: number) => {
-    const fwd = vNorm(dir);
-    const nrm = vNorm(vSub(faceN, vMul(fwd, vDot(faceN, fwd))));
-    const side = vNorm(vCross(fwd, nrm));
-    // Central cobalt/crimson heart petal (`ss = 1`)
-    b.addLeaf(ctr, fwd, nrm, R * 1.45, R * 0.56, -0.18, 1, b.nextPiece(), entIdx, [0.1, variant % 3, 0, 0]);
-    // Two sweeping outer scarlet flame petals (`ss = 1`)
-    for (const sgn of [-1, 1]) {
-      const wingDir = vNorm(vAdd(fwd, vMul(side, sgn * 0.68)));
-      b.addLeaf(ctr, wingDir, nrm, R * 1.32, R * 0.44, -0.14, 1, b.nextPiece(), entIdx, [0.5, variant % 3, 0, 0]);
-      // Feathered emerald leaf plume embracing the base (`ss = 3`)
-      const leafDir = vNorm(vAdd(vMul(fwd, 0.35), vMul(side, sgn * 1.05)));
-      b.addLeaf(ctr, leafDir, nrm, R * 1.15, R * 0.34, 0.16, 3, b.nextPiece(), entIdx);
-    }
-    // Golden dotted scalloped rosette heart (`ss = 2`)
-    b.addSphere(vAdd(ctr, vMul(fwd, R * 0.32)), R * 0.36, 6, 10, 2, b.nextPiece(), entIdx, [variant % 3, 0, 0, 0]);
-    // Dancing painted folk berries above the tulip (`ss = 4`)
-    for (let k = -1; k <= 1; k++) {
-      const dotPos = vAdd(ctr, vAdd(vMul(fwd, R * 1.65), vMul(side, k * R * 0.42)));
-      b.addSphere(dotPos, R * 0.16, 5, 7, 4, b.nextPiece(), entIdx, [(k + 2) * 0.3, 0, 0, 0]);
-    }
-  };
-
-  // ---- PROTEINS: Whole β-sheets become embroidered folk tapestries with blooming tulips & Vajnory roses! ----
-  for (const st of motifs.strands) {
-    const pts = st.spine.map((s) => s.pos);
-    const hints = st.spine.map((s) => s.normal);
-    b.addTube(pts, () => 0.92, 10, 0, b.nextPiece(), st.entityIdx, { elliptical: [1.42, 0.28], capEnds: true, hints });
-    // Embroider every alternating β-strand with an outward-facing Slovak folk tulip or Vajnory rose
-    // (crucial for curved β-barrels like GFP where strands wrap 360 degrees around the fold!)
-    if (st.index % 2 === 0) {
-      const sp = st.spine[Math.floor(st.spine.length * 0.5)];
-      const outN = vDot(vSub(sp.pos, motifs.center), sp.binormal) >= 0 ? sp.binormal : vMul(sp.binormal, -1);
-      if (st.index % 4 === 0) {
-        addFolkTulip(vAdd(sp.pos, vMul(outN, 0.85)), sp.tan, outN, 2.95, st.entityIdx, st.index + seed);
-      } else {
-        b.addSphere(vAdd(sp.pos, vMul(outN, 0.95)), 1.75, 8, 12, 2, b.nextPiece(), st.entityIdx);
-        b.addLeaf(vAdd(sp.pos, vMul(outN, 0.75)), sp.tan, outN, 3.1, 1.1, 0.2, 3, b.nextPiece(), st.entityIdx);
-        b.addLeaf(vAdd(sp.pos, vMul(outN, 0.75)), vMul(sp.tan, -1), outN, 3.1, 1.1, 0.2, 3, b.nextPiece(), st.entityIdx);
-      }
+      const outB = vDot(vSub(sp.pos, motifs.center), sp.binormal) >= 0 ? sp.binormal : vMul(sp.binormal, -1);
+      const chPos = vAdd(sp.pos, vMul(outB, 1.15 * mS));
+      b.addSphere(chPos, 1.32 * mS, 8, 12, 1, b.nextPiece(), st.entityIdx);
+      b.addLeaf(chPos, sp.normal, outB, 2.5 * mS, 0.96 * mS, 0.24, 5, b.nextPiece(), st.entityIdx);
     }
   }
   for (const sh of motifs.sheets) {
-    // Grand embroidered folk tulip & Vajnory rose medallions blooming across the WHOLE beta-sheet!
-    const numBlooms = Math.min(4, Math.max(2, Math.round(sh.strands.length * 0.75)));
-    for (let k = 0; k < numBlooms; k++) {
-      const st = sh.strands[Math.min(sh.strands.length - 1, Math.floor(((k + 0.5) / numBlooms) * sh.strands.length))];
-      const sp = st.spine[Math.floor(st.spine.length * 0.5)];
-      const outN = vDot(vSub(sp.pos, motifs.center), sh.normal) >= 0 ? sh.normal : vMul(sh.normal, -1);
-      addFolkTulip(vAdd(sp.pos, vMul(outN, 1.0)), sp.tan, outN, 3.65, sh.entityIdx, sh.sheetId + k + seed);
-      // Mirror folk tulip blooming in opposite direction for classic symmetrical Slovak folk motif!
-      addFolkTulip(vAdd(sp.pos, vMul(outN, 1.0)), vMul(sp.tan, -1), outN, 2.85, sh.entityIdx, sh.sheetId + k + 2 + seed);
-    }
+    const outN = vDot(vSub(sh.center, motifs.center), sh.normal) >= 0 ? sh.normal : vMul(sh.normal, -1);
+    addJar(vAdd(sh.center, vMul(outN, 1.6 * mS)), upU, upV, viewY, 2.55 * mS, 3.35 * mS, sh.entityIdx, (sh.sheetId + seed) % 3);
   }
 
-  // ---- ALPHA-HELICES: Flowing painted vine ribbon bursting with large folk tulips & Vajnory roses! ----
-  for (const hx of motifs.helices) {
-    b.addTube(hx.spine.map((s) => s.pos), () => 0.72, 10, 0, b.nextPiece(), hx.entityIdx, { elliptical: [1.32, 0.38], capEnds: true });
-    const step = motifs.lod < 0.6 ? 2 : 1;
-    for (let ti = 0; ti < hx.turns.length; ti += step) {
-      const t = hx.turns[ti];
-      const pos = vAdd(t.caPos, vMul(t.radial, 0.85));
-      if (ti % 2 === 0) {
-        addFolkTulip(pos, t.radial, t.binormal, 2.95, hx.entityIdx, hx.index + ti);
-      } else {
-        // Plump swirled Vajnory rose medallion + sweeping emerald leaf plumes
-        b.addSphere(pos, 1.85, 8, 12, 2, b.nextPiece(), hx.entityIdx);
-        b.addLeaf(pos, t.binormal, t.radial, 3.2, 1.15, 0.22, 3, b.nextPiece(), hx.entityIdx);
-        b.addLeaf(pos, vMul(t.binormal, -1), t.radial, 3.0, 1.05, 0.22, 3, b.nextPiece(), hx.entityIdx);
-      }
-    }
-  }
-
-  // ---- LOOPS: Calligraphic folk vine stems with dancing painted berries ----
+  // ---- LOOPS: Lush ruby-syrup conduits + plump orchard cherry clusters! ----
   for (const lp of motifs.loops) {
-    if (lp.spine.length < 2) continue;
-    b.addTube(lp.spine.map((s) => s.pos), () => 0.44, 8, 0, b.nextPiece(), lp.entityIdx, { capEnds: true });
-    if (lp.length > 12) {
+    const pts = lp.spine.map((s) => s.pos);
+    if (pts.length < 2) continue;
+    b.addTube(pts, () => 0.62 * mS, 8, 2, b.nextPiece(), lp.entityIdx, { capEnds: true });
+    if (lp.length > 10) {
       const sp = lp.spine[Math.floor(lp.spine.length * 0.5)];
-      b.addSphere(vAdd(sp.pos, vMul(sp.normal, 0.8)), 0.52, 5, 8, 4, b.nextPiece(), lp.entityIdx);
+      b.addSphere(sp.pos, 1.45 * mS, 8, 10, 1, b.nextPiece(), lp.entityIdx);
     }
   }
 
-  // ---- DNA / RNA: Embroidered folk vine rails + tulip & rose medallions on base-pair rungs! ----
+  // ---- DNA / RNA: Thick ruby-syrup double helix + 5-7 JUMBO upright glass kompót jars + twin cherries & leaves! ----
   for (const rl of motifs.rails) {
-    b.addTube(rl.spine.map((s) => s.pos), () => 0.64, 10, 0, b.nextPiece(), rl.entityIdx, { capEnds: true });
+    b.addTube(rl.spine.map((s) => s.pos), () => 0.96 * mS, 10, 2, b.nextPiece(), rl.entityIdx, { capEnds: true });
   }
-  const bpStep = motifs.basePairs.length > 44 ? 2 : 1;
-  for (let i = 0; i < motifs.basePairs.length; i += bpStep) {
+  const jarEvery = Math.max(2, Math.floor(motifs.basePairs.length / 5));
+  for (let i = 0; i < motifs.basePairs.length; i++) {
     const bp = motifs.basePairs[i];
-    b.addTube([bp.pA, bp.pB], () => 0.28, 6, 0, b.nextPiece(), bp.entityIdx);
-    if (i % (bpStep * 2) === 0) {
-      addFolkTulip(bp.mid, bp.dir, bp.normal, 1.48, bp.entityIdx, i + seed);
+    b.addTube([bp.pA, bp.pB], () => 0.36 * mS, 6, 5, b.nextPiece(), bp.entityIdx);
+    if (i % jarEvery === 1) {
+      addJar(vAdd(bp.mid, vMul(viewZ, 0.85 * mS)), upU, upV, viewY, 2.25 * mS, 3.05 * mS, bp.entityIdx, (i + seed) % 3);
     } else {
-      b.addSphere(bp.mid, 0.92, 7, 10, 2, b.nextPiece(), bp.entityIdx);
-      b.addLeaf(bp.mid, bp.binormal, bp.normal, 1.65, 0.52, 0.16, 3, b.nextPiece(), bp.entityIdx);
+      b.addSphere(bp.mid, (bp.isPaired ? 1.48 : 1.15) * mS, 8, 12, 1, b.nextPiece(), bp.entityIdx);
+      b.addLeaf(bp.mid, bp.dir, viewY, 2.55 * mS, 0.98 * mS, 0.24, 5, b.nextPiece(), bp.entityIdx);
     }
   }
 
-  return b.finish();
-}
-
-// =========================================================================
-// 5. CICMANY: Charred-spruce log timber β-sheet planks & α-helix beams with 3D white chalk diamonds!
-// =========================================================================
-export function buildMacroCicmany(motifs: MacroMotifs): MeshData {
-  const b = new MacroMeshBuilder();
-
-  // Helper: authentic 3D beveled Čičmany diamond plaque (baraní kosoštvorec) + lime-white pearl dots!
-  const addCicmanyDiamond = (ctr: V3, uAx: V3, vAx: V3, nrm: V3, R: number, entIdx: number) => {
-    const d1 = vNorm(vAdd(uAx, vAx));
-    const d2 = vNorm(vSub(uAx, vAx));
-    // Dark charred backing diamond (`ss = 2`)
-    b.addBox(ctr, d1, d2, nrm, R * 0.92, R * 0.92, 0.24, 2, b.nextPiece(), entIdx, 0.5);
-    // Crisp raised lime-white diamond border frame (`ss = 1`)
-    const barT = R * 0.16;
-    const barZ = 0.34;
-    for (const sgn of [-1, 1]) {
-      b.addBox(vAdd(ctr, vMul(d1, sgn * R * 0.80)), d1, d2, nrm, barT, R * 0.92, barZ, 1, b.nextPiece(), entIdx, 0.5);
-      b.addBox(vAdd(ctr, vMul(d2, sgn * R * 0.80)), d1, d2, nrm, R * 0.92, barT, barZ, 1, b.nextPiece(), entIdx, 0.5);
-    }
-    // Central white 4-point cross-star & corner pearl dots (`ss = 3`)
-    b.addBox(ctr, uAx, vAx, nrm, R * 0.55, barT * 0.85, barZ * 1.05, 3, b.nextPiece(), entIdx, 0.5);
-    b.addBox(ctr, uAx, vAx, nrm, barT * 0.85, R * 0.55, barZ * 1.05, 3, b.nextPiece(), entIdx, 0.5);
-    for (const ax of [uAx, vMul(uAx, -1), vAx, vMul(vAx, -1)]) {
-      b.addSphere(vAdd(ctr, vAdd(vMul(ax, R * 1.28), vMul(nrm, 0.18))), R * 0.17, 5, 7, 3, b.nextPiece(), entIdx);
-    }
-  };
-
-  // ---- PROTEINS: Beta-strands = chamfered dark charred-spruce timber planks with white chalk diamonds! ----
-  for (const st of motifs.strands) {
-    const pts = st.spine.map((s) => s.pos);
-    const hints = st.spine.map((s) => s.normal);
-    b.addTube(pts, () => 0.95, 8, 0, b.nextPiece(), st.entityIdx, {
-      elliptical: [1.45, 0.36],
-      capEnds: true,
-      hints,
-      physFn: (_f, ang, arc) => [arc * 0.42, ((ang / (Math.PI * 2)) - 0.5) * 2.2, 0, 0],
-    });
-    const sp = st.spine[Math.floor(st.spine.length * 0.5)];
-    const outB = vDot(vSub(sp.pos, motifs.center), sp.binormal) >= 0 ? sp.binormal : vMul(sp.binormal, -1);
-    addCicmanyDiamond(vAdd(sp.pos, vMul(outB, 0.55)), sp.tan, sp.normal, outB, 1.95, st.entityIdx);
-  }
-
-  // ---- ALPHA-HELICES: Hand-hewn charred timber beams with white chalk bands & ram's-horn crests! ----
-  for (const hx of motifs.helices) {
-    b.addTube(hx.spine.map((s) => s.pos), () => 0.82, 8, 0, b.nextPiece(), hx.entityIdx, {
-      elliptical: [1.22, 0.65],
-      capEnds: true,
-      physFn: (_f, ang, arc) => [arc * 0.46, ((ang / (Math.PI * 2)) - 0.5) * 2.4, 0, 0],
-    });
-    const step = motifs.lod < 0.6 ? 2 : 1;
-    for (let ti = 0; ti < hx.turns.length; ti += step) {
-      const t = hx.turns[ti];
-      const pos = vAdd(t.caPos, vMul(t.radial, 0.80));
-      if (ti % 2 === 0) {
-        addCicmanyDiamond(pos, t.axisDir, t.binormal, t.radial, 1.55, hx.entityIdx);
-      } else {
-        b.addSphere(pos, 0.55, 5, 7, 3, b.nextPiece(), hx.entityIdx);
-      }
-    }
-  }
-
-  // ---- LOOPS: Slender dark timber rails with white chalk pearl dots ----
-  for (const lp of motifs.loops) {
-    if (lp.spine.length < 2) continue;
-    b.addTube(lp.spine.map((s) => s.pos), () => 0.44, 6, 0, b.nextPiece(), lp.entityIdx, {
-      capEnds: true,
-      physFn: (_f, ang, arc) => [arc * 0.5, ((ang / (Math.PI * 2)) - 0.5) * 2.0, 0, 0],
-    });
-  }
-
-  // ---- DNA / RNA: Charred timber double-helix rails + 3D white Čičmany diamonds on base pairs! ----
-  for (const rl of motifs.rails) {
-    b.addTube(rl.spine.map((s) => s.pos), () => 0.68, 8, 0, b.nextPiece(), rl.entityIdx, {
-      capEnds: true,
-      physFn: (_f, ang, arc) => [arc * 0.45, ((ang / (Math.PI * 2)) - 0.5) * 2.2, 0, 0],
-    });
-  }
-  const bpStep = motifs.basePairs.length > 44 ? 2 : 1;
-  for (let i = 0; i < motifs.basePairs.length; i += bpStep) {
-    const bp = motifs.basePairs[i];
-    b.addTube([bp.pA, bp.pB], () => 0.34, 6, 0, b.nextPiece(), bp.entityIdx);
-    addCicmanyDiamond(bp.mid, bp.dir, bp.binormal, bp.normal, bp.isPaired ? 1.85 : 1.32, bp.entityIdx);
-  }
-
-  return b.finish();
+  const res = b.finish();
+  const baseEnt = motifs.helices[0]?.entityIdx ?? motifs.strands[0]?.entityIdx ?? motifs.rails[0]?.entityIdx ?? 0;
+  for (let i = 0; i < res.vertexCount; i++) res.info[4 * i] = baseEnt;
+  return res;
 }
 
 // =========================================================================
@@ -1216,20 +1158,30 @@ export function buildMacroOrigami(motifs: MacroMotifs): MeshData {
     addPleatedStrip(lp.spine, 0.68, 0.42, 0, lp.entityIdx, 0.55);
   }
 
-  // ---- DNA / RNA: V-pleated origami double-helix rails + folded diamond paper-bird base-pair rungs! ----
+  // ---- DNA / RNA: Crisp pleated Japanese kami double-helix rails + folded origami crane-wing rungs! ----
+  const oS = Math.max(0.88, Math.min(1.32, motifs.radius / 18.0));
   for (const rl of motifs.rails) {
-    addPleatedStrip(rl.spine, 0.88, 0.52, 0, rl.entityIdx, 0.45);
+    addPleatedStrip(rl.spine, 1.38 * oS, 0.85 * oS, 0, rl.entityIdx, 0.55);
   }
-  for (const bp of motifs.basePairs) {
-    const halfL = bp.length * 0.46;
-    const peak = vAdd(bp.mid, vMul(bp.normal, 0.95));
+  for (let bi = 0; bi < motifs.basePairs.length; bi++) {
+    const bp = motifs.basePairs[bi];
+    const halfL = bp.length * 0.50;
+    const wingLift = 1.65 * oS;
+    const peak = vAdd(bp.mid, vMul(bp.normal, wingLift));
     const pL = vAdd(bp.mid, vMul(bp.dir, -halfL));
     const pR = vAdd(bp.mid, vMul(bp.dir, halfL));
-    const pF = vAdd(bp.mid, vMul(bp.binormal, 1.35));
-    const pB = vAdd(bp.mid, vMul(bp.binormal, -1.35));
+    const pF = vAdd(bp.mid, vAdd(vMul(bp.binormal, 2.25 * oS), vMul(bp.normal, 0.45 * oS)));
+    const pB = vAdd(bp.mid, vAdd(vMul(bp.binormal, -2.25 * oS), vMul(bp.normal, 0.45 * oS)));
     const pid = b.nextPiece();
     b.addPaperQuad(pL, pF, pR, peak, bp.isPurine ? 2 : 1, pid, bp.entityIdx, 0.5, backOff);
     b.addPaperQuad(pL, peak, pR, pB, bp.isPurine ? 2 : 1, pid, bp.entityIdx, 0.5, backOff);
+    // Soaring upturned folded paper crane wing tips every 3rd base pair!
+    if (bi % 3 === 1) {
+      const tipF = vAdd(pF, vAdd(vMul(bp.normal, 2.4 * oS), vMul(bp.binormal, 1.35 * oS)));
+      const tipB = vAdd(pB, vAdd(vMul(bp.normal, 2.4 * oS), vMul(bp.binormal, -1.35 * oS)));
+      b.addPaperQuad(pL, pF, tipF, peak, 1, b.nextPiece(), bp.entityIdx, 0.5, backOff);
+      b.addPaperQuad(pR, peak, tipB, pB, 2, b.nextPiece(), bp.entityIdx, 0.5, backOff);
+    }
   }
 
   return b.finish();
@@ -1280,21 +1232,15 @@ export function buildMacroBalloon(motifs: MacroMotifs): MeshData {
     }
   }
 
-  // ---- BETA-STRANDS: Sleek glossy stretched anodized balloon tubes pinched at ends! ----
+  // ---- BETA-STRANDS: Plump pinched Jeff Koons sausage-balloon link chains + flower loops! ----
+  const bSProt = Math.max(1.18, Math.min(1.85, motifs.radius / 12.2));
   for (const st of motifs.strands) {
-    const pts = st.spine.map((s) => s.pos);
-    b.addTube(
-      pts,
-      (f) => {
-        const edge = Math.min(f, 1 - f) * 2;
-        return 1.18 * (0.24 + 0.76 * Math.pow(Math.min(1, edge * 2.4), 0.4));
-      },
-      segs,
-      1.85,
-      b.nextPiece(),
-      st.entityIdx,
-      { acrossFn: (f) => Math.max(0, 1 - Math.min(f, 1 - f) * 6.0) },
-    );
+    const nPts = st.spine.length;
+    const step = Math.max(2, Math.floor(nPts / Math.max(2, Math.round(st.length / 4.2))));
+    for (let i = 0; i < nPts - 1; i += step) {
+      const j = Math.min(nPts - 1, i + step);
+      addBalloonLink(st.spine[i].pos, st.spine[j].pos, 1.28 * bSProt, st.index % 2 === 0 ? 1.85 : 0.20, st.entityIdx);
+    }
   }
 
   // ---- LOOPS: Pinched glossy balloon tubes + cute tied balloon nozzle tail at termini! ----
@@ -1325,17 +1271,28 @@ export function buildMacroBalloon(motifs: MacroMotifs): MeshData {
     }
   }
 
-  // ---- DNA / RNA: Pinched glossy balloon rails + plump sausage-balloon base-pair rungs! ----
+  // ---- DNA / RNA: Plump pinched Jeff Koons balloon-animal rails + twisted balloon flowers! ----
+  const bS = Math.max(0.90, Math.min(1.36, motifs.radius / 18.0));
+  const addBalloonFlower = (ctr: V3, axis: V3, R: number, entIdx: number) => {
+    const [u, v] = basisFromDir(axis);
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      const out = vAdd(vMul(u, Math.cos(a)), vMul(v, Math.sin(a)));
+      addBalloonLink(ctr, vAdd(ctr, vMul(out, R * 1.45)), R * 0.48, k % 2 === 0 ? 0.15 : 1.85, entIdx);
+    }
+    b.addSphere(ctr, R * 0.46, 8, 12, 1.0, b.nextPiece(), entIdx);
+  };
   for (const rl of motifs.rails) {
     const step = Math.max(1, Math.floor(rl.spine.length / Math.max(4, Math.round(rl.length / 5.5))));
     for (let i = 0; i < rl.spine.length - 1; i += step) {
       const j = Math.min(rl.spine.length - 1, i + step);
-      addBalloonLink(rl.spine[i].pos, rl.spine[j].pos, 1.02, rl.index % 2 === 0 ? 0.15 : 1.85, rl.entityIdx);
+      addBalloonLink(rl.spine[i].pos, rl.spine[j].pos, 1.28 * bS, rl.index % 2 === 0 ? 0.15 : 1.85, rl.entityIdx);
     }
   }
   for (let i = 0; i < motifs.basePairs.length; i++) {
     const bp = motifs.basePairs[i];
-    addBalloonLink(bp.pA, bp.pB, bp.isPaired ? 0.88 : 0.72, bp.isPurine ? 0.35 : 1.65, bp.entityIdx);
+    addBalloonLink(bp.pA, bp.pB, (bp.isPaired ? 1.15 : 0.92) * bS, bp.isPurine ? 0.35 : 1.65, bp.entityIdx);
+    if (i % 4 === 2) addBalloonFlower(bp.mid, bp.normal, 1.85 * bS, bp.entityIdx);
   }
 
   return b.finish();

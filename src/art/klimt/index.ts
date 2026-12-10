@@ -18,6 +18,16 @@ export const klimtStyle: ArtStyle = {
   technique: 'Gilded Byzantine 3D halo: floating hammered gold-leaf & jewel mosaic tiles, extruded golden Art Nouveau spiral filigree scrolls and enamel peacock-eye medallions.',
   mesh: 'smooth',
   painterArt: 'klimt',
+  palette: {
+    colors: [[0.85, 0.60, 0.12], [0.58, 0.10, 0.10]],
+    presets: [
+      ['Vienna Gold', '#d9991f', '#941a1a'],
+      ['Byzantine Sapphire', '#e0a526', '#1c3b8c'],
+      ['Emerald Kiss', '#d6a429', '#1c6e45'],
+      ['Rose Gold', '#e68f7a', '#7a1f4b'],
+      ['Silver Leaf', '#cbd2de', '#263d7a'],
+    ],
+  },
   molecule: { atomScale: 1.08, bondScale: 1.05, aromaticRings: true },
   flow: { width: 0.76, thickness: 0.15, flatness: 10, smooth: 0.26, taperEnds: true, faceCamera: true },
   art: {
@@ -42,7 +52,7 @@ vec3 gold(Surface s, float tint){
   float lam = lambert(s.n);
   vec3 r = reflect(-s.v, s.n);
   float env = 0.5 + 0.5 * r.y;
-  vec3 deep = lin(vec3(0.68, 0.45, 0.08)), mid = lin(vec3(0.85, 0.60, 0.12)), hi = lin(vec3(0.98, 0.80, 0.34));   // orange gold
+  vec3 deep = lin(uColA * 0.72), mid = lin(uColA), hi = lin(mix(uColA, vec3(1.0, 0.92, 0.56), 0.58));   // hammered gold leaf
   vec3 g = mix(deep, mid, sstep(0.0, 0.45, lam * 0.7 + env * 0.3));
   g = mix(g, hi, sstep(0.55, 0.9, lam * 0.6 + env * 0.4));
   vec3 lc = leafCell(s.phys.xy * vec2(2.4, 2.8));
@@ -78,7 +88,7 @@ vec3 shadeSurface(Surface s){
     vec2 q = vec2((X - 0.5) * 2.0, (Y - 0.5) * 2.0);
     float r = length(q * vec2(1.0, 1.35));
     if (r > 0.86) return gold(s, 1.05);
-    if (r > 0.58) return enamel(s, vec3(0.62, 0.10, 0.12));
+    if (r > 0.58) return enamel(s, uColB);
     if (r > 0.28) return enamel(s, vec3(0.10, 0.24, 0.58));
     return gold(s, 1.18);
   }

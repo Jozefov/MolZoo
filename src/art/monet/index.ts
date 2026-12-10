@@ -13,6 +13,16 @@ export const monetStyle: ArtStyle = {
   technique: 'Giverny Water Lilies 3D Impressionism: floating tilted paint flecks dissolving the silhouette into shimmering light with blooming 3D water-lilies & emerald lily pads.',
   mesh: 'splatter',
   painterArt: 'monet',
+  palette: {
+    colors: [[0.20, 0.52, 0.70], [0.94, 0.56, 0.68]],
+    presets: [
+      ['Giverny Lily Pond', '#3385b3', '#f08fad'],
+      ['Impression Sunrise', '#38638c', '#f08238'],
+      ['Lavender Fields', '#6b5eb8', '#e6a8d4'],
+      ['Autumn Poplars', '#387a6b', '#e6a335'],
+      ['Spring Meadow', '#4aa374', '#f29eb8'],
+    ],
+  },
   splatter: { seed: 0, skeins: false, flicks: false, drops: 9, dropReach: 6, dropSize: 0.45 },
   molecule: { atomScale: 1.12, bondScale: 1.1, aromaticRings: true },
   flow: { width: 0.78, thickness: 0.18, flatness: 7, smooth: 0.38, taperEnds: true, faceCamera: true },
@@ -40,8 +50,8 @@ vec3 shadeSurface(Surface s){
   if (s.ss > 6.5) {
     // Blooming 3D Giverny water-lily petals: luminous blush-rose hearts fading to sunlit ivory tips!
     float u = clamp(s.run.x, 0.0, 1.0);
-    vec3 heart = lin(vec3(0.94, 0.56, 0.68));
-    vec3 tip   = lin(vec3(0.99, 0.96, 0.94));
+    vec3 heart = lin(uColB);
+    vec3 tip   = lin(mix(uColB, vec3(0.99, 0.97, 0.94), 0.85));
     vec3 col = mix(heart, tip, pow(u, 0.72));
     return col * (0.68 + 0.36 * halfLambert(s.n));
   }
@@ -49,13 +59,14 @@ vec3 shadeSurface(Surface s){
     // Floating notched emerald & sage Giverny water-lily pad with subtle dappled light
     float r = clamp(s.run.x, 0.0, 1.0);
     float dapple = fbm2(vec2(X * 3.5, Y * 3.5) + s.seed);
-    vec3 col = mix(lin(vec3(0.16, 0.42, 0.28)), lin(vec3(0.42, 0.66, 0.36)), 0.35 + 0.5 * dapple + 0.2 * r);
+    vec3 col = mix(lin(mix(uColA * 0.52, vec3(0.16, 0.42, 0.28), 0.55)), lin(mix(uColA, vec3(0.42, 0.66, 0.36), 0.55)), 0.35 + 0.5 * dapple + 0.2 * r);
     return col * (0.62 + 0.44 * halfLambert(s.n));
   }
   if (s.ss > 2.5) {
     float tone = clamp(s.across, 0.0, 1.0);
     vec3 dab = dabColor(fract(tone + (s.ss - 3.0) * 0.27), s.ss > 3.5 && s.ss < 4.5, s.ss - 3.0);
-    return mix(vec3(1.0), lin(dab), 0.72);
+    dab = mix(dab, s.ss > 3.5 && s.ss < 4.5 ? uColB : uColA, 0.46);
+    return mix(vec3(0.98), lin(dab), 0.90);
   }
   float LS = 1.1, WS = 0.36;
   vec2 p = vec2(X / LS, Y / WS);
@@ -94,10 +105,10 @@ vec3 shadeSurface(Surface s){
   // in the shade the dabs stay dense, cool and saturated (blue-violet), so form comes from temperature and density
   float air = sstep(0.42, 0.78, fbm2(vec2(X * 0.16, Y * 0.5) + s.seed + s.chain * 3.0));
   float sun = sstep(0.42, 0.80, L);
-  vec3 shade = mix(col, col * vec3(0.72, 0.78, 1.05) + vec3(0.02, 0.02, 0.08), 0.55);
-  col = mix(shade, mix(col, vec3(1.0, 0.93, 0.74), 0.30), sun);
-  float thin = 0.05 + 0.42 * sun + 0.24 * air * (0.4 + 0.6 * sun) + 0.20 * sstep(0.5, 1.0, bestE) * (1.0 - bristle);
-  return mix(col, vec3(1.0), clamp(thin, 0.0, 0.82));
+  vec3 shade = mix(col, col * vec3(0.68, 0.76, 1.06) + vec3(0.02, 0.02, 0.08), 0.52);
+  col = mix(shade, mix(col, vec3(1.0, 0.90, 0.68), 0.24), sun);
+  float thin = 0.04 + 0.20 * sun + 0.14 * air * (0.4 + 0.6 * sun) + 0.12 * sstep(0.5, 1.0, bestE) * (1.0 - bristle);
+  return mix(col, vec3(0.98, 0.98, 0.99), clamp(thin, 0.0, 0.32));
 }`,
-  ink: { ...baseInk, opacity: 0, width: 0, dissolve: 0.8, dissolveWidth: 5.0 },
+  ink: { ...baseInk, opacity: 0, width: 0, dissolve: 0.16, dissolveWidth: 1.4 },
 };

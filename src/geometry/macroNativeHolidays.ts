@@ -36,6 +36,7 @@ import {
   addRibbonBow3D,
   addRose3D,
   addSmoothTube,
+  addSpringLeaf3D,
   addStar3D,
   addWitchHat3D,
 } from './holidayMesh';
@@ -551,37 +552,64 @@ export function buildMacroEaster(
   const baseEnt = motifs.helices[0]?.entityIdx ?? motifs.strands[0]?.entityIdx ?? motifs.rails[0]?.entityIdx ?? 0;
 
   // ---- PROTEINS ----
-  for (const hx of motifs.helices) {
+  // Alpha-helices: silky 16-sided pastel satin ribbons (`ss = 5`, cycling mint/lilac/blossom/buttercup!)
+  // accented with a delicate champagne-ivory silk-lace edge cord (`ss = 0`) & curved 3D spring sprout leaves!
+  for (let hi = 0; hi < motifs.helices.length; hi++) {
+    const hx = motifs.helices[hi];
     if (hx.spine.length < 2) continue;
     const pts = upsampleCR(fairPts(hx.spine.map((s) => s.pos), 1), 2);
-    addSmoothTube(b, pts, () => 1.12 * lodSc, 10, 0, b.nextPiece(), hx.entityIdx);
-  }
-
-  for (const st of motifs.strands) {
-    if (st.spine.length < 2) continue;
-    const pts = fairPts(st.spine.map((s) => s.pos), 1);
-    const tone = (st.index % 2 === 0) ? 0.15 : 0.85;
-    addSmoothTube(b, pts, (f) => 1.10 * lodSc * (0.86 + 0.18 * Math.sin(f * Math.PI)), 10, 5, b.nextPiece(), st.entityIdx, {
-      elliptical: [1.65, 0.48],
-      hints: st.spine.map((s) => s.binormal),
+    const tone = ((hi % 4) * 0.25 + 0.12);
+    addSmoothTube(b, pts, (f) => 1.04 * lodSc * (0.90 + 0.14 * Math.sin(f * Math.PI)), 16, 5, b.nextPiece(), hx.entityIdx, {
+      elliptical: [1.38, 0.62],
       acrossFn: () => tone,
     });
-  }
-
-  for (const lp of motifs.loops) {
-    if (lp.spine.length < 2) continue;
-    const pts = fairPts(lp.spine.map((s) => s.pos), 1);
-    addSmoothTube(b, pts, () => 0.58 * lodSc, 7, 2, b.nextPiece(), lp.entityIdx);
-    if (lp.length > 6) {
-      const mp = pts[Math.floor(pts.length * 0.5)];
-      addDaisy3D(b, vAdd(mp, vMul(viewZ, 0.45)), viewX, viewY, viewZ, 1.45 * lodSc * artMul, (lp.index % 3) * 0.28 + 0.1, baseEnt);
+    // Delicate champagne-ivory pearl silk-lace piping running cleanly along the outer crest
+    const cordPts = pts.map((p, k) => {
+      const out = vNorm(vSub(p, motifs.center));
+      return vAdd(p, vMul(out, 0.62 * lodSc * (0.85 + 0.25 * Math.sin(k * 0.7))));
+    });
+    addSmoothTube(b, cordPts, () => 0.24 * lodSc, 10, 0, b.nextPiece(), baseEnt, { cap: false });
+    // Sculpted 3D spring sprout leaf pairs on outer helices
+    if (pts.length >= 4 && hi % 2 === 0) {
+      const midIdx = Math.floor(pts.length * 0.5);
+      const mp = pts[midIdx];
+      const out = vNorm(vSub(mp, motifs.center));
+      const tang = vNorm(vSub(pts[Math.min(pts.length - 1, midIdx + 1)], pts[Math.max(0, midIdx - 1)]));
+      addSpringLeaf3D(b, vAdd(mp, vMul(out, 0.55 * lodSc)), vNorm(vAdd(out, vMul(tang, 0.55))), viewZ, 1.95 * lodSc * artMul, 0.85 * lodSc, baseEnt);
     }
   }
 
-  // Evenly distributed Hand-Painted Pastel Kraslice Easter Eggs across helices & outer loops on EVERY chain!
+  // Beta-strands: sculpted wide 16-sided glossy pastel satin bands (`ss = 5`) + ivory silk-lace spine cord (`ss = 0`)
+  for (let si = 0; si < motifs.strands.length; si++) {
+    const st = motifs.strands[si];
+    if (st.spine.length < 2) continue;
+    const pts = upsampleCR(fairPts(st.spine.map((s) => s.pos), 1), 1);
+    const tone = (((si + 1) % 4) * 0.25 + 0.12);
+    addSmoothTube(b, pts, (f) => 1.06 * lodSc * (0.88 + 0.16 * Math.sin(f * Math.PI)), 14, 5, b.nextPiece(), st.entityIdx, {
+      elliptical: [1.62, 0.44],
+      hints: st.spine.map((s) => s.binormal),
+      acrossFn: () => tone,
+    });
+    addSmoothTube(b, pts, () => 0.26 * lodSc, 10, 0, b.nextPiece(), baseEnt, { cap: false });
+  }
+
+  // Loops: smooth 12-sided sunlit spring-meadow vine stems (`ss = 2`) with curved 3D spring leaves & cupped 10-petal daisies!
+  for (const lp of motifs.loops) {
+    if (lp.spine.length < 2) continue;
+    const pts = fairPts(lp.spine.map((s) => s.pos), 1);
+    addSmoothTube(b, pts, () => 0.54 * lodSc, 12, 2, b.nextPiece(), lp.entityIdx);
+    if (lp.length > 5 && pts.length >= 3) {
+      const mp = pts[Math.floor(pts.length * 0.5)];
+      const out = vNorm(vSub(mp, motifs.center));
+      addDaisy3D(b, vAdd(mp, vMul(viewZ, 0.50)), viewX, viewY, viewZ, 1.65 * lodSc * artMul, (lp.index % 3) * 0.28 + 0.1, baseEnt);
+      addSpringLeaf3D(b, mp, vNorm(vAdd(out, vMul(viewY, 0.45))), viewZ, 1.55 * lodSc, 0.68 * lodSc, baseEnt);
+    }
+  }
+
+  // Evenly distributed Faberge-Smooth Hand-Painted Pastel Kraslice Easter Eggs across EVERY chain!
   if (motifs.hasProtein) {
-    const eggR = Math.max(1.68, Math.min(2.45, motifs.radius * 0.074)) * lodSc * artMul;
-    const anchors = pickProteinDecorAnchors(motifs, viewZ, eggR * 2.2, 22);
+    const eggR = Math.max(2.05, Math.min(3.05, motifs.radius * 0.092)) * lodSc * artMul;
+    const anchors = pickProteinDecorAnchors(motifs, viewZ, eggR * 2.05, 22);
     for (const an of anchors) {
       const tilt = (hash1(an.idx * 31 + seed) - 0.5) * 0.42;
       const up = vNorm(vAdd(vMul(viewY, Math.cos(tilt)), vMul(viewX, Math.sin(tilt))));
@@ -591,18 +619,31 @@ export function buildMacroEaster(
 
   // ---- DNA & RNA ----
   const railSnaps: { raw: V3; smooth: V3 }[] = [];
-  for (const rail of motifs.rails) {
+  for (let ri = 0; ri < motifs.rails.length; ri++) {
+    const rail = motifs.rails[ri];
     if (rail.spine.length < 2) continue;
     const rawPts = rail.spine.map((s) => s.pos);
     const faired = fairPts(rawPts, 2);
     for (let i = 0; i < rawPts.length; i++) railSnaps.push({ raw: rawPts[i], smooth: faired[i] });
     const smoothPts = upsampleCR(faired, motifs.lod < 0.5 ? 1 : 2);
-    addSmoothTube(b, smoothPts, () => 1.22 * lodSc * artMul, 14, 0, b.nextPiece(), rail.entityIdx);
+    // Silky 18-sided pastel spring satin ribbon rail (`ss = 5`, alternating mint/lilac per strand — ZERO muddy brown!)
+    const railTone = ri % 2 === 0 ? 0.12 : 0.38;
+    addSmoothTube(b, smoothPts, () => 1.12 * lodSc * artMul, 18, 5, b.nextPiece(), rail.entityIdx, {
+      acrossFn: () => railTone,
+    });
+    // Delicate sunlit spring-meadow vine tendril (`ss = 2`) gently entwining the pastel ribbon
+    const vinePts = smoothPts.map((p, k) => {
+      const out = vNorm(vSub(p, motifs.center));
+      const ang = k * 0.65 + ri * Math.PI;
+      return vAdd(p, vAdd(vMul(out, 0.78 * lodSc * Math.cos(ang)), vMul(viewY, 0.48 * lodSc * Math.sin(ang))));
+    });
+    addSmoothTube(b, vinePts, () => 0.26 * lodSc, 10, 2, b.nextPiece(), baseEnt, { cap: false });
     const step = motifs.lod < 0.55 ? 9 : 6;
     for (let k = 2; k < smoothPts.length - 2; k += step) {
       const p = smoothPts[k];
       const out = vNorm(vSub(p, motifs.center));
-      addDaisy3D(b, vAdd(p, vMul(out, 1.15 * lodSc)), viewX, viewY, viewZ, 1.18 * lodSc * artMul, (k % 3) * 0.28 + 0.1, baseEnt);
+      addDaisy3D(b, vAdd(p, vMul(out, 1.18 * lodSc)), viewX, viewY, viewZ, 1.28 * lodSc * artMul, (k % 3) * 0.28 + 0.1, baseEnt);
+      addSpringLeaf3D(b, vAdd(p, vMul(out, 0.65 * lodSc)), vNorm(vAdd(out, vMul(viewY, 0.5))), viewZ, 1.45 * lodSc, 0.62 * lodSc, baseEnt);
     }
   }
   const snapRail = (p: V3): V3 => {
@@ -614,7 +655,7 @@ export function buildMacroEaster(
     return best;
   };
 
-  // Base-pair rungs: smooth pastel ribbon ties cradling plump Hand-Painted Pastel Easter Eggs (`ss = 1`)!
+  // Base-pair rungs: slender champagne-ivory silk-lace ties (`ss = 0`) cradling plump 18x24 Hand-Painted Pastel Easter Eggs (`ss = 1`)!
   const bpStep = motifs.basePairs.length > 180 ? 2 : 1;
   for (let bi = 0; bi < motifs.basePairs.length; bi += bpStep) {
     const bp = motifs.basePairs[bi];
@@ -624,23 +665,20 @@ export function buildMacroEaster(
     const up = vNorm(vAdd(vMul(viewY, Math.cos(tilt)), vMul(viewX, Math.sin(tilt))));
     if (bp.isPaired) {
       const pB = snapRail(bp.pB);
-      addSmoothTube(b, [pA, bp.mid, pB], () => 0.36 * tight, 8, 5, b.nextPiece(), baseEnt, {
-        acrossFn: () => (bi % 2 === 0 ? 0.18 : 0.82),
-        cap: false,
-      });
-      const eggR = Math.min(1.64, 1.56 * tight * (artOn ? 1.14 : 1.0));
+      addSmoothTube(b, [pA, bp.mid, pB], () => 0.34 * tight, 12, 0, b.nextPiece(), baseEnt, { cap: false });
+      const eggR = Math.min(1.68, 1.60 * tight * (artOn ? 1.14 : 1.0));
       addEasterEgg3D(b, bp.mid, up, eggR, ((bi * 0.20 + 0.08) % 1), baseEnt);
     } else {
-      addSmoothTube(b, [pA, bp.pB], () => 0.32 * tight, 6, 5, b.nextPiece(), baseEnt);
-      addEasterEgg3D(b, bp.pB, up, 1.12 * tight * artMul, ((bi * 0.20 + 0.14) % 1), baseEnt);
+      addSmoothTube(b, [pA, bp.pB], () => 0.30 * tight, 10, 0, b.nextPiece(), baseEnt);
+      addEasterEgg3D(b, bp.pB, up, 1.16 * tight * artMul, ((bi * 0.20 + 0.14) % 1), baseEnt);
     }
   }
 
-  // Playful pair of sculpted 3D Plush Bunny Ears + Pastel Satin Bow crowning the biomolecule (`baseEnt` -> pure snow-white & pink!)
+  // Playful pair of velvety 16-sided 3D Plush Bunny Ears + Pastel Satin Bow crowning the biomolecule (`baseEnt` -> pure snow-white & pink!)
   const apex = highestMotifPoint(motifs, viewY);
   const earH = Math.max(4.0, Math.min(8.6, motifs.radius * 0.25)) * (artOn ? 1.15 : 1.0);
   addBunnyEars3D(b, vAdd(apex, vMul(viewY, 0.45)), viewX, viewY, viewZ, earH, baseEnt);
-  addRibbonBow3D(b, vAdd(apex, vAdd(vMul(viewY, 0.65), vMul(viewZ, 0.95))), viewX, viewY, viewZ, earH * 0.34, 5, baseEnt);
+  addRibbonBow3D(b, vAdd(apex, vAdd(vMul(viewY, 0.65), vMul(viewZ, 0.95))), viewX, viewY, viewZ, earH * 0.36, 5, baseEnt);
 
   return b.finish();
 }

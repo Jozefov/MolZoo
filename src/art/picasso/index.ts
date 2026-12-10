@@ -18,6 +18,16 @@ export const picassoStyle: ArtStyle = {
   technique: 'Synthetic Cubism 3D collage: exploded intersecting terracotta, cobalt and vintage newsprint planes sliced by charcoal construction vectors and guitar strings.',
   mesh: 'faceted',
   painterArt: 'picasso',
+  palette: {
+    colors: [[0.76, 0.28, 0.16], [0.16, 0.34, 0.66]],
+    presets: [
+      ['Terracotta & Cobalt', '#c24729', '#2957a8'],
+      ['Blue Period', '#1d4c8a', '#6ea3cc'],
+      ['Rose Period', '#d96b6b', '#d9a459'],
+      ['Guernica', '#404247', '#b8b3a6'],
+      ['Mediterranean', '#e08926', '#1c7a7a'],
+    ],
+  },
   deformable: true,
   deformLabel: 'Viewpoints',
   deformHint: 'Off at 0. Move the slider to turn each ring and chemical group as if drawn from a different position.',
@@ -47,8 +57,8 @@ vec3 shadeSurface(Surface s){
       return lin(mix(paper, vec3(0.16, 0.14, 0.12), inkMask * 0.72));
     }
     vec3 col = s.ss > 3.5
-      ? mix(vec3(0.12, 0.26, 0.56), vec3(0.36, 0.58, 0.82), tone)
-      : mix(vec3(0.76, 0.28, 0.16), vec3(0.94, 0.74, 0.28), tone);
+      ? mix(uColB * 0.75, mix(uColB, vec3(0.75, 0.86, 0.96), 0.45), tone)
+      : mix(uColA, mix(uColA, vec3(0.96, 0.82, 0.34), 0.52), tone);
     return lin(col) * (0.72 + 0.34 * halfLambert(s.n));
   }
   // broad cubist planes: each 1.5-residue chunk of each ribbon face is split diagonally into two flat planes
@@ -102,12 +112,12 @@ vec3 shadeSurface(Surface s){
     ...baseInk,
     color: [0.02, 0.02, 0.02],
     color2: [0.02, 0.02, 0.02],
-    width: 2.5,
-    widthVar: 0.3,
+    width: 1.25,
+    widthVar: 0.15,
     breaks: 0.0,
-    crease: 1.3,
-    creaseAll: true,
-    softness: 0.4,
+    crease: 0.75,
+    creaseAll: false,
+    softness: 0.25,
     frequency: 0.6,
   },
 };

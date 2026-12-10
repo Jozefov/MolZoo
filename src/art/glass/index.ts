@@ -9,7 +9,7 @@ export const glassStyle: ArtStyle = {
   technique: 'Tinted blown glass: rings and heteroatoms take colour A, aliphatic chains colour B; colour deepens with glass thickness with refracted see-through layers and studio highlights.',
   mesh: 'smooth',
   molecule: { atomScale: 1.15, bondScale: 1.15, sphereLat: 18, sphereLon: 26, bondSegs: 18, aromaticRings: true },
-  glass: { colors: [[0.95, 0.36, 0.74], [0.47, 0.38, 0.95]], density: 1.45, refraction: 14 },
+  glass: { colors: [[0.95, 0.36, 0.74], [0.47, 0.38, 0.95]], density: 1.38, refraction: 18 },
   art: {
     note: 'hand-blown Murano glass: bonds dissolve into a single continuous molten dichroic glass sculpture.',
     surface: { sigma: 0.78, iso: 0.26, spacing: 0.20, maxPoints: 2.0e6, bondBridges: true, swellHetero: 1.28, irregular: 0.24 },
