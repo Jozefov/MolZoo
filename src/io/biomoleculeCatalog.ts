@@ -406,12 +406,15 @@ export interface ExtraBioSample {
 /** Curated live-fetch biomolecular examples (fetched on-demand from RCSB PDB or AlphaFold DB). */
 export const EXTRA_BIO_SAMPLES: ExtraBioSample[] = [
   // ---- MORE PROTEINS & ENZYMES (Live RCSB PDB / AlphaFold DB) ----
+  { id: 'pdb-1bg2', label: 'Kinesin-1 Motor Domain (1BG2 · + ADP)', shortName: 'Kinesin Motor', modality: 'protein', source: 'pdb', accession: '1BG2', tag: 'Molecular Motor' },
+  { id: 'pdb-1vom', label: 'Myosin II Motor Domain (1VOM · 730 aa)', shortName: 'Myosin Motor', modality: 'protein', source: 'pdb', accession: '1VOM', tag: 'Molecular Motor' },
+  { id: 'pdb-2rh1', label: 'Beta2-Adrenergic GPCR (2RH1 · 7-TM)', shortName: 'GPCR 7-TM', modality: 'protein', source: 'pdb', accession: '2RH1', tag: 'Membrane GPCR' },
   { id: 'pdb-1lyz', label: 'Lysozyme (1LYZ · 129 aa enzyme)', shortName: 'Lysozyme', modality: 'protein', source: 'pdb', accession: '1LYZ', tag: 'Hydrolase' },
   { id: 'pdb-1mbn', label: 'Myoglobin (1MBN · 153 aa globin)', shortName: 'Myoglobin', modality: 'protein', source: 'pdb', accession: '1MBN', tag: 'All-alpha' },
   { id: 'pdb-1crn', label: 'Crambin (1CRN · 0.54 A seed protein)', shortName: 'Crambin', modality: 'protein', source: 'pdb', accession: '1CRN', tag: 'Ultra-high res' },
   { id: 'pdb-4ake', label: 'Adenylate Kinase (4AKE · open fold)', shortName: 'AdK Kinase', modality: 'protein', source: 'pdb', accession: '4AKE', tag: 'Kinase' },
   { id: 'af-p01308', label: 'Human Insulin (AlphaFold P01308)', shortName: 'Insulin (AF)', modality: 'protein', source: 'alphafold', accession: 'P01308', tag: 'AlphaFold pLDDT' },
-  { id: 'af-p00533', label: 'Human EGFR Receptor (AlphaFold P00533)', shortName: 'EGFR (AF)', modality: 'protein', source: 'alphafold', accession: 'P00533', tag: 'AlphaFold pLDDT' },
+  { id: 'af-p00533', label: 'Human EGFR Receptor (AlphaFold P00533 · 1210 aa)', shortName: 'EGFR (AF)', modality: 'protein', source: 'alphafold', accession: 'P00533', tag: 'AlphaFold pLDDT' },
   { id: 'af-p69905', label: 'Hemoglobin Alpha (AlphaFold P69905)', shortName: 'HBA1 (AF)', modality: 'protein', source: 'alphafold', accession: 'P69905', tag: 'AlphaFold pLDDT' },
   { id: 'af-p01112', label: 'Human HRAS GTPase (AlphaFold P01112)', shortName: 'HRAS (AF)', modality: 'protein', source: 'alphafold', accession: 'P01112', tag: 'AlphaFold pLDDT' },
 
@@ -425,6 +428,10 @@ export const EXTRA_BIO_SAMPLES: ExtraBioSample[] = [
   { id: 'pdb-2a43', label: 'Viral RNA Pseudoknot (2A43)', shortName: 'Pseudoknot', modality: 'nucleic', nucleicType: 'rna', source: 'pdb', accession: '2A43', tag: 'Pseudoknot' },
 
   // ---- MORE BIOMOLECULAR COMPLEXES (Live RCSB PDB) ----
+  { id: 'pdb-1bmf', label: 'F1-ATPase Rotary Motor (1BMF · 7 chains)', shortName: 'F1-ATPase', modality: 'complex', source: 'pdb', accession: '1BMF', tag: 'Rotary Motor' },
+  { id: 'pdb-1got', label: 'G-Protein Trimeric WD40 Propeller (1GOT)', shortName: 'G-Protein', modality: 'complex', source: 'pdb', accession: '1GOT', tag: 'WD40 Propeller' },
+  { id: 'pdb-1k4c', label: 'KcsA K+ Channel Tetramer (1K4C · Bio Assembly)', shortName: 'K+ Channel', modality: 'complex', source: 'pdb', accession: '1K4C', bioAssembly: true, tag: 'Ion Channel' },
+  { id: 'pdb-1aon', label: 'GroEL-GroES Chaperonin (1AON · 21 chains)', shortName: 'GroEL-GroES', modality: 'complex', source: 'pdb', accession: '1AON', tag: 'Mega-Chaperonin' },
   { id: 'pdb-1iep', label: 'Abl Kinase + Imatinib / Gleevec (1IEP)', shortName: 'Kinase+Gleevec', modality: 'complex', source: 'pdb', accession: '1IEP', tag: 'Kinase + Drug' },
   { id: 'pdb-3mxf', label: 'BRD4 Bromodomain + JQ1 (3MXF)', shortName: 'BRD4+JQ1', modality: 'complex', source: 'pdb', accession: '3MXF', tag: 'Epigenetic Drug' },
   { id: 'pdb-5ggs', label: 'PD-1 + Pembrolizumab Fab (5GGS)', shortName: 'PD-1+Antibody', modality: 'complex', source: 'pdb', accession: '5GGS', tag: 'Immunotherapy' },

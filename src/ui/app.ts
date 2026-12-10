@@ -363,7 +363,7 @@ export class App {
         'optgroup',
         { label: 'More Proteins (live RCSB / AlphaFold fetch)' },
         ...extraBioSamplesForModality('protein').map((s) =>
-          h('option', { value: s.source === 'alphafold' ? `af:${s.accession}` : `pdb:${s.accession}` }, s.label),
+          h('option', { value: s.source === 'alphafold' ? `af:${s.accession}` : `${s.bioAssembly ? 'pdbasm' : 'pdb'}:${s.accession}` }, s.label),
         ),
       ),
     ) as HTMLSelectElement;
@@ -451,7 +451,9 @@ export class App {
       h(
         'optgroup',
         { label: 'More Iconic Complexes (live RCSB fetch)' },
-        ...extraBioSamplesForModality('complex').map((s) => h('option', { value: `pdb:${s.accession}` }, s.label)),
+        ...extraBioSamplesForModality('complex').map((s) =>
+          h('option', { value: `${s.bioAssembly ? 'pdbasm' : 'pdb'}:${s.accession}` }, s.label),
+        ),
       ),
     ) as HTMLSelectElement;
     cxGallerySel.addEventListener('change', () => {
