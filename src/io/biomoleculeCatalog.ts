@@ -391,6 +391,53 @@ export const CURATED_BIO_SAMPLES: BioSampleEntry[] = [
   },
 ];
 
+export interface ExtraBioSample {
+  id: string;
+  label: string;
+  shortName: string;
+  modality: Exclude<Modality, 'small-molecule'>;
+  nucleicType?: 'dna' | 'rna';
+  source: 'pdb' | 'alphafold';
+  accession: string;
+  bioAssembly?: boolean;
+  tag: string;
+}
+
+/** Curated live-fetch biomolecular examples (fetched on-demand from RCSB PDB or AlphaFold DB). */
+export const EXTRA_BIO_SAMPLES: ExtraBioSample[] = [
+  // ---- MORE PROTEINS & ENZYMES (Live RCSB PDB / AlphaFold DB) ----
+  { id: 'pdb-1lyz', label: 'Lysozyme (1LYZ · 129 aa enzyme)', shortName: 'Lysozyme', modality: 'protein', source: 'pdb', accession: '1LYZ', tag: 'Hydrolase' },
+  { id: 'pdb-1mbn', label: 'Myoglobin (1MBN · 153 aa globin)', shortName: 'Myoglobin', modality: 'protein', source: 'pdb', accession: '1MBN', tag: 'All-alpha' },
+  { id: 'pdb-1crn', label: 'Crambin (1CRN · 0.54 A seed protein)', shortName: 'Crambin', modality: 'protein', source: 'pdb', accession: '1CRN', tag: 'Ultra-high res' },
+  { id: 'pdb-4ake', label: 'Adenylate Kinase (4AKE · open fold)', shortName: 'AdK Kinase', modality: 'protein', source: 'pdb', accession: '4AKE', tag: 'Kinase' },
+  { id: 'af-p01308', label: 'Human Insulin (AlphaFold P01308)', shortName: 'Insulin (AF)', modality: 'protein', source: 'alphafold', accession: 'P01308', tag: 'AlphaFold pLDDT' },
+  { id: 'af-p00533', label: 'Human EGFR Receptor (AlphaFold P00533)', shortName: 'EGFR (AF)', modality: 'protein', source: 'alphafold', accession: 'P00533', tag: 'AlphaFold pLDDT' },
+  { id: 'af-p69905', label: 'Hemoglobin Alpha (AlphaFold P69905)', shortName: 'HBA1 (AF)', modality: 'protein', source: 'alphafold', accession: 'P69905', tag: 'AlphaFold pLDDT' },
+  { id: 'af-p01112', label: 'Human HRAS GTPase (AlphaFold P01112)', shortName: 'HRAS (AF)', modality: 'protein', source: 'alphafold', accession: 'P01112', tag: 'AlphaFold pLDDT' },
+
+  // ---- MORE DNA & RNA (Live RCSB PDB) ----
+  { id: 'pdb-1ana', label: 'A-Form DNA Helix (1ANA · 8 bp)', shortName: 'A-DNA', modality: 'nucleic', nucleicType: 'dna', source: 'pdb', accession: '1ANA', tag: 'A-DNA' },
+  { id: 'pdb-1dcw', label: 'DNA Holliday Junction (1DCW · 4-way)', shortName: 'Holliday Jct', modality: 'nucleic', nucleicType: 'dna', source: 'pdb', accession: '1DCW', tag: '4-Way DNA' },
+  { id: 'pdb-1fq2', label: 'DNA-RNA Hybrid Duplex (1FQ2)', shortName: 'DNA-RNA Hybrid', modality: 'nucleic', nucleicType: 'dna', source: 'pdb', accession: '1FQ2', tag: 'Hybrid' },
+  { id: 'pdb-1anr', label: 'HIV-1 TAR Stem-Loop RNA (1ANR)', shortName: 'HIV TAR RNA', modality: 'nucleic', nucleicType: 'rna', source: 'pdb', accession: '1ANR', tag: 'Viral RNA' },
+  { id: 'pdb-1m5k', label: 'Hairpin Ribozyme (1M5K · catalytic RNA)', shortName: 'Hairpin Ribo', modality: 'nucleic', nucleicType: 'rna', source: 'pdb', accession: '1M5K', tag: 'Ribozyme' },
+  { id: 'pdb-1y26', label: 'Guanine Riboswitch (1Y26 · RNA + HPA)', shortName: 'Guanine Ribo', modality: 'nucleic', nucleicType: 'rna', source: 'pdb', accession: '1Y26', tag: 'Riboswitch' },
+  { id: 'pdb-2a43', label: 'Viral RNA Pseudoknot (2A43)', shortName: 'Pseudoknot', modality: 'nucleic', nucleicType: 'rna', source: 'pdb', accession: '2A43', tag: 'Pseudoknot' },
+
+  // ---- MORE BIOMOLECULAR COMPLEXES (Live RCSB PDB) ----
+  { id: 'pdb-1iep', label: 'Abl Kinase + Imatinib / Gleevec (1IEP)', shortName: 'Kinase+Gleevec', modality: 'complex', source: 'pdb', accession: '1IEP', tag: 'Kinase + Drug' },
+  { id: 'pdb-3mxf', label: 'BRD4 Bromodomain + JQ1 (3MXF)', shortName: 'BRD4+JQ1', modality: 'complex', source: 'pdb', accession: '3MXF', tag: 'Epigenetic Drug' },
+  { id: 'pdb-5ggs', label: 'PD-1 + Pembrolizumab Fab (5GGS)', shortName: 'PD-1+Antibody', modality: 'complex', source: 'pdb', accession: '5GGS', tag: 'Immunotherapy' },
+  { id: 'pdb-6m0j', label: 'SARS-CoV-2 RBD + Human ACE2 (6M0J)', shortName: 'Spike+ACE2', modality: 'complex', source: 'pdb', accession: '6M0J', tag: 'Virus + Receptor' },
+  { id: 'pdb-1tup', label: 'p53 Tumor Suppressor + DNA (1TUP)', shortName: 'p53+DNA', modality: 'complex', source: 'pdb', accession: '1TUP', tag: 'Protein + DNA' },
+  { id: 'pdb-1aoi', label: 'Nucleosome Core Histones + DNA (1AOI)', shortName: 'Nucleosome', modality: 'complex', source: 'pdb', accession: '1AOI', tag: 'Chromatin' },
+  { id: 'pdb-1a02', label: 'NFAT + Fos-Jun + DNA (1A02)', shortName: 'TF + DNA', modality: 'complex', source: 'pdb', accession: '1A02', tag: 'Transcription' },
+];
+
 export function samplesForModality(modality: Modality): BioSampleEntry[] {
   return CURATED_BIO_SAMPLES.filter((s) => s.modality === modality);
+}
+
+export function extraBioSamplesForModality(modality: Exclude<Modality, 'small-molecule'>): ExtraBioSample[] {
+  return EXTRA_BIO_SAMPLES.filter((s) => s.modality === modality);
 }

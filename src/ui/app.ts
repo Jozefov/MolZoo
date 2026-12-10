@@ -5,6 +5,7 @@ import {
   BioSampleEntry,
   ComplexMixPreset,
   CURATED_BIO_SAMPLES,
+  extraBioSamplesForModality,
   MODALITY_THEMES,
   samplesForModality,
 } from '../io/biomoleculeCatalog';
@@ -124,6 +125,7 @@ export class App {
   private suggestTimer = 0;
   private openDrawer: (focusSection?: string) => void = () => {};
   private closeDrawer: () => void = () => {};
+  private syncDrawerDbTab: (mod: Modality) => void = () => {};
   zoo!: ZooView;
 
   private guard() {
@@ -245,90 +247,217 @@ export class App {
     });
     els.overlayLigFile = overlayLigFile;
 
-    // RCSB PDB live lookup (4-char PDB ID or keyword search) + Biological Assembly toggle
-    const pdbInput = h('input', {
-      class: 'grow',
-      placeholder: 'PDB ID (1TIM, 1HSG, 4OO8) or keyword…',
-      'aria-label': 'Search or fetch from RCSB PDB',
-    }) as HTMLInputElement;
-    const pdbAsmChk = h('input', { type: 'checkbox', id: 'pdbAsmToggle' }) as HTMLInputElement;
-    const pdbBtn = h('button', {}, 'RCSB PDB');
-    const pdbHitsBox = h('div', { class: 'pdb-hits hidden' });
-    const doPdb = async () => {
-      const q = pdbInput.value.trim();
-      if (!q) return;
-      pdbHitsBox.classList.add('hidden');
-      if (looksLikePdbId(q)) {
-        await this.fetchRCSB(q, pdbAsmChk.checked);
-      } else if (looksLikeUniProtId(q)) {
-        await this.fetchAlphaFold(q);
-      } else {
-        this.showStatus(`Searching RCSB PDB for "${q}"…`);
-        try {
-          const hits = await searchRCSB(q, 6);
-          if (hits.length === 0) {
-            this.showError(`No RCSB PDB structures found for "${q}".`);
-          } else {
-            pdbHitsBox.replaceChildren(
-              ...hits.map((hit) => {
-                const meta = [hit.method, hit.resolution ? `${hit.resolution.toFixed(1)} A` : ''].filter(Boolean).join(' · ');
-                const row = h(
-                  'button',
-                  { type: 'button', class: 'pdb-hit' },
-                  h('span', { class: 'pdb-hit-id' }, hit.pdbId),
-                  h('span', { class: 'pdb-hit-title' }, hit.title.length > 56 ? hit.title.slice(0, 55) + '…' : hit.title),
-                  ...(meta ? [h('span', { class: 'pdb-hit-meta' }, meta)] : []),
-                );
-                row.addEventListener('click', () => {
-                  pdbInput.value = hit.pdbId;
-                  pdbHitsBox.classList.add('hidden');
-                  void this.fetchRCSB(hit.pdbId, pdbAsmChk.checked);
-                });
-                return row;
-              }),
-            );
-            pdbHitsBox.classList.remove('hidden');
+    // Reusable RCSB PDB live lookup helper (4-char PDB ID, UniProt ID, or keyword search with clickable hits)
+    const makeRcsbLookup = (
+      placeholder: string,
+      ariaLabel: string,
+      opts: { withAssemblyToggle?: boolean; defaultAssembly?: boolean } = {},
+    ) => {
+      const input = h('input', { class: 'grow', placeholder, 'aria-label': ariaLabel }) as HTMLInputElement;
+      const btn = h('button', { type: 'button' }, 'RCSB PDB');
+      const hitsBox = h('div', { class: 'pdb-hits hidden' });
+      const asmChk = opts.withAssemblyToggle
+        ? (h('input', { type: 'checkbox', ...(opts.defaultAssembly ? { checked: 'true' } : {}) }) as HTMLInputElement)
+        : null;
+      const useAsm = () => (asmChk ? asmChk.checked : !!opts.defaultAssembly);
+      const run = async () => {
+        const q = input.value.trim();
+        if (!q) return;
+        hitsBox.classList.add('hidden');
+        if (looksLikePdbId(q)) {
+          await this.fetchRCSB(q, useAsm());
+        } else if (looksLikeUniProtId(q)) {
+          await this.fetchAlphaFold(q);
+        } else {
+          this.showStatus(`Searching RCSB PDB for "${q}"…`);
+          try {
+            const hits = await searchRCSB(q, 6);
+            if (hits.length === 0) {
+              this.showError(`No RCSB PDB structures found for "${q}".`);
+            } else {
+              hitsBox.replaceChildren(
+                ...hits.map((hit) => {
+                  const meta = [hit.method, hit.resolution ? `${hit.resolution.toFixed(1)} A` : ''].filter(Boolean).join(' · ');
+                  const row = h(
+                    'button',
+                    { type: 'button', class: 'pdb-hit' },
+                    h('span', { class: 'pdb-hit-id' }, hit.pdbId),
+                    h('span', { class: 'pdb-hit-title' }, hit.title.length > 56 ? hit.title.slice(0, 55) + '…' : hit.title),
+                    ...(meta ? [h('span', { class: 'pdb-hit-meta' }, meta)] : []),
+                  );
+                  row.addEventListener('click', () => {
+                    input.value = hit.pdbId;
+                    hitsBox.classList.add('hidden');
+                    void this.fetchRCSB(hit.pdbId, useAsm());
+                  });
+                  return row;
+                }),
+              );
+              hitsBox.classList.remove('hidden');
+            }
+          } catch (e) {
+            this.showError((e as Error).message);
+          } finally {
+            this.showStatus('');
           }
-        } catch (e) {
-          this.showError((e as Error).message);
-        } finally {
-          this.showStatus('');
         }
-      }
+      };
+      btn.addEventListener('click', () => void run());
+      input.addEventListener('keydown', (e) => e.key === 'Enter' && void run());
+      return { input, btn, hitsBox, asmChk };
     };
-    pdbBtn.addEventListener('click', () => void doPdb());
-    pdbInput.addEventListener('keydown', (e) => e.key === 'Enter' && void doPdb());
-    els.pdbInput = pdbInput;
-    els.pdbAsmChk = pdbAsmChk;
 
-    // AlphaFold DB live UniProt lookup (dynamically resolves latest v6 mmCIF + pLDDT!)
+    const loadBioSelectValue = (val: string) => {
+      if (!val) return;
+      if (val.startsWith('bio:')) void this.loadBioSample(val.slice(4));
+      else if (val.startsWith('pdb:')) void this.fetchRCSB(val.slice(4), false);
+      else if (val.startsWith('pdbasm:')) void this.fetchRCSB(val.slice(7), true);
+      else if (val.startsWith('af:')) void this.fetchAlphaFold(val.slice(3));
+    };
+
+    // ---- 1) PROTEINS & ENZYMES DATABASE + CURATED GALLERY ----
+    const protPdb = makeRcsbLookup('PDB ID (1LYZ, 1TIM) or protein name…', 'Search Proteins in RCSB PDB', { withAssemblyToggle: true });
+    els.pdbInput = protPdb.input;
+    els.pdbAsmChk = protPdb.asmChk!;
+
     const afInput = h('input', {
       class: 'grow',
-      placeholder: 'UniProt ID (P04637, P01308, P69905)…',
+      placeholder: 'UniProt ID (P04637, P01308, P00533)…',
       'aria-label': 'Fetch AlphaFold structure by UniProt ID',
     }) as HTMLInputElement;
-    const afBtn = h('button', {}, 'AlphaFold');
+    const afBtn = h('button', { type: 'button' }, 'AlphaFold');
     const doAF = () => void this.fetchAlphaFold(afInput.value);
     afBtn.addEventListener('click', doAF);
     afInput.addEventListener('keydown', (e) => e.key === 'Enter' && doAF());
-    const afQuick = h(
+    els.afInput = afInput;
+
+    const protQuick = h(
       'div',
       { class: 'chips' },
       ...[
-        ['P04637', 'p53'],
-        ['P01308', 'Insulin'],
-        ['P69905', 'Hemoglobin α'],
-        ['P00533', 'EGFR'],
-      ].map(([acc, lbl]) => {
-        const b = h('button', { class: 'chip', type: 'button', title: `Fetch AlphaFold DB ${acc}` }, `${lbl} (${acc})`);
-        b.addEventListener('click', () => {
-          afInput.value = acc;
-          void this.fetchAlphaFold(acc);
-        });
+        { label: 'TIM Barrel', action: () => void this.loadBioSample('1tim') },
+        { label: 'Ubiquitin', action: () => void this.loadBioSample('1ubq') },
+        { label: 'GFP Barrel', action: () => void this.loadBioSample('1ema') },
+        { label: 'Lysozyme (1LYZ)', action: () => void this.fetchRCSB('1LYZ', false) },
+        { label: 'Myoglobin (1MBN)', action: () => void this.fetchRCSB('1MBN', false) },
+        { label: 'Insulin (AF)', action: () => { afInput.value = 'P01308'; void this.fetchAlphaFold('P01308'); } },
+        { label: 'p53 (AF)', action: () => { afInput.value = 'P04637'; void this.fetchAlphaFold('P04637'); } },
+        { label: 'EGFR (AF)', action: () => { afInput.value = 'P00533'; void this.fetchAlphaFold('P00533'); } },
+      ].map((c) => {
+        const b = h('button', { class: 'chip', type: 'button' }, c.label);
+        b.addEventListener('click', c.action);
         return b;
       }),
     );
-    els.afInput = afInput;
+
+    const protGallerySel = h(
+      'select',
+      { 'aria-label': 'Proteins and enzymes gallery' },
+      h('option', { value: '' }, 'Proteins & enzymes gallery…'),
+      h(
+        'optgroup',
+        { label: 'Bundled 3D Proteins (instant)' },
+        ...samplesForModality('protein').map((s) => h('option', { value: `bio:${s.id}` }, `${s.name} · ${s.tag}`)),
+      ),
+      h(
+        'optgroup',
+        { label: 'More Proteins (live RCSB / AlphaFold fetch)' },
+        ...extraBioSamplesForModality('protein').map((s) =>
+          h('option', { value: s.source === 'alphafold' ? `af:${s.accession}` : `pdb:${s.accession}` }, s.label),
+        ),
+      ),
+    ) as HTMLSelectElement;
+    protGallerySel.addEventListener('change', () => {
+      loadBioSelectValue(protGallerySel.value);
+      protGallerySel.value = '';
+    });
+
+    // ---- 2) DNA & RNA DATABASE + CURATED GALLERY ----
+    const naPdb = makeRcsbLookup('PDB ID (1BNA, 1DCG, 2OEU) or RNA/DNA keyword…', 'Search DNA and RNA in RCSB PDB');
+    els.naPdbInput = naPdb.input;
+
+    const naQuick = h(
+      'div',
+      { class: 'chips' },
+      ...[
+        { label: 'B-DNA (1BNA)', action: () => void this.loadBioSample('1bna') },
+        { label: 'Z-DNA (1DCG)', action: () => void this.loadBioSample('1dcg') },
+        { label: 'G-Quad (1KF1)', action: () => void this.loadBioSample('1kf1') },
+        { label: 'tRNA (1EHZ)', action: () => void this.loadBioSample('1ehz') },
+        { label: 'Riboswitch (2GIS)', action: () => void this.loadBioSample('2gis') },
+        { label: 'Ribozyme (2OEU)', action: () => void this.loadBioSample('2oeu') },
+        { label: 'A-DNA (1ANA)', action: () => void this.fetchRCSB('1ANA', false) },
+        { label: 'HIV TAR RNA', action: () => void this.fetchRCSB('1ANR', false) },
+      ].map((c) => {
+        const b = h('button', { class: 'chip', type: 'button' }, c.label);
+        b.addEventListener('click', c.action);
+        return b;
+      }),
+    );
+
+    const bundledDna = samplesForModality('nucleic').filter((s) => s.nucleicType === 'dna');
+    const bundledRna = samplesForModality('nucleic').filter((s) => s.nucleicType === 'rna');
+    const extraDna = extraBioSamplesForModality('nucleic').filter((s) => s.nucleicType === 'dna');
+    const extraRna = extraBioSamplesForModality('nucleic').filter((s) => s.nucleicType === 'rna');
+    const naGallerySel = h(
+      'select',
+      { 'aria-label': 'DNA and RNA gallery' },
+      h('option', { value: '' }, 'DNA & RNA gallery…'),
+      h('optgroup', { label: 'Bundled 3D DNA Folds (instant)' }, ...bundledDna.map((s) => h('option', { value: `bio:${s.id}` }, `${s.name} · ${s.tag}`))),
+      h('optgroup', { label: 'Bundled 3D RNA Folds (instant)' }, ...bundledRna.map((s) => h('option', { value: `bio:${s.id}` }, `${s.name} · ${s.tag}`))),
+      h('optgroup', { label: 'More DNA (live RCSB fetch)' }, ...extraDna.map((s) => h('option', { value: `pdb:${s.accession}` }, s.label))),
+      h('optgroup', { label: 'More RNA (live RCSB fetch)' }, ...extraRna.map((s) => h('option', { value: `pdb:${s.accession}` }, s.label))),
+    ) as HTMLSelectElement;
+    naGallerySel.addEventListener('change', () => {
+      loadBioSelectValue(naGallerySel.value);
+      naGallerySel.value = '';
+    });
+
+    // ---- 3) BIOMOLECULAR COMPLEXES DATABASE + CURATED GALLERY ----
+    const cxPdb = makeRcsbLookup('PDB ID (1HSG, 4OO8, 5GGS) or complex keyword…', 'Search Biomolecular Complexes in RCSB PDB', {
+      withAssemblyToggle: true,
+      defaultAssembly: false,
+    });
+    els.cxPdbInput = cxPdb.input;
+
+    const cxQuick = h(
+      'div',
+      { class: 'chips' },
+      ...[
+        { label: 'HIV Protease+Drug', action: () => void this.loadBioSample('1hsg') },
+        { label: 'Zinc Finger+DNA', action: () => void this.loadBioSample('1zaa') },
+        { label: 'CRISPR-Cas9', action: () => void this.loadBioSample('4oo8') },
+        { label: 'Antibody (7E23)', action: () => void this.loadBioSample('7e23') },
+        { label: 'PROTAC (5T35)', action: () => void this.loadBioSample('5t35') },
+        { label: 'Kinase+Gleevec', action: () => void this.fetchRCSB('1IEP', false) },
+        { label: 'Spike+ACE2', action: () => void this.fetchRCSB('6M0J', false) },
+        { label: 'Nucleosome', action: () => void this.fetchRCSB('1AOI', false) },
+      ].map((c) => {
+        const b = h('button', { class: 'chip', type: 'button' }, c.label);
+        b.addEventListener('click', c.action);
+        return b;
+      }),
+    );
+
+    const cxGallerySel = h(
+      'select',
+      { 'aria-label': 'Biomolecular complexes gallery' },
+      h('option', { value: '' }, 'Biomolecular complexes gallery…'),
+      h(
+        'optgroup',
+        { label: 'Bundled 3D Complexes (instant)' },
+        ...samplesForModality('complex').map((s) => h('option', { value: `bio:${s.id}` }, `${s.name} · ${s.tag}`)),
+      ),
+      h(
+        'optgroup',
+        { label: 'More Iconic Complexes (live RCSB fetch)' },
+        ...extraBioSamplesForModality('complex').map((s) => h('option', { value: `pdb:${s.accession}` }, s.label)),
+      ),
+    ) as HTMLSelectElement;
+    cxGallerySel.addEventListener('change', () => {
+      loadBioSelectValue(cxGallerySel.value);
+      cxGallerySel.value = '';
+    });
 
     // Biomolecular Chains, Ligands & Binding Pockets Studio section (inside drawer!)
     const chainsStudioList = h('div', { class: 'entity-list' });
@@ -614,6 +743,78 @@ export class App {
     const closeBtn = h('button', { class: 'round', 'aria-label': 'Close' }, '×');
     const scrim = h('div', { class: 'scrim hidden' });
 
+    // Modality-aware Databases & Curated Galleries switcher inside the Studio Drawer
+    const dbTabs = h('div', { class: 'db-tabs', role: 'tablist', 'aria-label': 'Database modality' });
+    const dbPaneSmall = h(
+      'div',
+      { class: 'db-pane', 'data-db-mod': 'small-molecule' },
+      h('h3', { class: 'db-sub' }, 'PubChem'),
+      h('div', { class: 'row nowrap' }, pubchemInput, pubchemList, pubchemBtn),
+      h('h3', { class: 'db-sub' }, 'Natural Products'),
+      h('div', { class: 'row nowrap' }, npInput, npBtn),
+      npQuick,
+      sampleSel,
+    );
+    const dbPaneProt = h(
+      'div',
+      { class: 'db-pane hidden', 'data-db-mod': 'protein' },
+      h('h3', { class: 'db-sub' }, 'RCSB PDB'),
+      h('div', { class: 'row nowrap' }, protPdb.input, protPdb.btn),
+      h('label', { class: 'check' }, protPdb.asmChk!, ' Prefer Biological Assembly'),
+      protPdb.hitsBox,
+      h('h3', { class: 'db-sub' }, 'AlphaFold DB (pLDDT)'),
+      h('div', { class: 'row nowrap' }, afInput, afBtn),
+      protQuick,
+      protGallerySel,
+    );
+    const dbPaneNucleic = h(
+      'div',
+      { class: 'db-pane hidden', 'data-db-mod': 'nucleic' },
+      h('h3', { class: 'db-sub' }, 'RCSB PDB (DNA & RNA)'),
+      h('div', { class: 'row nowrap' }, naPdb.input, naPdb.btn),
+      naPdb.hitsBox,
+      naQuick,
+      naGallerySel,
+    );
+    const dbPaneComplex = h(
+      'div',
+      { class: 'db-pane hidden', 'data-db-mod': 'complex' },
+      h('h3', { class: 'db-sub' }, 'RCSB PDB (Complexes)'),
+      h('div', { class: 'row nowrap' }, cxPdb.input, cxPdb.btn),
+      h('label', { class: 'check' }, cxPdb.asmChk!, ' Prefer Biological Assembly'),
+      cxPdb.hitsBox,
+      cxQuick,
+      cxGallerySel,
+    );
+    const dbPanes: Record<Modality, HTMLElement> = {
+      'small-molecule': dbPaneSmall,
+      protein: dbPaneProt,
+      nucleic: dbPaneNucleic,
+      complex: dbPaneComplex,
+    };
+    const setDrawerDbMod = (mod: Modality) => {
+      dbTabs.querySelectorAll<HTMLButtonElement>('button[data-db-mod]').forEach((b) => {
+        b.setAttribute('aria-selected', String(b.dataset.dbMod === mod));
+      });
+      for (const [k, pane] of Object.entries(dbPanes)) {
+        pane.classList.toggle('hidden', k !== mod);
+      }
+    };
+    for (const mod of ['small-molecule', 'protein', 'nucleic', 'complex'] as Modality[]) {
+      const th = MODALITY_THEMES[mod];
+      const tb = h(
+        'button',
+        { type: 'button', role: 'tab', class: 'db-tab', 'data-db-mod': mod, 'aria-selected': String(mod === this.activeModality) },
+        th.shortLabel,
+      );
+      tb.style.setProperty('--tab-accent', th.accent);
+      tb.style.setProperty('--tab-tint', th.tint);
+      tb.addEventListener('click', () => setDrawerDbMod(mod));
+      dbTabs.append(tb);
+    }
+    els.dbTabs = dbTabs;
+    this.syncDrawerDbTab = setDrawerDbMod;
+
     const drawer = h(
       'aside',
       { class: 'drawer', 'aria-label': 'More', inert: '' },
@@ -622,21 +823,12 @@ export class App {
       h(
         'section',
         { id: 'bioDbSec' },
-        h('h2', {}, 'Proteins, DNA & Complexes (RCSB PDB / AlphaFold)'),
-        h('div', { class: 'row nowrap' }, pdbInput, pdbBtn),
-        h('label', { class: 'check' }, pdbAsmChk, ' Prefer Biological Assembly (quaternary complex)'),
-        pdbHitsBox,
-        h('div', { class: 'row nowrap' }, afInput, afBtn),
-        afQuick,
-      ),
-      h(
-        'section',
-        {},
-        h('h2', {}, 'Small Molecules (PubChem & Natural Products)'),
-        h('div', { class: 'row nowrap' }, pubchemInput, pubchemList, pubchemBtn),
-        h('div', { class: 'row nowrap' }, npInput, npBtn),
-        npQuick,
-        sampleSel,
+        h('h2', {}, 'Databases & Galleries'),
+        dbTabs,
+        dbPaneSmall,
+        dbPaneProt,
+        dbPaneNucleic,
+        dbPaneComplex,
       ),
       h(
         'section',
@@ -658,19 +850,28 @@ export class App {
       moreBtn.setAttribute('aria-expanded', String(open));
     };
     this.openDrawer = (focusSection?: string) => {
+      setDrawerDbMod(this.activeModality);
       setDrawer(true);
       setTimeout(() => {
         if (focusSection === 'chains') {
           chainsStudioSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
         } else if (this.activeModality === 'small-molecule') {
           pubchemInput.focus();
+        } else if (this.activeModality === 'protein') {
+          protPdb.input.focus();
+        } else if (this.activeModality === 'nucleic') {
+          naPdb.input.focus();
         } else {
-          pdbInput.focus();
+          cxPdb.input.focus();
         }
       }, 120);
     };
     this.closeDrawer = () => setDrawer(false);
-    moreBtn.addEventListener('click', () => setDrawer(!drawer.classList.contains('open')));
+    moreBtn.addEventListener('click', () => {
+      const opening = !drawer.classList.contains('open');
+      if (opening) setDrawerDbMod(this.activeModality);
+      setDrawer(opening);
+    });
     searchBtn.addEventListener('click', () => this.openDrawer('db'));
     closeBtn.addEventListener('click', () => setDrawer(false));
     scrim.addEventListener('click', () => setDrawer(false));
@@ -872,6 +1073,7 @@ export class App {
     this.els.modalityTabs?.querySelectorAll<HTMLButtonElement>('button[data-mod]').forEach((b) => {
       b.setAttribute('aria-selected', String(b.dataset.mod === mod));
     });
+    this.syncDrawerDbTab(mod);
   }
 
   async switchModality(mod: Modality) {
