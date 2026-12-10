@@ -156,7 +156,7 @@ export function buildMacroFrosted(baseRibbon: MeshData, motifs: MacroMotifs, see
   const icePH = new Float32Array(baseRibbon.phys);
   for (let i = 0; i < baseRibbon.vertexCount; i++) {
     iceSU[4 * i + 3] = 0;
-    icePH[4 * i] = 0.25 + 0.35 * Math.abs(baseRibbon.surf[4 * i + 2] - 0.5) * 2;
+    icePH[4 * i] = 0.42 + 0.40 * Math.abs(baseRibbon.surf[4 * i + 2] - 0.5) * 2;
   }
   const iceBody: MeshData = { ...baseRibbon, surf: iceSU, phys: icePH };
 
@@ -531,30 +531,46 @@ export function buildMacroCoral(motifs: MacroMotifs, seed: number, frameAxes: [V
   // ---- LOOPS ----
   for (const lp of motifs.loops) {
     if (lp.spine.length < 2) continue;
-    b.addTube(lp.spine.map((s) => s.pos), () => 0.56, 8, 0, b.nextPiece(), lp.entityIdx, {
+    b.addTube(lp.spine.map((s) => s.pos), () => 0.62, 8, 0, b.nextPiece(), lp.entityIdx, {
       capEnds: true,
       runXFn: () => 0.16,
       physFn: () => [0.18, 0, 0, 0],
     });
+    if (lp.spine.length >= 4 && lp.index % 2 === 0) {
+      const midSp = lp.spine[Math.floor(lp.spine.length * 0.5)];
+      const outDir = vNorm(vSub(midSp.pos, motifs.center));
+      if (lp.index % 4 === 0) addStaghorn(midSp.pos, outDir, 3.6, 0.54, lp.entityIdx, lp.index);
+      else addPolypChimney(midSp.pos, outDir, 2.0, 0.78, lp.entityIdx);
+    }
   }
 
-  // ---- DNA / RNA: Vibrant tangerine coral reef double helix + anemone & staghorn base-pairs! ----
-  for (const rl of motifs.rails) {
-    b.addTube(rl.spine.map((s) => s.pos), (_f, ang) => 0.78 * (1 + 0.14 * Math.sin(ang * 5)), 10, 0, b.nextPiece(), rl.entityIdx, {
+  // ---- DNA / RNA: Vibrant tangerine coral reef double helix + lush branching staghorn antlers, polyp chimneys & anemones! ----
+  for (let ri = 0; ri < motifs.rails.length; ri++) {
+    const rl = motifs.rails[ri];
+    b.addTube(rl.spine.map((s) => s.pos), (_f, ang) => 0.84 * (1 + 0.18 * Math.sin(ang * 5)), 10, 0, b.nextPiece(), rl.entityIdx, {
       capEnds: true,
-      runXFn: (_f, ang) => 0.10 + 0.22 * (0.5 + 0.5 * Math.sin(ang * 5)),
+      runXFn: (_f, ang) => 0.10 + 0.26 * (0.5 + 0.5 * Math.sin(ang * 5)),
       physFn: () => [0.15, 0, 0, 0],
     });
+    const rStep = Math.max(2, Math.floor(rl.spine.length / (motifs.lod < 0.6 ? 5 : 8)));
+    for (let si = 1; si < rl.spine.length - 1; si += rStep) {
+      const sp = rl.spine[si];
+      const outDir = vNorm(vAdd(vSub(sp.pos, motifs.center), vMul(sp.normal, 1.5)));
+      const kind = (ri + si) % 3;
+      if (kind === 0) addStaghorn(sp.pos, outDir, 3.8 + 1.4 * hash1(si * 13 + ri + seed), 0.58, rl.entityIdx, si);
+      else if (kind === 1) addPolypChimney(sp.pos, outDir, 2.1, 0.80, rl.entityIdx);
+      else addAnemone(vAdd(sp.pos, vMul(outDir, 0.45)), outDir, 2.25, rl.entityIdx);
+    }
   }
   const bpStep = motifs.basePairs.length > 40 ? 2 : 1;
   for (let i = 0; i < motifs.basePairs.length; i += bpStep) {
     const bp = motifs.basePairs[i];
-    b.addTube([bp.pA, bp.pB], () => 0.38, 7, 0, b.nextPiece(), bp.entityIdx, {
+    b.addTube([bp.pA, bp.pB], () => 0.42, 7, 0, b.nextPiece(), bp.entityIdx, {
       runXFn: (f) => 0.14 + 0.30 * Math.abs(f - 0.5) * 2,
       physFn: () => [0.16, 0, 0, 0],
     });
-    if (i % (bpStep * 2) === 0) addAnemone(bp.mid, bp.normal, 1.95, bp.entityIdx);
-    else addStaghorn(bp.mid, bp.normal, 2.8, 0.46, bp.entityIdx, i);
+    if (i % (bpStep * 2) === 0) addAnemone(bp.mid, bp.normal, 2.25, bp.entityIdx);
+    else addStaghorn(bp.mid, bp.normal, 3.2, 0.50, bp.entityIdx, i);
   }
 
   // Swim 2 bright Pixar Nemo clownfish cleanly around the coral fold (1.75x larger so stripes & eyes pop)!
@@ -678,21 +694,42 @@ export function buildMacroWood(motifs: MacroMotifs, seed: number): MeshData {
     });
   }
 
-  // ---- DNA / RNA: Carved honey-oak driftwood double helix + annual-ring dowels, shavings & bracket fungi! ----
-  for (const rl of motifs.rails) {
-    b.addTube(rl.spine.map((s) => s.pos), (_f, ang) => 0.78 * (1 + 0.12 * Math.sin(ang * 5)), 9, 0, b.nextPiece(), rl.entityIdx, {
+  // ---- DNA / RNA: Carved honey-oak driftwood double helix + gnarled twigs, annual-ring dowels, shavings, moss & bracket fungi! ----
+  for (let ri = 0; ri < motifs.rails.length; ri++) {
+    const rl = motifs.rails[ri];
+    b.addTube(rl.spine.map((s) => s.pos), (f, ang) => 0.86 * (1 + 0.20 * Math.sin(ang * 5 + f * 8)), 10, 0, b.nextPiece(), rl.entityIdx, {
       capEnds: true,
-      physFn: () => [0.10, 0.65, 0, 0],
+      physFn: (_f, ang) => [0.10 + 0.34 * Math.pow(0.5 - 0.5 * Math.sin(ang * 5), 2.0), 0.58, 0, 0],
     });
+    const rStep = Math.max(3, Math.floor(rl.spine.length / (motifs.lod < 0.6 ? 4 : 6)));
+    for (let si = 1; si < rl.spine.length - 1; si += rStep) {
+      const sp = rl.spine[si];
+      const outDir = vNorm(vSub(sp.pos, motifs.center));
+      if ((ri + si) % 3 === 0) {
+        // Gnarled carved branch knot/twig with saw-cut annual-ring end!
+        const twigTip = vAdd(sp.pos, vMul(outDir, 3.2));
+        b.addTube([sp.pos, twigTip], (f) => 0.52 * (1 - 0.45 * f), 7, 0, b.nextPiece(), rl.entityIdx, {
+          capEnds: true,
+          physFn: () => [0.14, 0.32, 0, 0],
+        });
+        const [uT, vT] = basisFromDir(outDir);
+        b.addLathe(twigTip, uT, vT, outDir, [[0.03, 0, 0.08, 0], [0.42, 0.06, 0.14, 1]], 10, 1, b.nextPiece(), rl.entityIdx);
+      } else if ((ri + si) % 3 === 1) {
+        addBracketFungus(vAdd(sp.pos, vMul(outDir, 0.45)), outDir, sp.tan, 3.05, rl.entityIdx);
+      } else {
+        addShaving(vAdd(sp.pos, vMul(outDir, 0.55)), outDir, sp.tan, 2.35, rl.entityIdx);
+        b.addSphere(vAdd(sp.pos, vMul(sp.binormal, 0.65)), 0.92, 6, 8, 4, b.nextPiece(), rl.entityIdx);
+      }
+    }
   }
   const bpStep = motifs.basePairs.length > 40 ? 2 : 1;
   for (let i = 0; i < motifs.basePairs.length; i += bpStep) {
     const bp = motifs.basePairs[i];
-    b.addTube([bp.pA, bp.pB], () => 0.42, 7, 0, b.nextPiece(), bp.entityIdx, {
+    b.addTube([bp.pA, bp.pB], () => 0.46, 7, 0, b.nextPiece(), bp.entityIdx, {
       physFn: () => [0.08, 0.88, 0, 0],
     });
-    if (i % (bpStep * 2) === 0) addBracketFungus(bp.mid, bp.dir, bp.normal, 2.35, bp.entityIdx);
-    else addShaving(bp.mid, bp.normal, bp.dir, 1.85, bp.entityIdx);
+    if (i % (bpStep * 2) === 0) addBracketFungus(bp.mid, bp.dir, bp.normal, 2.85, bp.entityIdx);
+    else addShaving(bp.mid, bp.normal, bp.dir, 2.15, bp.entityIdx);
   }
   void seed;
 
@@ -771,16 +808,33 @@ export function buildMacroBotanical(motifs: MacroMotifs, seed: number): MeshData
     b.addTube(lp.spine.map((s) => s.pos), () => 0.36, 7, 0, b.nextPiece(), lp.entityIdx, { capEnds: true });
   }
 
-  // ---- DNA / RNA: Blooming double-helix rose vines! ----
-  for (const rl of motifs.rails) {
-    b.addTube(rl.spine.map((s) => s.pos), () => 0.50, 8, 0, b.nextPiece(), rl.entityIdx, { capEnds: true });
+  // ---- DNA / RNA: Blooming double-helix rose vines with lush veined leaves, tendrils & big garden roses! ----
+  for (let ri = 0; ri < motifs.rails.length; ri++) {
+    const rl = motifs.rails[ri];
+    b.addTube(rl.spine.map((s) => s.pos), () => 0.62, 8, 0, b.nextPiece(), rl.entityIdx, { capEnds: true });
+    const lStep = Math.max(2, Math.floor(rl.spine.length / (motifs.lod < 0.6 ? 6 : 10)));
+    for (let si = 1; si < rl.spine.length - 1; si += lStep) {
+      const sp = rl.spine[si];
+      const outDir = vNorm(vSub(sp.pos, motifs.center));
+      if ((ri + si) % 3 === 0) {
+        addGardenRose(vAdd(sp.pos, vMul(outDir, 0.55)), outDir, 2.85, rl.entityIdx, ri * 7 + si + seed);
+      } else {
+        b.addLeaf(sp.pos, vNorm(vAdd(outDir, vMul(sp.tan, 0.55))), sp.binormal, 4.1, 1.85, 0.20, 1, b.nextPiece(), rl.entityIdx);
+        b.addLeaf(sp.pos, vNorm(vAdd(outDir, vMul(sp.tan, -0.55))), sp.normal, 3.6, 1.65, 0.18, 1, b.nextPiece(), rl.entityIdx);
+      }
+    }
   }
   const bpStep = motifs.basePairs.length > 40 ? 2 : 1;
   for (let i = 0; i < motifs.basePairs.length; i += bpStep) {
     const bp = motifs.basePairs[i];
-    b.addTube([bp.pA, bp.pB], () => 0.28, 6, 0, b.nextPiece(), bp.entityIdx);
-    if (i % (bpStep * 2) === 0) addGardenRose(bp.mid, bp.normal, 2.45, bp.entityIdx, i + seed);
-    else b.addLeaf(bp.mid, bp.dir, bp.normal, 3.4, 1.45, 0.18, 1, b.nextPiece(), bp.entityIdx);
+    b.addTube([bp.pA, bp.pB], () => 0.34, 6, 0, b.nextPiece(), bp.entityIdx);
+    if (i % (bpStep * 2) === 0) addGardenRose(bp.mid, bp.normal, 2.95, bp.entityIdx, i + seed);
+    else {
+      b.addLeaf(bp.mid, bp.dir, bp.normal, 3.9, 1.75, 0.20, 1, b.nextPiece(), bp.entityIdx);
+      for (let k = 0; k < 3; k++) {
+        b.addSphere(vAdd(bp.mid, vAdd(vMul(bp.normal, 0.9 + k * 0.3), vMul(bp.dir, (k - 1) * 0.55))), 0.52, 5, 7, 4, b.nextPiece(), bp.entityIdx);
+      }
+    }
   }
 
   return b.finish();

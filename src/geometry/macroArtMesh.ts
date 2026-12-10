@@ -353,10 +353,19 @@ function buildLigandMeshForStyle(
     const m = buildMoleculeMesh(sub, {
       representation: 'spacefill',
       showHydrogens: false,
-      atomScale: 0.72,
+      atomScale: ent.kind === 'ion' ? 0.32 : 0.62,
       frameAxes: ctx.frameAxes,
     });
-    for (let i = 0; i < m.vertexCount; i++) m.info[4 * i] = ent.index;
+    for (let i = 0; i < m.vertexCount; i++) {
+      m.info[4 * i] = ent.index;
+      // Keep tiny metal coordination ions harmonious under sculptural shaders
+      if (ent.kind === 'ion' && style.mesh && style.mesh !== 'surface') {
+        m.surf[4 * i + 3] = 0;
+        m.elem[4 * i] = 0.85;
+        m.elem[4 * i + 1] = 0.72;
+        m.elem[4 * i + 2] = 0.38;
+      }
+    }
     return m;
   }
 
@@ -579,6 +588,22 @@ export function buildMacroLayerMesh(
             nativeMesh = buildMacroValentine(motifs, ctx.seed, ctx.frameAxes, artOn);
           } else if (style.mesh === 'easter') {
             nativeMesh = buildMacroEaster(motifs, ctx.seed, ctx.frameAxes, artOn);
+          } else if (style.mesh === 'children') {
+            nativeMesh = buildChildrenMesh(mol, {
+              ...(style.children ?? {}),
+              scale: artOn ? 1.12 : 1.0,
+              seed: ctx.seed,
+              frameAxes: ctx.frameAxes,
+              macroMotifs: motifs,
+            });
+          } else if (style.mesh === 'terrarium') {
+            nativeMesh = buildTerrariumMesh(mol, {
+              ...(style.terrarium ?? {}),
+              grassCount: artOn ? 24000 : 21000,
+              seed: ctx.seed,
+              frameAxes: ctx.frameAxes,
+              macroMotifs: motifs,
+            });
           }
         }
 
@@ -611,7 +636,7 @@ export function buildMacroLayerMesh(
           } else if (style.mesh === 'balloon') {
             sm = buildBalloonMesh(proxy, { ...(style.balloon ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
           } else if (style.mesh === 'terrarium') {
-            sm = buildTerrariumMesh(proxy, { ...(style.terrarium ?? {}), grassCount: Math.min(3000, style.terrarium?.grassCount ?? 2600), seed: ctx.seed, frameAxes: ctx.frameAxes });
+            sm = buildTerrariumMesh(proxy, { ...(style.terrarium ?? {}), grassCount: Math.min(16000, style.terrarium?.grassCount ?? 16000), seed: ctx.seed, frameAxes: ctx.frameAxes });
           } else if (style.mesh === 'botanical') {
             sm = buildBotanicalMesh(proxy, { ...(style.botanical ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
           } else if (style.mesh === 'ice') {
@@ -623,7 +648,7 @@ export function buildMacroLayerMesh(
           } else if (style.mesh === 'kompot') {
             sm = buildKompotMesh(proxy, { ...(style.kompot ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
           } else if (style.mesh === 'borneo') {
-            sm = buildBorneoMesh(proxy, { ...(style.borneo ?? {}), furStrands: Math.min(3000, style.borneo?.furStrands ?? 2600), seed: ctx.seed, frameAxes: ctx.frameAxes });
+            sm = buildBorneoMesh(proxy, { ...(style.borneo ?? {}), furStrands: Math.min(6200, style.borneo?.furStrands ?? 6200), seed: ctx.seed, frameAxes: ctx.frameAxes });
           } else if (style.mesh === 'dimsum') {
             sm = buildDimSumMesh(proxy, { ...(style.dimsum ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
           } else if (style.mesh === 'spaghetti') {

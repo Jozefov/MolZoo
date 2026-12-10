@@ -216,7 +216,7 @@ describe('Biomolecular parsers, DSSP, and binding pockets', () => {
     expect(ligG.rg / lAtoms.rg).toBeLessThan(1.35);
   });
 
-  it('extracts 1:1 structural motifs and builds all 22 modality-native styles cleanly across edge cases', async () => {
+  it('extracts 1:1 structural motifs and builds all modality-native styles cleanly across edge cases', async () => {
     const [tim, ema, bna, ehz, p53] = await Promise.all([
       loadMoleculeFromBytes(readFileSync(bioPath('1TIM.cif.gz')), '1TIM.cif.gz'),
       loadMoleculeFromBytes(readFileSync(bioPath('1EMA.cif.gz')), '1EMA.cif.gz'),
@@ -253,6 +253,7 @@ describe('Biomolecular parsers, DSSP, and binding pockets', () => {
       'matisse', 'picasso', 'warhol', 'klimt', 'vangogh', 'hokusai', 'kandinsky',
       'silicone', 'gummy',
       'christmas', 'halloween', 'valentine', 'easter',
+      'children', 'terrarium',
     ];
 
     for (const mol of [ema, bna, p53]) {

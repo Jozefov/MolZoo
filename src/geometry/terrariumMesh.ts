@@ -19,6 +19,7 @@
  */
 import type { Molecule } from '../model/molecule';
 import type { MeshData } from './moleculeMesh';
+import type { MacroMotifs } from './macroMotifs';
 import { extractFlowTrails } from './flowRibbon';
 
 export interface TerrariumOptions {
@@ -35,6 +36,8 @@ export interface TerrariumOptions {
   showHydrogens?: boolean;
   seed?: number;
   frameAxes?: [[number, number, number], [number, number, number], [number, number, number]];
+  /** When set, builds a native 1:1 Angstrom macromolecular mossy ruin along real protein/DNA/RNA curves. */
+  macroMotifs?: MacroMotifs;
 }
 
 type V = [number, number, number];
@@ -138,9 +141,17 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
 
   // =========================================================================
   // 1. CRISP ARCHITECTURAL WEATHERED CONCRETE / LIMESTONE RUIN GIRDERS (`ss = 0`)
-  //    Flat-planed brutalist slabs with sharp beveled ledges & chipped edges
+  //    Small molecules: flat-planed brutalist slabs along bond trails.
+  //    Macromolecules (`macroMotifs`): smooth curved organic 1:1 Angstrom mossy
+  //    stone helices, terraced beta-sheet ledges, and DNA/RNA double-helix arches!
   // =========================================================================
-  const trails = extractFlowTrails(mol, visible);
+  const motifs = options.macroMotifs;
+  const isMacro = !!motifs;
+  const baseEnt = motifs
+    ? (motifs.helices[0]?.entityIdx ?? motifs.strands[0]?.entityIdx ?? motifs.rails[0]?.entityIdx ?? 0)
+    : 0;
+  // Proportional botanical scale so macromolecules match Taxol's lush velvet-moss silhouette!
+  const uS = motifs ? Math.max(1.12, Math.min(3.4, motifs.radius / 8.8)) : 1.0;
   let pieceCursor = 1;
 
   // Crisp architectural beam cross-section: wide flat moss-shelf top, crisp chamfered walls, recessed soffit
@@ -153,11 +164,147 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
   const BP = beamProfile.length;
 
   const chipRock = (p: V, amp = 0.048): V => {
-    const d1 = chipNoise(p[0], p[1], p[2], seed) * amp;
-    const d2 = chipNoise(p[1] + 5.1, p[2] - 3.3, p[0] + 1.7, seed + 13) * amp;
-    const d3 = chipNoise(p[2] - 2.4, p[0] + 7.2, p[1] - 4.1, seed + 29) * amp;
+    const a = amp * uS;
+    const invS = 1 / uS;
+    const d1 = chipNoise(p[0] * invS, p[1] * invS, p[2] * invS, seed) * a;
+    const d2 = chipNoise((p[1] + 5.1) * invS, (p[2] - 3.3) * invS, (p[0] + 1.7) * invS, seed + 13) * a;
+    const d3 = chipNoise((p[2] - 2.4) * invS, (p[0] + 7.2) * invS, (p[1] - 4.1) * invS, seed + 29) * a;
     return [p[0] + d1, p[1] + d2, p[2] + d3];
   };
+
+  const macroPeakPool: { p: V; comp: number; atomIdx: number; yScore: number }[] = [];
+
+  if (motifs) {
+    const fairCurve = (pts: V[], passes: number): V[] => {
+      if (pts.length < 3 || passes <= 0) return pts;
+      let cur = pts;
+      for (let p = 0; p < passes; p++) {
+        const next: V[] = [cur[0]];
+        for (let i = 1; i < cur.length - 1; i++) {
+          const a = cur[i - 1], m = cur[i], c = cur[i + 1];
+          next.push([
+            0.25 * a[0] + 0.5 * m[0] + 0.25 * c[0],
+            0.25 * a[1] + 0.5 * m[1] + 0.25 * c[1],
+            0.25 * a[2] + 0.5 * m[2] + 0.25 * c[2],
+          ]);
+        }
+        next.push(cur[cur.length - 1]);
+        cur = next;
+      }
+      return cur;
+    };
+
+    const upsampleCR = (pts: V[], subPerSeg: number): V[] => {
+      const n = pts.length;
+      if (n < 2 || subPerSeg <= 1) return pts;
+      const out: V[] = [];
+      for (let i = 0; i < n - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)];
+        const p1 = pts[i];
+        const p2 = pts[i + 1];
+        const p3 = pts[Math.min(n - 1, i + 2)];
+        for (let s = 0; s < subPerSeg; s++) {
+          const f = s / subPerSeg;
+          const f2 = f * f, f3 = f2 * f;
+          const c = (a: number, b: number, d: number, e: number) =>
+            0.5 * (2 * b + (-a + d) * f + (2 * a - 5 * b + 4 * d - e) * f2 + (-a + 3 * b - 3 * d + e) * f3);
+          out.push([c(p0[0], p1[0], p2[0], p3[0]), c(p0[1], p1[1], p2[1], p3[1]), c(p0[2], p1[2], p2[2], p3[2])]);
+        }
+      }
+      out.push(pts[n - 1]);
+      return out;
+    };
+
+    const addCurvedMossBeam = (
+      pts: V[], widthScale: number, heightScale: number, comp: number, salt: number,
+    ) => {
+      const M = pts.length;
+      if (M < 2) return;
+      const pid = pieceCursor++;
+      const rings: V[][] = [];
+      for (let i = 0; i < M; i++) {
+        const prev = pts[Math.max(0, i - 1)];
+        const nxt = pts[Math.min(M - 1, i + 1)];
+        const tan = norm(sub(nxt, prev));
+        let up = sub(viewY, mul(tan, dot(viewY, tan)));
+        if (len(up) < 0.18) up = sub(viewZ, mul(tan, dot(viewZ, tan)));
+        up = norm(up);
+        const right = norm(cross(tan, up));
+        const wob = 0.90 + 0.20 * hash(salt * 37 + i * 11 + seed);
+        const ring: V[] = [];
+        for (let j = 0; j < BP; j++) {
+          const [bx, by] = beamProfile[j];
+          const rawPt = add(add(pts[i], mul(right, bx * widthScale * wob)), mul(up, by * heightScale * wob));
+          ring.push(chipRock(rawPt, 0.045));
+        }
+        rings.push(ring);
+        if (i % 2 === 0) {
+          macroPeakPool.push({ p: pts[i], comp, atomIdx: i, yScore: dot(pts[i], viewY) + 0.3 * uS * hash(salt * 19 + i + seed) });
+        }
+      }
+      for (let i = 0; i < M - 1; i++) {
+        const r0 = rings[i], r1 = rings[i + 1];
+        for (let j = 0; j < BP; j++) {
+          const j1 = (j + 1) % BP;
+          addStoneTri(r0[j], r1[j], r1[j1], 0, pid, comp, i);
+          addStoneTri(r0[j], r1[j1], r0[j1], 0, pid, comp, i);
+        }
+      }
+      for (const [r, flip] of [[rings[0], true], [rings[M - 1], false]] as const) {
+        const cPt = chipRock(mul(r.reduce((acc, q) => add(acc, q), [0, 0, 0] as V), 1 / BP), 0.038);
+        for (let j = 0; j < BP; j++) {
+          const j1 = (j + 1) % BP;
+          if (flip) addStoneTri(cPt, r[j1], r[j], 0, pid, comp, 0);
+          else addStoneTri(cPt, r[j], r[j1], 0, pid, comp, M - 1);
+        }
+      }
+    };
+
+    const railSnaps: { raw: V; smooth: V }[] = [];
+    const baseW = Math.max(0.86, Math.min(1.85, 0.88 * uS));
+    const subN = motifs.lod < 0.55 ? 1 : 2;
+
+    for (let ri = 0; ri < motifs.rails.length; ri++) {
+      const rl = motifs.rails[ri];
+      if (rl.spine.length < 2) continue;
+      const raw = rl.spine.map((s) => s.pos as V);
+      const faired = fairCurve(raw, 2);
+      for (let i = 0; i < raw.length; i++) railSnaps.push({ raw: raw[i], smooth: faired[i] });
+      addCurvedMossBeam(upsampleCR(faired, subN), baseW * 1.15, baseW * 0.92, baseEnt, 100 + ri);
+    }
+    const snapRail = (p: V): V => {
+      let bestD2 = 16.0, best = p;
+      for (const rs of railSnaps) {
+        const d2 = (rs.raw[0] - p[0]) ** 2 + (rs.raw[1] - p[1]) ** 2 + (rs.raw[2] - p[2]) ** 2;
+        if (d2 < bestD2) { bestD2 = d2; best = rs.smooth; }
+      }
+      return best;
+    };
+    const bpStep = motifs.basePairs.length > 140 ? 2 : 1;
+    for (let bi = 0; bi < motifs.basePairs.length; bi += bpStep) {
+      const bp = motifs.basePairs[bi];
+      const pA = snapRail(bp.pA as V);
+      const pB = bp.isPaired ? snapRail(bp.pB as V) : (bp.pB as V);
+      const mid = add(mul(add(pA, pB), 0.5), mul(viewY, 0.25 * uS));
+      addCurvedMossBeam([pA, mid, pB], baseW * 0.68, baseW * 0.58, baseEnt, 300 + bi);
+    }
+    for (const hx of motifs.helices) {
+      if (hx.spine.length < 2) continue;
+      const smooth = upsampleCR(fairCurve(hx.spine.map((s) => s.pos as V), 1), subN);
+      addCurvedMossBeam(smooth, baseW * 1.12, baseW * 0.96, baseEnt, 500 + hx.index);
+    }
+    for (const st of motifs.strands) {
+      if (st.spine.length < 2) continue;
+      const smooth = fairCurve(st.spine.map((s) => s.pos as V), 1);
+      addCurvedMossBeam(smooth, baseW * 1.38, baseW * 0.72, baseEnt, 700 + st.index);
+    }
+    for (const lp of motifs.loops) {
+      if (lp.spine.length < 2) continue;
+      const smooth = fairCurve(lp.spine.map((s) => s.pos as V), 1);
+      addCurvedMossBeam(smooth, baseW * 0.74, baseW * 0.68, baseEnt, 900 + lp.index);
+    }
+  } else {
+  const trails = extractFlowTrails(mol, visible);
 
   trails.forEach((trail, tIdx) => {
     const pid = pieceCursor++;
@@ -258,6 +405,7 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
       addStoneTri(botC, bB, aB, 0, pid, comp, rAt[i]);
     }
   });
+  }
 
   // Build area × upness-weighted CDF over the weathered concrete ruin (also populates front-facing crevices & ring terraces!)
   const cdf = new Float64Array(ruinTris.length);
@@ -295,14 +443,14 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
   // 2. SHARP FRACTURED DARK-SLATE ROCK SHARDS WEDGED INTO LEDGES (`ss = 7`)
   //    Matching the crisp dark angular slate stones perched among the moss!
   // =========================================================================
-  const nShards = Math.min(24, Math.max(10, Math.round(mol.heavyAtomCount * 0.36)));
+  const nShards = isMacro ? 20 : Math.min(24, Math.max(10, Math.round(mol.heavyAtomCount * 0.36)));
   for (let sh = 0; sh < nShards && ruinTris.length > 0; sh++) {
     const sp = pickRuinPt(hash(sh * 53 + seed * 23), sh + 200);
     const pid = pieceCursor++;
     const [uAx, vAx, wAx] = basisFrom(norm(add(sp.n, mul(viewY, 0.35))));
-    const sx = 0.24 + 0.34 * hash(sh * 17 + seed);
-    const sy = 0.14 + 0.20 * hash(sh * 29 + seed);
-    const sz = 0.16 + 0.26 * hash(sh * 41 + seed);
+    const sx = (0.24 + 0.34 * hash(sh * 17 + seed)) * uS;
+    const sy = (0.14 + 0.20 * hash(sh * 29 + seed)) * uS;
+    const sz = (0.16 + 0.26 * hash(sh * 41 + seed)) * uS;
     // Sharp chiseled 7-vertex angular slate wedge
     const pts7: V[] = [
       add(sp.pos, add(mul(uAx, -sx), mul(vAx, -sz * 0.6))),
@@ -355,20 +503,22 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
   // 3. GNARLED, LIGHTNING-SPLIT ROTTING OAK DEADWOOD SNAGS (`ss = 2`)
   //    + REAL 3D VELVETY MOSS & GRASS SPROUTING RIGHT OUT OF THE LOWER BARK!
   // =========================================================================
-  const stumpCount = options.stumps ?? Math.min(3, Math.max(2, Math.round(mol.heavyAtomCount / 18)));
-  const candidates = mol.atoms
-    .filter((a) => visible[a.index])
-    .map((a) => {
-      const p = posOf(a.index);
-      return { atom: a, p, yScore: dot(p, viewY) + 0.3 * hash(a.index * 19 + seed) };
-    })
-    .sort((a, b) => b.yScore - a.yScore);
+  const stumpCount = options.stumps ?? (isMacro ? 3 : Math.min(3, Math.max(2, Math.round(mol.heavyAtomCount / 18))));
+  const candidates = isMacro
+    ? [...macroPeakPool].sort((a, b) => b.yScore - a.yScore)
+    : mol.atoms
+        .filter((a) => visible[a.index])
+        .map((a) => {
+          const p = posOf(a.index);
+          return { p, comp: a.componentIndex, atomIdx: a.index, yScore: dot(p, viewY) + 0.3 * hash(a.index * 19 + seed) };
+        })
+        .sort((a, b) => b.yScore - a.yScore);
 
   const chosenStumps: { p: V; comp: number; atomIdx: number }[] = [];
   for (const cand of candidates) {
     if (chosenStumps.length >= stumpCount) break;
-    if (chosenStumps.some((q) => len(sub(q.p, cand.p)) < 3.4)) continue;
-    chosenStumps.push({ p: cand.p, comp: cand.atom.componentIndex, atomIdx: cand.atom.index });
+    if (chosenStumps.some((q) => len(sub(q.p, cand.p)) < 3.4 * uS)) continue;
+    chosenStumps.push({ p: cand.p, comp: cand.comp, atomIdx: cand.atomIdx });
   }
 
   let highestPeakPos: V | null = null;
@@ -408,7 +558,7 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
         const hLift = f * hTotal + (f > 0.45 ? Math.pow((f - 0.45) / 0.55, 1.3) * shards[jj] * hTotal * 0.46 : 0);
         const radial = add(mul(uAx, Math.cos(ang)), mul(vAx, Math.sin(ang)));
         const pos = add(
-          add(add(origin, mul(axis, hLift - 0.32)), add(mul(uAx, bendU), mul(vAx, bendV))),
+          add(add(origin, mul(axis, hLift - 0.32 * uS)), add(mul(uAx, bendU), mul(vAx, bendV))),
           mul(radial, rCur * (1 + furrow)),
         );
         if (trackPeak && f === 1 && dot(pos, viewY) > highestPeakY) {
@@ -455,15 +605,15 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
       const ang = hash(k * 37 + pid * 19 + seed) * Math.PI * 2;
       const radial = add(mul(uAx, Math.cos(ang)), mul(vAx, Math.sin(ang)));
       const rM = rBase * (0.92 - 0.36 * hf + Math.pow(1 - hf, 3.0) * 0.90);
-      const mPos = add(add(origin, mul(axis, hf * hTotal - 0.20)), mul(radial, rM * 0.96));
+      const mPos = add(add(origin, mul(axis, hf * hTotal - 0.20 * uS)), mul(radial, rM * 0.96));
       const grow = norm(add(mul(radial, 0.72), mul(viewY, 0.68)));
       const isMoss = hash(k * 53 + pid) > 0.30;
       emitSilkBlade(
         mPos,
         grow,
         norm(add(mul(radial, 0.5), mul(viewY, -0.6))),
-        isMoss ? 0.14 + 0.14 * hash(k * 61 + pid) : 0.36 + 0.34 * hash(k * 67 + pid),
-        isMoss ? 0.036 : 0.015,
+        (isMoss ? 0.14 + 0.14 * hash(k * 61 + pid) : 0.36 + 0.34 * hash(k * 67 + pid)) * uS,
+        (isMoss ? 0.036 : 0.015) * uS,
         isMoss ? 6 : 1,
         hash(k * 71 + pid),
         barkMossPid,
@@ -478,14 +628,14 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
   chosenStumps.forEach((st, sIdx) => {
     const pid = pieceCursor++;
     const isHero = sIdx === 0;
-    const hTotal = isHero ? 2.65 : 1.55 + 0.68 * hash(sIdx * 31 + seed);
-    const rBase = isHero ? 0.42 : 0.28 + 0.08 * hash(sIdx * 41 + seed);
+    const hTotal = (isHero ? 2.65 : 1.55 + 0.68 * hash(sIdx * 31 + seed)) * uS;
+    const rBase = (isHero ? 0.42 : 0.28 + 0.08 * hash(sIdx * 41 + seed)) * uS;
     const axis = add(add(viewY, mul(viewX, (hash(sIdx * 53 + seed) - 0.5) * 0.28)), mul(viewZ, (hash(sIdx * 67 + seed) - 0.5) * 0.22));
     buildSplitOakSnag(st.p, axis, hTotal, rBase, pid, st.comp, st.atomIdx, true);
     if (isHero) {
       // Twin lightning-split sister plank beside the hero snag (just like the reference photo!)
       buildSplitOakSnag(
-        add(st.p, mul(viewX, -0.32)),
+        add(st.p, mul(viewX, -0.32 * uS)),
         add(axis, mul(viewX, -0.30)),
         hTotal * 0.78,
         rBase * 0.58,
@@ -496,9 +646,9 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
       );
       // Low gnarled mossy root gripping the concrete ruin
       buildSplitOakSnag(
-        add(st.p, mul(viewX, 0.28)),
+        add(st.p, mul(viewX, 0.28 * uS)),
         add(mul(viewX, 0.86), mul(viewY, 0.14)),
-        1.25,
+        1.25 * uS,
         rBase * 0.44,
         pieceCursor++,
         st.comp,
@@ -513,10 +663,11 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
   //    ZERO smooth plastic domes! Thousands of tiny plump overlapping chartreuse-emerald shoots
   //    blanketing the rock ledges with true Cinema4D micro-foliage silhouette!
   // =========================================================================
-  const nMossMats = Math.min(920, Math.max(420, Math.round(totalW * 5.2)));
+  const nMossMats = isMacro ? (ruinTris.length > 5500 ? 1550 : 1280) : Math.min(920, Math.max(420, Math.round(totalW * 5.2)));
+  const mossGain = isMacro ? (ruinTris.length > 5500 ? 1.54 : 1.32) * uS : 1.0;
   for (let m = 0; m < nMossMats && ruinTris.length > 0; m++) {
     const sp = pickRuinPt((m + hash(m * 19 + seed)) / nMossMats, m + 400);
-    if (sp.upness < -0.18) continue;
+    if (sp.upness < (isMacro ? -0.34 : -0.18)) continue;
     const [uAx, vAx] = basisFrom(sp.n);
     const pid = pieceCursor++;
     const matTone = hash(m * 47 + seed);
@@ -525,13 +676,13 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
     const shoots = 14;
     for (let s = 0; s < shoots; s++) {
       const ang = (s / shoots) * Math.PI * 2 + hash(m * 31 + s * 17 + seed) * 0.7;
-      const radR = Math.sqrt(hash(m * 43 + s * 23 + seed)) * 0.34;
+      const radR = Math.sqrt(hash(m * 43 + s * 23 + seed)) * 0.34 * mossGain;
       const radial = add(mul(uAx, Math.cos(ang)), mul(vAx, Math.sin(ang)));
-      const root = add(add(sp.pos, mul(radial, radR)), mul(sp.n, 0.012));
+      const root = add(add(sp.pos, mul(radial, radR)), mul(sp.n, 0.012 * uS));
       const grow = norm(add(add(mul(sp.n, 0.65), mul(viewY, 0.55)), mul(radial, 0.55 + 0.55 * hash(m * 59 + s))));
       const droop = norm(add(mul(radial, 0.8), mul(viewY, -0.5)));
-      const mLen = 0.16 + 0.22 * hash(m * 73 + s * 11 + seed);
-      const mWid = 0.036 + 0.022 * hash(m * 89 + s * 13 + seed);
+      const mLen = (0.16 + 0.22 * hash(m * 73 + s * 11 + seed)) * mossGain;
+      const mWid = (0.036 + 0.022 * hash(m * 89 + s * 13 + seed)) * mossGain;
       emitSilkBlade(root, grow, droop, mLen, mWid, 6, matTone, pid, sp.comp, sp.atomIdx, macroN, 0.84);
     }
 
@@ -541,14 +692,14 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
       const fOut = add(mul(uAx, Math.cos(fAng)), mul(vAx, Math.sin(fAng)));
       const fDir = norm(add(mul(fOut, 0.82), mul(viewY, 0.54)));
       const fSide = norm(cross(fDir, viewY));
-      const fLen = 0.68 + 0.52 * hash(m * 137 + seed);
+      const fLen = (0.68 + 0.52 * hash(m * 137 + seed)) * uS;
       for (let p = 1; p <= 8; p++) {
         const pf = p / 8;
-        const node = add(add(sp.pos, mul(fDir, pf * fLen)), mul(viewY, -0.28 * pf * pf * fLen + 0.06));
-        const pinnaL = 0.24 * Math.sin(pf * Math.PI * 0.90);
+        const node = add(add(sp.pos, mul(fDir, pf * fLen)), mul(viewY, -0.28 * pf * pf * fLen + 0.06 * uS));
+        const pinnaL = 0.24 * uS * Math.sin(pf * Math.PI * 0.90);
         for (const sgn of [-1, 1]) {
           const pDir = norm(add(mul(fSide, sgn * 0.84), mul(fDir, 0.44)));
-          emitSilkBlade(node, pDir, mul(viewY, -0.38), pinnaL, 0.040, 6, 0.78, pid, sp.comp, sp.atomIdx, macroN, 0.48);
+          emitSilkBlade(node, pDir, mul(viewY, -0.38), pinnaL, 0.040 * uS, 6, 0.78, pid, sp.comp, sp.atomIdx, macroN, 0.48);
         }
       }
     }
@@ -558,7 +709,10 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
   // 5. 26,000+ BILLOWING CLOUDS OF HAIR-THIN SUNLIT SEDGE GRASS (`ss = 1`)
   //    + DELICATE HANGING ROOT TENDRILS DRAPING BENEATH LOWER STONE ARCHES!
   // =========================================================================
-  const grassTarget = Math.min(28000, Math.max(14000, options.grassCount ?? Math.round(totalW * 135)));
+  const grassTarget = isMacro
+    ? Math.min(24000, Math.max(18000, options.grassCount ?? 22000))
+    : Math.min(28000, Math.max(14000, options.grassCount ?? Math.round(totalW * 135)));
+  const grassGain = isMacro ? 1.24 * uS : 1.0;
   const nTufts = Math.round(grassTarget / 22);
   for (let c = 0; c < nTufts && ruinTris.length > 0; c++) {
     const sp = pickRuinPt((c + hash(c * 29 + seed)) / nTufts, c + 1000);
@@ -572,9 +726,9 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
 
     for (let b = 0; b < bladesInTuft; b++) {
       const ang = (b / bladesInTuft) * Math.PI * 2 + hash(c * 83 + b * 17 + seed) * 0.65;
-      const spreadR = Math.sqrt(hash(c * 97 + b * 23 + seed)) * (isSunlitDrySedge ? 0.36 : 0.44);
+      const spreadR = Math.sqrt(hash(c * 97 + b * 23 + seed)) * (isSunlitDrySedge ? 0.36 : 0.44) * grassGain;
       const radial = add(mul(uAx, Math.cos(ang)), mul(vAx, Math.sin(ang)));
-      const root = add(add(sp.pos, mul(radial, spreadR)), mul(sp.n, 0.014));
+      const root = add(add(sp.pos, mul(radial, spreadR)), mul(sp.n, 0.014 * uS));
 
       const splay = 0.42 + 0.92 * hash(c * 103 + b * 29 + seed);
       const growDir = isHanging
@@ -585,12 +739,12 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
         : norm(add(mul(radial, 0.92), mul(viewY, -0.64)));
 
       // Ultra-fine hair-thin curving sedge grass filaments!
-      const bLen = isHanging
+      const bLen = (isHanging
         ? 0.88 + 1.05 * hash(c * 113 + b + seed)
         : isSunlitDrySedge
           ? 0.54 + 0.68 * hash(c * 113 + b + seed)
-          : 0.28 + 0.36 * hash(c * 127 + b + seed);
-      const bWid = isHanging ? 0.013 : isSunlitDrySedge ? 0.013 : 0.017;
+          : 0.28 + 0.36 * hash(c * 127 + b + seed)) * grassGain;
+      const bWid = (isHanging ? 0.013 : isSunlitDrySedge ? 0.013 : 0.017) * grassGain;
       emitSilkBlade(root, growDir, droopDir, bLen, bWid, 1, tuftTone, pid, sp.comp, sp.atomIdx, macroN, 0.72);
     }
   }
@@ -633,12 +787,12 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
     }
   };
 
-  const nMushClusters = options.mushrooms ?? Math.min(12, Math.max(5, Math.round(mol.heavyAtomCount * 0.22)));
+  const nMushClusters = options.mushrooms ?? (isMacro ? 12 : Math.min(12, Math.max(5, Math.round(mol.heavyAtomCount * 0.22))));
   const mushPts: V[] = [];
   for (let attempt = 0; attempt < nMushClusters * 6 && mushPts.length < nMushClusters && ruinTris.length > 0; attempt++) {
     const sp = pickRuinPt(hash(attempt * 37 + seed * 71), attempt + 5000);
     if (sp.upness < 0.20) continue;
-    if (mushPts.some((q) => len(sub(q, sp.pos)) < 1.3)) continue;
+    if (mushPts.some((q) => len(sub(q, sp.pos)) < 1.3 * uS)) continue;
     mushPts.push(sp.pos);
     const pid = pieceCursor++;
     const [uAx, vAx] = basisFrom(sp.n);
@@ -646,16 +800,16 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
     for (let m = 0; m < clusterN; m++) {
       const ang = (m / clusterN) * Math.PI * 2 + attempt;
       const radial = add(mul(uAx, Math.cos(ang)), mul(vAx, Math.sin(ang)));
-      const orig = add(sp.pos, mul(radial, m === 0 ? 0 : 0.16 + 0.12 * hash(attempt * 19 + m)));
+      const orig = add(sp.pos, mul(radial, (m === 0 ? 0 : 0.16 + 0.12 * hash(attempt * 19 + m)) * uS));
       const upDir = norm(add(mul(viewY, 0.80), mul(radial, m === 0 ? 0.1 : 0.42)));
-      addMushroom(orig, upDir, m === 0 ? 1.15 : 0.62 + 0.36 * hash(attempt * 29 + m), pid, sp.comp, sp.atomIdx);
+      addMushroom(orig, upDir, (m === 0 ? 1.15 : 0.62 + 0.36 * hash(attempt * 29 + m)) * uS, pid, sp.comp, sp.atomIdx);
     }
   }
 
   // =========================================================================
   // 7. LUSH ARCHING LILAC-PINK HEATHER RACEMES & CRISP WHITE WOODLAND STARS (`ss = 4`)
   // =========================================================================
-  const nFlowerClusters = options.flowers ?? Math.min(38, Math.max(16, Math.round(mol.heavyAtomCount * 0.62)));
+  const nFlowerClusters = options.flowers ?? (isMacro ? 36 : Math.min(38, Math.max(16, Math.round(mol.heavyAtomCount * 0.62))));
   for (let fc = 0; fc < nFlowerClusters && ruinTris.length > 0; fc++) {
     const sp = pickRuinPt(hash(fc * 43 + seed * 89), fc + 9000);
     if (sp.upness < 0.04) continue;
@@ -667,9 +821,9 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
     for (let k = 0; k < nSpikes; k++) {
       const ang = (k / nSpikes) * Math.PI * 2 + hash(fc * 17 + k) * 0.8;
       const radial = add(mul(uAx, Math.cos(ang)), mul(vAx, Math.sin(ang)));
-      const baseP = add(add(sp.pos, mul(radial, 0.32 * hash(fc * 23 + k))), mul(sp.n, 0.08));
+      const baseP = add(add(sp.pos, mul(radial, 0.32 * uS * hash(fc * 23 + k))), mul(sp.n, 0.08 * uS));
       const stemDir = norm(add(mul(viewY, 0.56), mul(radial, 0.78)));
-      const sLen = isWhiteTiny ? 0.38 + 0.34 * hash(fc * 31 + k) : 0.92 + 0.58 * hash(fc * 31 + k);
+      const sLen = (isWhiteTiny ? 0.38 + 0.34 * hash(fc * 31 + k) : 0.92 + 0.58 * hash(fc * 31 + k)) * uS;
       const nFlorets = isWhiteTiny ? 6 : 20;
       for (let fl = 0; fl < nFlorets; fl++) {
         const f = isWhiteTiny ? 0.92 : 0.20 + (fl / nFlorets) * 0.80;
@@ -677,8 +831,8 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
         const center = add(add(baseP, mul(stemDir, f * sLen)), mul(viewY, -0.18 * f * f * sLen));
         const pAng = fl * 2.39996 + k;
         const pDir = norm(add(mul(radial, Math.cos(pAng)), mul(cross(stemDir, radial), Math.sin(pAng))));
-        const pLen = isWhiteTiny ? 0.15 : 0.22 * (1.22 - 0.42 * f);
-        const pWid = isWhiteTiny ? 0.068 : 0.088;
+        const pLen = (isWhiteTiny ? 0.15 : 0.22 * (1.22 - 0.42 * f)) * uS;
+        const pWid = (isWhiteTiny ? 0.068 : 0.088) * uS;
         emitSilkBlade(center, norm(add(pDir, mul(stemDir, 0.34))), mul(pDir, 0.30), pLen, pWid, 4, tone, pid, sp.comp, sp.atomIdx, viewY, 0.14);
       }
     }
@@ -752,15 +906,20 @@ export function buildTerrariumMesh(mol: Molecule, options: TerrariumOptions = {}
 
   if (options.butterfly !== false && highestPeakPos) {
     // Hero butterfly perched gracefully on the lightning-split oak snag (matching reference photo!)
-    addBeautifulButterfly(add(add(highestPeakPos, mul(viewY, -0.04)), mul(viewX, 0.12)), add(mul(viewX, 0.72), mul(viewZ, 0.42)), 1.02, 1, 0.62);
-    const leftAnchor = candidates.find((c) => dot(sub(c.p, highestPeakPos!), viewX) < -2.2) ?? candidates[Math.min(2, candidates.length - 1)];
+    addBeautifulButterfly(add(add(highestPeakPos, mul(viewY, -0.04 * uS)), mul(viewX, 0.12 * uS)), add(mul(viewX, 0.72), mul(viewZ, 0.42)), 1.02 * uS, 1, 0.62);
+    const leftAnchor = candidates.find((c) => dot(sub(c.p, highestPeakPos!), viewX) < -2.2 * uS) ?? candidates[Math.min(2, candidates.length - 1)];
     if (leftAnchor) {
-      addBeautifulButterfly(add(add(leftAnchor.p, mul(viewY, 1.85)), mul(viewZ, 0.55)), add(add(mul(viewX, -0.68), mul(viewY, 0.28)), mul(viewZ, 0.48)), 0.92, 0, 0.48);
+      addBeautifulButterfly(add(add(leftAnchor.p, mul(viewY, 1.85 * uS)), mul(viewZ, 0.55 * uS)), add(add(mul(viewX, -0.68), mul(viewY, 0.28)), mul(viewZ, 0.48)), 0.92 * uS, 0, 0.48);
     }
-    const rightAnchor = candidates.find((c) => len(sub(c.p, highestPeakPos!)) > 3.2 && c !== leftAnchor);
+    const rightAnchor = candidates.find((c) => len(sub(c.p, highestPeakPos!)) > 3.2 * uS && c !== leftAnchor);
     if (rightAnchor) {
-      addBeautifulButterfly(add(add(rightAnchor.p, mul(viewY, 1.32)), add(mul(viewX, 0.80), mul(viewZ, 0.60))), add(add(mul(viewX, 0.55), mul(viewY, -0.22)), mul(viewZ, 0.62)), 0.84, 2, 0.54);
+      addBeautifulButterfly(add(add(rightAnchor.p, mul(viewY, 1.32 * uS)), add(mul(viewX, 0.80 * uS), mul(viewZ, 0.60 * uS))), add(add(mul(viewX, 0.55), mul(viewY, -0.22)), mul(viewZ, 0.62)), 0.84 * uS, 2, 0.54);
     }
+  }
+
+  if (isMacro) {
+    const vc = P.length / 3;
+    for (let i = 0; i < vc; i++) IN[4 * i] = baseEnt;
   }
 
   return {

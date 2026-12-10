@@ -2129,7 +2129,8 @@ export class App {
       this.activeUniProtId = entry.uniprotId ?? '';
       this.activeBioAssembly = false;
       this.rawLoadedText = '';
-      this.settings.colorScheme = entry.defaultColorScheme ?? 'style';
+      const isSciStyle = this.settings.style === 'normal' || this.settings.style === 'surface';
+      this.settings.colorScheme = isSciStyle ? (entry.defaultColorScheme ?? 'style') : 'style';
       this.mountMolecule(m, entry.file, false, '', entry.id, entry.modality, !opts.skipDefaultMix);
     } catch (e) {
       this.showError((e as Error).message);
@@ -2168,7 +2169,8 @@ export class App {
       this.activeUniProtId = res.uniprotId ?? '';
       this.activeBioAssembly = false;
       this.rawLoadedText = res.text;
-      this.settings.colorScheme = 'plddt';
+      const isSciStyle = this.settings.style === 'normal' || this.settings.style === 'surface';
+      this.settings.colorScheme = isSciStyle ? 'plddt' : 'style';
       const m = loadMolecule(res.text, res.fileName, res.meta);
       this.mountMolecule(m, res.fileName, false, '', '');
     } catch (e) {
@@ -2253,7 +2255,8 @@ export class App {
     } else if (!m.bio && (this.settings.representation === 'ribbon' || this.settings.representation === 'surface')) {
       this.settings.representation = 'auto';
     }
-    if (!m.bio) this.settings.colorScheme = 'style';
+    const isSciStyle = this.settings.style === 'normal' || this.settings.style === 'surface';
+    if (!m.bio || !isSciStyle) this.settings.colorScheme = 'style';
     else if (m.bio.isPredictedConfidence && (!this.settings.colorScheme || this.settings.colorScheme === 'style')) {
       this.settings.colorScheme = 'plddt';
     }

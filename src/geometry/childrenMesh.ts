@@ -22,6 +22,7 @@
  */
 import type { Molecule } from '../model/molecule';
 import type { MeshData } from './moleculeMesh';
+import type { MacroMotifs } from './macroMotifs';
 
 export interface ChildrenOptions {
   /** Overall scale multiplier for sculpted 3D motifs (default 1.0). */
@@ -29,6 +30,8 @@ export interface ChildrenOptions {
   showHydrogens?: boolean;
   seed?: number;
   frameAxes?: [[number, number, number], [number, number, number], [number, number, number]];
+  /** When provided, draws directly in 1:1 Angstrom space on true biological Protein/DNA/RNA motifs! */
+  macroMotifs?: MacroMotifs;
 }
 
 type V = [number, number, number];
@@ -765,6 +768,291 @@ export function buildChildrenMesh(mol: Molecule, options: ChildrenOptions = {}):
       addEllipsoid3D(anchor, px * s, cy + py * s, pz * s, pr * s, pr * 0.88 * s, pr * 0.88 * s, 10, 3, i / puffs.length, pieceCursor++, 11, 16, 0.05);
     }
   };
+
+  // =========================================================================
+  // MACROMOLECULAR NATIVE PATH (1:1 Angstrom Proteins, DNA, RNA & Complexes!)
+  // =========================================================================
+  if (options.macroMotifs) {
+    const motifs = options.macroMotifs;
+    const baseEnt = motifs.helices[0]?.entityIdx ?? motifs.strands[0]?.entityIdx ?? motifs.rails[0]?.entityIdx ?? 0;
+    const lodSc = Math.max(0.75, Math.min(1.0, 0.72 + 0.28 * motifs.lod));
+    const motifScale = Math.max(2.35, Math.min(5.8, motifs.radius * (motifs.radius > 22 ? 0.184 : 0.168))) * scaleOpt;
+    const minHeroSep2D = motifScale * 2.25;
+    const screenDist2D = (a: V, b: V): number => {
+      const d = sub(a, b);
+      return Math.hypot(dot(d, viewX), dot(d, viewY));
+    };
+
+    const fairCurve = (pts: V[], passes: number): V[] => {
+      if (pts.length < 3 || passes <= 0) return pts;
+      let cur = pts;
+      for (let p = 0; p < passes; p++) {
+        const next: V[] = [cur[0]];
+        for (let i = 1; i < cur.length - 1; i++) {
+          const a = cur[i - 1], m = cur[i], c = cur[i + 1];
+          next.push([
+            0.25 * a[0] + 0.5 * m[0] + 0.25 * c[0],
+            0.25 * a[1] + 0.5 * m[1] + 0.25 * c[1],
+            0.25 * a[2] + 0.5 * m[2] + 0.25 * c[2],
+          ]);
+        }
+        next.push(cur[cur.length - 1]);
+        cur = next;
+      }
+      return cur;
+    };
+
+    const upsampleCR = (pts: V[], subPerSeg: number): V[] => {
+      const n = pts.length;
+      if (n < 2 || subPerSeg <= 1) return pts;
+      const out: V[] = [];
+      for (let i = 0; i < n - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)];
+        const p1 = pts[i];
+        const p2 = pts[i + 1];
+        const p3 = pts[Math.min(n - 1, i + 2)];
+        for (let s = 0; s < subPerSeg; s++) {
+          const f = s / subPerSeg;
+          const f2 = f * f, f3 = f2 * f;
+          const c = (a: number, b: number, d: number, e: number) =>
+            0.5 * (2 * b + (-a + d) * f + (2 * a - 5 * b + 4 * d - e) * f2 + (-a + 3 * b - 3 * d + e) * f3);
+          out.push([c(p0[0], p1[0], p2[0], p3[0]), c(p0[1], p1[1], p2[1], p3[1]), c(p0[2], p1[2], p2[2], p3[2])]);
+        }
+      }
+      out.push(pts[n - 1]);
+      return out;
+    };
+
+    // 1) Draw TRUE biological hand-drawn colored-pencil skeleton (DNA/RNA double helix + Protein helices/sheets/loops!)
+    const railR = Math.max(0.68, Math.min(1.12, motifScale * 0.24)) * lodSc;
+    const railSnaps: { raw: V; smooth: V }[] = [];
+    const anchorPool: { pos: V; x: number; y: number; z: number; isMid?: boolean }[] = [];
+    const addAnchor = (p: V, isMid = false) => {
+      const rel = sub(p, motifs.center);
+      anchorPool.push({ pos: p, x: dot(rel, viewX), y: dot(rel, viewY), z: dot(rel, viewZ), isMid });
+    };
+
+    // DNA & RNA rails: silky faired hand-drawn colored-pencil double-helix strokes + sketchy graphite contour!
+    for (let ri = 0; ri < motifs.rails.length; ri++) {
+      const rl = motifs.rails[ri];
+      if (rl.spine.length < 2) continue;
+      const rawPts = rl.spine.map((s) => s.pos as V);
+      const faired = fairCurve(rawPts, 2);
+      for (let i = 0; i < rawPts.length; i++) {
+        railSnaps.push({ raw: rawPts[i], smooth: faired[i] });
+        if (i % 2 === 0) addAnchor(faired[i]);
+      }
+      const smoothPts = upsampleCR(faired, motifs.lod < 0.55 ? 1 : 2);
+      if (motifs.rails.length === 1 && smoothPts.length >= 16) {
+        // Single-strand folds (G-quadruplex, tRNA, ribozyme): playful multi-crayon segments!
+        const nChunks = Math.min(6, Math.max(3, Math.round(smoothPts.length / 18)));
+        const chunkLen = Math.ceil((smoothPts.length - 1) / nChunks);
+        const paletteCycle = [0, 2, 1, 3, 4];
+        for (let ci = 0; ci < nChunks; ci++) {
+          const s0 = ci * chunkLen;
+          const s1 = Math.min(smoothPts.length - 1, (ci + 1) * chunkLen);
+          if (s1 <= s0) continue;
+          const seg = smoothPts.slice(s0, s1 + 1);
+          addStroke3D(seg, railR, railR, 0, paletteCycle[ci % paletteCycle.length], hash(ri * 37 + ci * 13 + seed), pieceCursor++, 10, railR * 0.18);
+        }
+      } else {
+        const colSlot = ri % 3 === 0 ? 0 : ri % 3 === 1 ? 2 : 1; // cherry-red, sky-blue, tree-green!
+        addStroke3D(smoothPts, railR, railR, 0, colSlot, hash(ri * 37 + seed), pieceCursor++, 10, railR * 0.18);
+      }
+      const offPts = smoothPts.map((p) => add(p, add(mul(viewX, railR * 0.55), mul(viewY, -railR * 0.42))));
+      addStroke3D(offPts, railR * 0.20, railR * 0.20, 1, 0, hash(ri * 53 + seed), pieceCursor++, 6, railR * 0.14);
+    }
+
+    const snapRail = (p: V): V => {
+      let bestD2 = 16.0, best = p;
+      for (const rs of railSnaps) {
+        const d2 = (rs.raw[0] - p[0]) ** 2 + (rs.raw[1] - p[1]) ** 2 + (rs.raw[2] - p[2]) ** 2;
+        if (d2 < bestD2) { bestD2 = d2; best = rs.smooth; }
+      }
+      return best;
+    };
+
+    // DNA & RNA base-pair rungs: playful alternating crayon rungs connecting rails cleanly!
+    const rungR = railR * 0.46;
+    const bpStep = motifs.basePairs.length > 180 ? 2 : 1;
+    const flowerMidSpots: V[] = [];
+    for (let bi = 0; bi < motifs.basePairs.length; bi += bpStep) {
+      const bp = motifs.basePairs[bi];
+      const pA = snapRail(bp.pA as V);
+      const colSlot = [1, 3, 4, 2][bi % 4];
+      if (bp.isPaired) {
+        const pB = snapRail(bp.pB as V);
+        const pts: V[] = [pA, add(mul(pA, 0.5), mul(bp.mid as V, 0.5)), bp.mid as V, add(mul(bp.mid as V, 0.5), mul(pB, 0.5)), pB];
+        addStroke3D(pts, rungR, rungR, 0, colSlot, hash(bi * 29 + seed), pieceCursor++, 7, rungR * 0.24);
+        flowerMidSpots.push(bp.mid as V);
+        addAnchor(bp.mid as V, true);
+      } else {
+        const pts: V[] = [pA, add(mul(pA, 0.5), mul(bp.pB as V, 0.5)), bp.pB as V];
+        addStroke3D(pts, rungR * 0.85, rungR * 0.85, 0, colSlot, hash(bi * 29 + seed), pieceCursor++, 6, rungR * 0.22);
+        flowerMidSpots.push(bp.pB as V);
+        addAnchor(bp.pB as V, true);
+      }
+    }
+
+    // Protein alpha-helices: lush coiled colored-pencil spirals + sketchy graphite outline!
+    for (const hx of motifs.helices) {
+      if (hx.spine.length < 2) continue;
+      const faired = fairCurve(hx.spine.map((s) => s.pos as V), 1);
+      const smoothPts = upsampleCR(faired, motifs.lod < 0.55 ? 1 : 2);
+      const colSlot = hx.index % 3 === 0 ? 0 : hx.index % 3 === 1 ? 3 : 1;
+      const hR = railR * 1.04;
+      addStroke3D(smoothPts, hR, hR, 0, colSlot, hash(hx.index * 41 + seed), pieceCursor++, 9, hR * 0.16);
+      const offPts = smoothPts.map((p) => add(p, add(mul(viewX, hR * 0.55), mul(viewY, -hR * 0.42))));
+      addStroke3D(offPts, hR * 0.20, hR * 0.20, 1, 0, hash(hx.index * 61 + seed), pieceCursor++, 5, hR * 0.12);
+      for (const t of hx.turns) {
+        addAnchor(t.caPos as V);
+        flowerMidSpots.push(t.caPos as V);
+      }
+    }
+
+    // Protein beta-strands: crisp hand-colored dual-stroke crayon ribbons + graphite edge!
+    for (const st of motifs.strands) {
+      if (st.spine.length < 2) continue;
+      const pts = fairCurve(st.spine.map((s) => s.pos as V), 1);
+      const colSlot = st.index % 2 === 0 ? 2 : 4; // sky-blue & violet marker ribbons!
+      const sR = railR * 0.64;
+      const leftPts = pts.map((p, i) => add(p, mul(st.spine[Math.min(i, st.spine.length - 1)].binormal as V, sR * 0.68)));
+      const rightPts = pts.map((p, i) => add(p, mul(st.spine[Math.min(i, st.spine.length - 1)].binormal as V, -sR * 0.68)));
+      addStroke3D(leftPts, sR, sR * 0.85, 0, colSlot, hash(st.index * 23 + seed), pieceCursor++, 7, sR * 0.15);
+      addStroke3D(rightPts, sR, sR * 0.85, 0, colSlot, hash(st.index * 29 + seed), pieceCursor++, 7, sR * 0.15);
+      addStroke3D(pts, sR * 0.24, sR * 0.24, 1, 0, hash(st.index * 47 + seed), pieceCursor++, 5, sR * 0.14);
+      addAnchor(st.center as V);
+      addAnchor(pts[0]);
+      addAnchor(pts[pts.length - 1]);
+      flowerMidSpots.push(st.center as V);
+    }
+
+    // Protein loops: playful slim hand-wobbled colored-pencil trails connecting the fold continuously!
+    for (const lp of motifs.loops) {
+      if (lp.spine.length < 2) continue;
+      const pts = fairCurve(lp.spine.map((s) => s.pos as V), 1);
+      const colSlot = [1, 2, 0, 3, 4][lp.index % 5];
+      const lR = railR * 0.56;
+      addStroke3D(pts, lR, lR, 0, colSlot, hash(lp.index * 19 + seed), pieceCursor++, 7, lR * 0.20);
+      if (pts.length >= 2) {
+        const mp = pts[Math.floor(pts.length * 0.5)];
+        addAnchor(mp);
+        flowerMidSpots.push(mp);
+      }
+    }
+
+    // 2) Select well-spaced 3D hero storybook slots anchored DIRECTLY on real biological backbone points!
+    const picked: typeof anchorPool = [];
+    const byOut = [...anchorPool].sort((a, b) => Math.hypot(b.x, b.y) - Math.hypot(a.x, a.y));
+    // First reserve a central point for the red marker bow
+    const centerCand = [...anchorPool].sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
+    if (centerCand) picked.push(centerCand);
+    for (const c of byOut) {
+      if (picked.length >= 6) break;
+      if (picked.every((s) => screenDist2D(s.pos, c.pos) >= minHeroSep2D)) {
+        picked.push(c);
+      }
+    }
+
+    const remaining = [...picked];
+    const takeBest = (scoreFn: (p: (typeof anchorPool)[number]) => number) => {
+      if (remaining.length === 0) return null;
+      let bestIdx = 0, bestScore = -Infinity;
+      for (let i = 0; i < remaining.length; i++) {
+        const sc = scoreFn(remaining[i]);
+        if (sc > bestScore) { bestScore = sc; bestIdx = i; }
+      }
+      return remaining.splice(bestIdx, 1)[0];
+    };
+
+    const clipZones: { pos: V; r: number; r2D: number }[] = [];
+    const isFree = (p: V, r: number): boolean =>
+      clipZones.every((z) => screenDist2D(z.pos, p) >= z.r2D + r * 0.85);
+
+    const placeHero = (
+      cand: (typeof anchorPool)[number] | null,
+      rMult: number,
+      drawFn: (pos: V) => void,
+    ) => {
+      if (!cand) return;
+      // Nudge slightly forward toward viewer so storybook characters sit cleanly ON the front of the helix/fold!
+      const pos = add(cand.pos, mul(viewZ, motifScale * 0.34));
+      clipZones.push({ pos, r: motifScale * rMult, r2D: motifScale * rMult * 0.94 });
+      drawFn(pos);
+    };
+
+    const bowBoost = motifs.radius > 22 ? motifScale * 0.65 : motifScale * 0.38;
+    placeHero(takeBest((p) => -Math.hypot(p.x, p.y)), 1.05, (p) => addBow3D(add(p, mul(viewZ, bowBoost)), motifScale * 1.12));
+    placeHero(takeBest((p) => -p.x * 1.1 + p.y * 1.0), 1.15, (p) => addHouse3D(p, motifScale * 1.02));
+    placeHero(takeBest((p) => p.x * 1.15 + p.y * 0.95), 1.05, (p) => addKid3D(p, motifScale * 1.00, 0));
+    placeHero(takeBest((p) => -p.x * 0.95 - p.y * 1.05), 1.12, (p) => addSoccerPlayer3D(p, motifScale * 1.04));
+    placeHero(takeBest((p) => p.x * 0.45 - p.y * 1.0), 1.08, (p) => addAppleTree3D(p, motifScale * 1.00));
+    placeHero(takeBest((p) => p.x * 0.95 - p.y * 0.35), 1.00, (p) => addKid3D(p, motifScale * 0.90, 1));
+
+    // Cone-puff tree on a free lower-right real backbone anchor
+    const lowerRight = [...anchorPool].sort((a, b) => (b.x * 0.9 - b.y) - (a.x * 0.9 - a.y));
+    for (const c of lowerRight) {
+      const p = add(c.pos, mul(viewZ, motifScale * 0.25));
+      if (isFree(p, motifScale * 0.65)) {
+        clipZones.push({ pos: p, r: motifScale * 0.62, r2D: motifScale * 0.60 });
+        addConeTree3D(p, motifScale * 0.84);
+        break;
+      }
+    }
+
+    // Sunny yellow 3D Sun perched on an upper-left backbone peak
+    const upperLeft = [...anchorPool].sort((a, b) => (-b.x * 0.85 + b.y * 1.15) - (-a.x * 0.85 + a.y * 1.15));
+    for (const c of upperLeft) {
+      const p = add(c.pos, add(mul(viewY, motifScale * 0.36), mul(viewZ, motifScale * 0.22)));
+      if (isFree(p, motifScale * 0.56)) {
+        clipZones.push({ pos: p, r: motifScale * 0.54, r2D: motifScale * 0.52 });
+        addSun3D(p, motifScale * 0.82);
+        break;
+      }
+    }
+
+    // 2 Puffy sky-blue clouds resting right atop the highest real structural crests!
+    const topPts = [...anchorPool].sort((a, b) => b.y - a.y);
+    let clouds = 0;
+    for (const c of topPts) {
+      if (clouds >= 2) break;
+      const p = add(c.pos, mul(viewY, motifScale * 0.52));
+      if (isFree(p, motifScale * 0.58)) {
+        clipZones.push({ pos: p, r: motifScale * 0.56, r2D: motifScale * 0.56 });
+        addCloud3D(p, motifScale * (clouds === 0 ? 0.80 : 0.72));
+        clouds++;
+      }
+    }
+
+    // 5-Petal Violet & Pink Marker Flowers blooming right along DNA base pairs & protein loops!
+    const fSpots = flowerMidSpots.length >= 6 ? flowerMidSpots : anchorPool.map((a) => a.pos);
+    let fCount = 0;
+    for (let i = 0; i < fSpots.length && fCount < 11; i++) {
+      const p = add(fSpots[i], mul(viewZ, motifScale * 0.22));
+      const fScale = motifScale * (0.62 + 0.18 * hash(i * 19 + seed));
+      if (!isFree(p, fScale * 0.44)) continue;
+      clipZones.push({ pos: p, r: fScale * 0.38, r2D: fScale * 0.42 });
+      addFlower3D(p, fScale, fCount % 2, fCount % 3 === 1);
+      fCount++;
+    }
+
+    // Stamp baseEnt on all vertices so multi-subunit tinting never shifts storybook colors!
+    const vertexCount = POS.length / 3;
+    for (let i = 0; i < vertexCount; i++) INFO[4 * i] = baseEnt;
+    return {
+      positions: new Float32Array(POS),
+      normals: new Float32Array(NRM),
+      tangents: new Float32Array(TAN),
+      centers: new Float32Array(CTR),
+      surf: new Float32Array(SURF),
+      info: new Float32Array(INFO),
+      elem: new Float32Array(vertexCount * 4),
+      run: new Float32Array(RUN),
+      phys: new Float32Array(PHYS),
+      indices: new Uint32Array(IDX),
+      vertexCount,
+    };
+  }
 
   // =========================================================================
   // ANALYZE MOLECULE & ANCHOR ALL 3D MOTIFS DIRECTLY ON REAL 3D ATOM/RING POSITIONS!
