@@ -203,11 +203,11 @@ function conditionPainterBase(
       PH[4 * i] = spX;
       PH[4 * i + 1] = spY;
 
-      if (kind === 'kandinsky' || kind === 'warhol') {
-        // Ensure BOTH nucleic acids AND proteins break into vibrant multi-color Bauhaus / Warhol Pop silkscreen blocks!
+      if (kind === 'kandinsky') {
+        // Ensure nucleic acids break into vibrant multi-color Bauhaus primary sections
         const sec = Math.abs(Math.floor(spX / 10.5)) % 3;
-        if (kind === 'warhol' || (motifs.rails.length > 0 && motifs.helices.length === 0)) {
-          SU[4 * i + 3] = sec; // 0 = yellow/magenta, 1 = red/magenta, 2 = blue/cyan
+        if (motifs.rails.length > 0 && motifs.helices.length === 0) {
+          SU[4 * i + 3] = sec;
         }
       }
     }
@@ -1200,77 +1200,146 @@ export function buildMacroPainterNative(
   }
 
   // =========================================================================
-  // 11. LEONARDO DA VINCI — CODEX ATLANTICUS FLORENTINE PARCHMENT FOLIO,
-  //     VITRUVIAN COMPASS RINGS, TOOTHED GEARS & ORNITHOPTER WING RIBS!
+  // 11. LEONARDO DA VINCI: CODEX ATLANTICUS FLORENTINE LAID-PAPER FOLIO,
+  //     SOLID CARVED WOODEN CLOCKWORK GEARS, VELLUM ORNITHOPTER WINGS & COMPASS ARCS!
   // =========================================================================
   else if (kind === 'davinci') {
-    // 11a) Aged Florentine rag-parchment Codex folio backdrop cleanly behind the biomolecule (`ss = 5`)!
-    const folioW = Math.max(spanX * 1.48, R * 2.30);
-    const folioH = Math.max(spanY * 1.48, R * 2.02);
+    // 11a) Aged Florentine Fabriano laid-paper Codex folio backdrop cleanly behind the biomolecule (`ss = 5`)!
+    const folioW = Math.max(spanX * 1.44, R * 2.18);
+    const folioH = Math.max(spanY * 1.44, R * 1.92);
     const folioCtr = vAdd(ctr, vMul(viewZ, minZ - 0.95 * S));
     addPlate(folioCtr, viewX, viewY, folioW, folioH, 0.05 * S, 5, 0.5, pieceCursor++);
 
-    // 11b) Precision Vitruvian compass circles, crosshair axes & 4 toothed wooden cogwheels evenly distributed!
-    const gearHubs = farthestPick(hubs, 5);
-    gearHubs.forEach((gh, ri) => {
-      const cRad = (1.65 + 0.35 * hash(ri * 29 + seed)) * S;
-      const pts: V3[] = [];
-      for (let k = 0; k <= 44; k++) {
-        const th = (k / 44) * Math.PI * 2;
-        pts.push(vAdd(gh.pos, vAdd(vAdd(vMul(viewX, Math.cos(th) * cRad), vMul(viewY, Math.sin(th) * cRad)), vMul(viewZ, -0.18 * S))));
+    // Helper: Solid 3D carved Florentine oak clockwork gear wheel (`ss = 4`)
+    const addMacroGear = (gCtr: V3, gearR: number, nTeeth: number, entIdx: number) => {
+      const pid = pieceCursor++;
+      const halfT = Math.max(0.06 * S, gearR * 0.09);
+      const innerR = gearR * 0.62;
+      const rootR = gearR * 0.88;
+      const tipR = gearR * 1.14;
+      const steps = nTeeth * 4;
+      const fOut: number[] = [], fIn: number[] = [], bOut: number[] = [], bIn: number[] = [];
+      const oRingF: V3[] = [], oRingB: V3[] = [];
+      for (let k = 0; k < steps; k++) {
+        const th = (k / steps) * Math.PI * 2;
+        const c = Math.cos(th), sn = Math.sin(th);
+        const rOut = (k % 4 === 1 || k % 4 === 2) ? tipR : rootR;
+        const dir = vAdd(vMul(viewX, c), vMul(viewY, sn));
+        const pOutF = vAdd(vAdd(gCtr, vMul(dir, rOut)), vMul(viewZ, halfT));
+        const pOutB = vAdd(vAdd(gCtr, vMul(dir, rOut)), vMul(viewZ, -halfT));
+        const pInF  = vAdd(vAdd(gCtr, vMul(dir, innerR)), vMul(viewZ, halfT));
+        const pInB  = vAdd(vAdd(gCtr, vMul(dir, innerR)), vMul(viewZ, -halfT));
+        oRingF.push(pOutF); oRingB.push(pOutB);
+        fOut.push(pushV(pOutF, viewZ, dir, 4, k / steps, 1.0, pid, 0, 0, 1, 0, entIdx));
+        fIn.push(pushV(pInF, viewZ, dir, 4, k / steps, 0.0, pid, 0, 0, 1, 0, entIdx));
+        bOut.push(pushV(pOutB, vMul(viewZ, -1), dir, 4, k / steps, 1.0, pid, 0, 0, -1, 0, entIdx));
+        bIn.push(pushV(pInB, vMul(viewZ, -1), dir, 4, k / steps, 0.0, pid, 0, 0, -1, 0, entIdx));
       }
-      addTube(pts, 0.030 * S, 0.030 * S, 8, 3, pieceCursor++, false, false, gh.ent);
-      addTube([vAdd(gh.pos, vMul(viewX, -cRad * 1.22)), vAdd(gh.pos, vMul(viewX, cRad * 1.22))], 0.018 * S, 0.018 * S, 6, 3, pieceCursor++, false, false, gh.ent);
-      addTube([vAdd(gh.pos, vMul(viewY, -cRad * 1.22)), vAdd(gh.pos, vMul(viewY, cRad * 1.22))], 0.018 * S, 0.018 * S, 6, 3, pieceCursor++, false, false, gh.ent);
+      for (let k = 0; k < steps; k++) {
+        const kn = (k + 1) % steps;
+        IDX.push(fIn[k], fOut[k], fOut[kn], fIn[k], fOut[kn], fIn[kn]);
+        IDX.push(bIn[k], bOut[kn], bOut[k], bIn[k], bIn[kn], bOut[kn]);
+        const e1 = vSub(oRingF[kn], oRingF[k]);
+        const sideN = vNorm(vCross(e1, vMul(viewZ, -1)));
+        const s0 = pushV(oRingF[k], sideN, e1, 4, k / steps, 0.5, pid, 0, 0, 1, 0, entIdx);
+        const s1 = pushV(oRingB[k], sideN, e1, 4, k / steps, 0.5, pid, 0, 0, 1, 0, entIdx);
+        const s2 = pushV(oRingB[kn], sideN, e1, 4, kn / steps, 0.5, pid, 0, 0, 1, 0, entIdx);
+        const s3 = pushV(oRingF[kn], sideN, e1, 4, kn / steps, 0.5, pid, 0, 0, 1, 0, entIdx);
+        IDX.push(s0, s1, s2, s0, s2, s3);
+      }
+      for (let sp = 0; sp < 4; sp++) {
+        const sa = (sp / 4) * Math.PI * 2 + 0.32;
+        const spEnd = vAdd(gCtr, vAdd(vMul(viewX, Math.cos(sa) * innerR * 1.04), vMul(viewY, Math.sin(sa) * innerR * 1.04)));
+        addTube([gCtr, spEnd], gearR * 0.095, gearR * 0.072, 6, 4, pieceCursor++, false, false, entIdx);
+      }
+      addSphere(gCtr, gearR * 0.24, 4, 0.5, pieceCursor++, 8, 12, entIdx);
+    };
 
-      if (ri < 4) {
-        const gearR = (0.95 + 0.22 * hash(ri * 37 + seed)) * S;
-        const gPts: V3[] = [];
-        const nTeeth = 12;
-        for (let k = 0; k <= nTeeth * 4; k++) {
-          const th = (k / (nTeeth * 4)) * Math.PI * 2;
-          const tooth = (k % 4 === 1 || k % 4 === 2) ? 1.24 : 0.94;
-          gPts.push(vAdd(gh.pos, vAdd(vAdd(vMul(viewX, Math.cos(th) * gearR * tooth), vMul(viewY, Math.sin(th) * gearR * tooth)), vMul(viewZ, -0.12 * S))));
-        }
-        addTube(gPts, 0.072 * S, 0.072 * S, 8, 4, pieceCursor++, false, false, gh.ent);
-        for (let sp = 0; sp < 4; sp++) {
-          const sa = (sp / 4) * Math.PI * 2 + 0.3;
-          const spokeEnd = vAdd(gh.pos, vAdd(vMul(viewX, Math.cos(sa) * gearR * 0.92), vMul(viewY, Math.sin(sa) * gearR * 0.92)));
-          addTube([vAdd(gh.pos, vMul(viewZ, -0.12 * S)), vAdd(spokeEnd, vMul(viewZ, -0.12 * S))], 0.050 * S, 0.050 * S, 6, 4, pieceCursor++, false, false, gh.ent);
-        }
-        addSphere(vAdd(gh.pos, vMul(viewZ, -0.10 * S)), 0.17 * S, 4, 0.5, pieceCursor++, 8, 12, gh.ent);
+    // 11b) Delicate Renaissance compass arcs (with degree ticks, ZERO sniper crosshairs!) + 4 solid oak gears!
+    const gearHubs = farthestPick(hubs, 4);
+    gearHubs.forEach((gh, ri) => {
+      const gCtr = vAdd(gh.pos, vMul(viewZ, -0.22 * S));
+      const cRad = (1.58 + 0.30 * hash(ri * 29 + seed)) * S;
+      const startA = ri * 1.2 + 0.3;
+      const sweepA = Math.PI * 1.48;
+      const arcPts: V3[] = [];
+      for (let k = 0; k <= 36; k++) {
+        const th = startA + (k / 36) * sweepA;
+        arcPts.push(vAdd(gCtr, vAdd(vMul(viewX, Math.cos(th) * cRad), vMul(viewY, Math.sin(th) * cRad))));
       }
+      addTube(arcPts, 0.020 * S, 0.020 * S, 6, 3, pieceCursor++, false, false, gh.ent);
+      for (let tk = 0; tk <= 6; tk++) {
+        const th = startA + (tk / 6) * sweepA;
+        const dir = vAdd(vMul(viewX, Math.cos(th)), vMul(viewY, Math.sin(th)));
+        const tLen = (tk % 3 === 0 ? 0.18 : 0.10) * S;
+        addTube([vAdd(gCtr, vMul(dir, cRad - tLen * 0.4)), vAdd(gCtr, vMul(dir, cRad + tLen))], 0.015 * S, 0.015 * S, 4, 3, pieceCursor++, false, false, gh.ent);
+      }
+      const gearR = (0.98 + 0.20 * hash(ri * 37 + seed)) * S;
+      addMacroGear(gCtr, gearR, 12, gh.ent);
     });
 
-    // 11c) Articulated Da Vinci Ornithopter wing ribs fanning gracefully off left & right extremities!
+    // 11c) Sweeping Articulated Da Vinci Ornithopter Glider Wings (full shoulder-to-tip vellum sail!)
     const sortedX = [...anchors].sort((a, b) => vDot(b.pos, viewX) - vDot(a.pos, viewX));
     const wingPair = [sortedX[0], sortedX[sortedX.length - 1]].filter(Boolean);
     wingPair.forEach((wa, wi) => {
-      const sideSign = wi === 0 ? 1 : -1;
-      for (let rib = 0; rib < 4; rib++) {
-        const ang = (rib * 0.24 - 0.15) * sideSign;
-        const rLen = (2.25 - rib * 0.26) * S;
-        const dir = vNorm(vAdd(vAdd(vMul(viewX, sideSign * Math.cos(ang)), vMul(viewY, Math.sin(ang) + 0.35 - rib * 0.18)), vMul(viewZ, -0.15)));
-        const mid = vAdd(wa.pos, vAdd(vMul(dir, rLen * 0.55), vMul(viewY, 0.22 * S)));
-        const tip = vAdd(wa.pos, vAdd(vMul(dir, rLen), vMul(viewY, -0.10 * S)));
-        addTube([wa.pos, mid, tip], 0.058 * S, 0.024 * S, 8, 4, pieceCursor++, true, false, wa.ent);
-        if (rib > 0) {
-          const prevTip = vAdd(wa.pos, vMul(vNorm(vAdd(vMul(viewX, sideSign * 0.9), vMul(viewY, 0.45 - (rib - 1) * 0.18))), (2.25 - (rib - 1) * 0.26) * S));
-          addTube([mid, prevTip], 0.020 * S, 0.020 * S, 6, 3, pieceCursor++, false, false, wa.ent);
-        }
+      const sgn = wi === 0 ? 1 : -1;
+      const wSc = 1.65 * S;
+      const shoulder = vAdd(wa.pos, vMul(viewZ, -0.08 * S));
+      const elbow = vAdd(shoulder, vAdd(vMul(viewX, sgn * 0.68 * wSc), vAdd(vMul(viewY, 0.44 * wSc), vMul(viewZ, -0.06 * S))));
+      const rootTrail = vAdd(shoulder, vAdd(vMul(viewX, sgn * 0.16 * wSc), vMul(viewY, -0.52 * wSc)));
+      addTube([shoulder, elbow], 0.072 * S, 0.056 * S, 7, 4, pieceCursor++, false, false, wa.ent);
+      addTube([shoulder, rootTrail], 0.044 * S, 0.022 * S, 5, 4, pieceCursor++, true, false, wa.ent);
+      addSphere(elbow, 0.105 * S, 4, 0.5, pieceCursor++, 8, 10, wa.ent);
+
+      const ribs: { mid: V3; tip: V3 }[] = [];
+      const ribAngles = [0.26, -0.04, -0.38, -0.76];
+      const ribLens   = [1.72, 1.54, 1.24, 0.88];
+      for (let r = 0; r < 4; r++) {
+        const a = ribAngles[r];
+        const L = ribLens[r] * wSc;
+        const dir = vNorm(vAdd(vMul(viewX, sgn * Math.cos(a)), vAdd(vMul(viewY, Math.sin(a)), vMul(viewZ, -0.08))));
+        const mid = vAdd(elbow, vAdd(vMul(dir, L * 0.54), vMul(viewY, 0.16 * wSc)));
+        const tip = vAdd(elbow, vAdd(vMul(dir, L), vMul(viewY, -0.04 * wSc)));
+        addTube([elbow, mid, tip], 0.050 * S, 0.020 * S, 6, 4, pieceCursor++, true, false, wa.ent);
+        ribs.push({ mid, tip });
       }
+      const memPid = pieceCursor++;
+      const pushSail = (a: V3, b: V3, c: V3) => {
+        const cr = vCross(vSub(b, a), vSub(c, a));
+        const mN = vDot(cr, viewZ) < 0 ? vMul(vNorm(cr), -1) : vNorm(cr);
+        const i0 = pushV(a, mN, viewX, 6, 0.0, 0.0, memPid, 0.1, 0.1, 1, 0, wa.ent);
+        const i1 = pushV(b, mN, viewX, 6, 0.6, 0.5, memPid, 0.6, 0.5, 1, 0, wa.ent);
+        const i2 = pushV(c, mN, viewX, 6, 1.0, 1.0, memPid, 1.0, 1.0, 1, 0, wa.ent);
+        IDX.push(i0, i1, i2);
+      };
+      const innerScallop = vAdd(vMul(vAdd(rootTrail, ribs[3].tip), 0.5), vMul(vSub(elbow, vMul(vAdd(rootTrail, ribs[3].tip), 0.5)), 0.24));
+      pushSail(shoulder, elbow, ribs[3].mid);
+      pushSail(shoulder, ribs[3].mid, rootTrail);
+      pushSail(rootTrail, ribs[3].mid, innerScallop);
+      pushSail(ribs[3].mid, ribs[3].tip, innerScallop);
+      for (let r = 0; r < 3; r++) {
+        const rA = ribs[r], rB = ribs[r + 1];
+        const scMid = vAdd(vMul(vAdd(rA.tip, rB.tip), 0.5), vMul(vSub(elbow, vMul(vAdd(rA.tip, rB.tip), 0.5)), 0.22));
+        pushSail(elbow, rA.mid, rB.mid);
+        pushSail(rA.mid, rA.tip, scMid);
+        pushSail(rA.mid, scMid, rB.mid);
+        pushSail(rB.mid, scMid, rB.tip);
+        addTube([rA.mid, rB.mid], 0.015 * S, 0.015 * S, 4, 3, pieceCursor++, false, false, wa.ent);
+      }
+      addTube([shoulder, ribs[2].mid], 0.015 * S, 0.015 * S, 4, 3, pieceCursor++, false, false, wa.ent);
     });
   }
 
   // =========================================================================
-  // 12. ANDY WARHOL — 2×2 FACTORY SILKSCREEN GRID, OFF-REGISTER GHOST & 1964 FLOWERS!
+  // 12. ANDY WARHOL — 2×2 FACTORY SILKSCREEN GRID & CLEAN SINGLE-PIECE 1964 FLOWERS!
+  //     (ZERO Z-FIGHTING PETALS, ZERO FLOATING BLACK STICKS!)
   // =========================================================================
   else if (kind === 'warhol') {
     // 12a) Iconic 2×2 Warhol Factory Neon Silkscreen Backdrop Grid cleanly behind the biomolecule (`ss = 5`)!
     const panelSize = Math.max(spanX, spanY) * 0.74;
     const gutter = panelSize * 0.06;
     const stepOff = panelSize * 0.5 + gutter * 0.5;
-    const backZ = vMul(viewZ, minZ - 0.65 * S);
+    const backZ = vMul(viewZ, minZ - 0.95 * S);
     const quads: [number, number, number][] = [
       [-stepOff,  stepOff, 0.12], // Top-Left: Electric Hot Magenta
       [ stepOff,  stepOff, 0.38], // Top-Right: Acid Canary Yellow
@@ -1279,42 +1348,76 @@ export function buildMacroPainterNative(
     ];
     for (const [qx, qy, qTone] of quads) {
       const qCtr = vAdd(vAdd(ctr, backZ), vAdd(vMul(viewX, qx), vMul(viewY, qy)));
-      addPlate(qCtr, viewX, viewY, panelSize, panelSize, 0.05 * S, 5, qTone, pieceCursor++);
+      addPlate(qCtr, viewX, viewY, panelSize, panelSize, 0.14 * S, 5, qTone, pieceCursor++);
     }
 
-    // 12b) Physical 3D Off-Register Jet-Black Factory Silkscreen Shadow of the ACTUAL fold (`ss = 3`)!
-    const misOff = vAdd(vAdd(vMul(viewX, 0.36 * S), vMul(viewY, -0.32 * S)), vMul(viewZ, -0.52 * S));
-    const edgeStep = Math.max(1, Math.floor(edges.length / 90));
-    for (let i = 0; i < edges.length; i += edgeStep) {
-      const [pa, pb] = edges[i];
-      if (vLen(vSub(pb, pa)) < 0.15) continue;
-      addTube([vAdd(pa, misOff), vAdd(pb, misOff)], 0.20 * S, 0.20 * S, 7, 3, pieceCursor++, false, false);
-    }
-
-    // 12c) Iconic 1964 Warhol Pop-Art 4-Petal Graphic Hibiscus Flowers (`ss = 4`)!
+    // 12b) Clean single-piece 4-petal 1964 Warhol Pop-Art Hibiscus Flowers (`ss = 4`, zero Z-fighting!)
     const addPopFlower = (fCtr: V3, fScale: number, fRot: number, fTone: number) => {
-      for (let p = 0; p < 4; p++) {
-        const a = fRot + (p / 4) * Math.PI * 2;
-        const dir = vNorm(vAdd(vMul(viewX, Math.cos(a)), vMul(viewY, Math.sin(a))));
-        const pCtr = vAdd(fCtr, vMul(dir, fScale * 0.56));
-        addPaintDab(pCtr, dir, viewZ, fScale * 1.18, fScale * 0.96, 0.035 * S, 4, fTone, pieceCursor++, 0.02);
+      const pid = pieceCursor++;
+      const segs = 40;
+      const halfT = Math.max(0.08 * S, fScale * 0.055);
+      const frontRing: number[] = [];
+      const backRing: number[] = [];
+      const fC = pushV(vAdd(fCtr, vMul(viewZ, halfT)), viewZ, viewX, 4, 0.5, fTone, pid, 0.5, 0.5, 1);
+      const bC = pushV(vAdd(fCtr, vMul(viewZ, -halfT)), vMul(viewZ, -1), viewX, 4, 0.5, fTone, pid, 0.5, 0.5, -1);
+
+      for (let k = 0; k < segs; k++) {
+        const th = (k / segs) * Math.PI * 2;
+        const a = fRot + th;
+        const lobe = Math.pow(Math.abs(Math.cos(2 * th)), 0.72);
+        const rr = fScale * (0.50 + 0.64 * lobe);
+        const cx = Math.cos(a) * rr;
+        const cy = Math.sin(a) * rr;
+        const px = 0.5 + cx / (fScale * 2.3);
+        const py = 0.5 + cy / (fScale * 2.3);
+        const off = vAdd(vMul(viewX, cx), vMul(viewY, cy));
+        frontRing.push(pushV(vAdd(vAdd(fCtr, off), vMul(viewZ, halfT)), viewZ, viewX, 4, k / segs, fTone, pid, px, py, 1));
+        backRing.push(pushV(vAdd(vAdd(fCtr, off), vMul(viewZ, -halfT)), vMul(viewZ, -1), viewX, 4, k / segs, fTone, pid, px, py, -1));
       }
-      addSphere(vAdd(fCtr, vMul(viewZ, 0.09 * S)), fScale * 0.22, 3, 0, pieceCursor++, 8, 12);
+      for (let k = 0; k < segs; k++) {
+        const kn = (k + 1) % segs;
+        IDX.push(fC, frontRing[k], frontRing[kn]);
+        IDX.push(bC, backRing[kn], backRing[k]);
+        IDX.push(frontRing[k], backRing[k], backRing[kn]);
+        IDX.push(frontRing[k], backRing[kn], frontRing[kn]);
+      }
+
+      // Clean raised black stamen disc on both sides (zero Z-fighting!)
+      const cPid = pieceCursor++;
+      const stR = fScale * 0.24;
+      const stSegs = 20;
+      for (const side of [1, -1]) {
+        const zOff = vMul(viewZ, side * (halfT + 0.06 * S));
+        const nS = vMul(viewZ, side);
+        const sc = pushV(vAdd(fCtr, zOff), nS, viewX, 3, 0.5, 0, cPid, 0.5, 0.5, side);
+        const ring: number[] = [];
+        for (let k = 0; k < stSegs; k++) {
+          const ang = (k / stSegs) * Math.PI * 2;
+          const pt = vAdd(vAdd(fCtr, zOff), vAdd(vMul(viewX, Math.cos(ang) * stR), vMul(viewY, Math.sin(ang) * stR)));
+          ring.push(pushV(pt, nS, viewX, 3, k / stSegs, 0, cPid, 0.5, 0.5, side));
+        }
+        for (let k = 0; k < stSegs; k++) {
+          const kn = (k + 1) % stSegs;
+          if (side > 0) IDX.push(sc, ring[k], ring[kn]);
+          else IDX.push(sc, ring[kn], ring[k]);
+        }
+      }
     };
+
     const cornerFlowers: [number, number, number, number][] = [
-      [-stepOff * 1.24,  stepOff * 1.20, 0.38, 0.4],
-      [ stepOff * 1.22,  stepOff * 1.22, 0.12, 0.9],
-      [-stepOff * 1.22, -stepOff * 1.20, 0.64, 1.3],
-      [ stepOff * 1.24, -stepOff * 1.18, 0.88, 0.2],
+      [-stepOff * 1.22,  stepOff * 1.18, 0.38, 0.35],
+      [ stepOff * 1.22,  stepOff * 1.18, 0.12, 0.85],
+      [-stepOff * 1.22, -stepOff * 1.18, 0.64, 1.25],
+      [ stepOff * 1.22, -stepOff * 1.18, 0.88, 0.20],
     ];
     for (const [fx, fy, ft, fr] of cornerFlowers) {
-      const fPos = vAdd(vAdd(ctr, vMul(viewZ, minZ - 0.52 * S)), vAdd(vMul(viewX, fx), vMul(viewY, fy)));
-      addPopFlower(fPos, panelSize * 0.22, fr, ft);
+      const fPos = vAdd(vAdd(ctr, vMul(viewZ, minZ - 0.58 * S)), vAdd(vMul(viewX, fx), vMul(viewY, fy)));
+      addPopFlower(fPos, panelSize * 0.23, fr, ft);
     }
-    const ringFlowers = farthestPick(hubs, 4);
+    const ringFlowers = farthestPick(hubs, 3);
     ringFlowers.forEach((rf, fi) => {
-      const fCtr = vAdd(rf.pos, vMul(viewZ, 0.36 * S));
-      addPopFlower(fCtr, (0.95 + 0.22 * hash(fi * 67 + seed)) * S, hash(fi * 43 + seed) * Math.PI, (fi % 4) / 4 + 0.12);
+      const fCtr = vAdd(rf.pos, vMul(viewZ, 0.42 * S));
+      addPopFlower(fCtr, (0.95 + 0.20 * hash(fi * 67 + seed)) * S, hash(fi * 43 + seed) * Math.PI, (fi % 4) / 4 + 0.12);
     });
   }
 

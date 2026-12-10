@@ -49,17 +49,32 @@ export function principalFrame(m: Molecule, componentIds?: string[]): ViewFrame 
   const ay = fix(vectors[1]);
   const az = [ax[1] * ay[2] - ax[2] * ay[1], ax[2] * ay[0] - ax[0] * ay[2], ax[0] * ay[1] - ax[1] * ay[0]];
 
-  let radius = 0;
-  const ext = [0, 0, 0];
+  const axesArr = [ax, ay, az];
+  const minP = [Infinity, Infinity, Infinity];
+  const maxP = [-Infinity, -Infinity, -Infinity];
   for (const p of pts) {
     const d = [p[0] - c[0], p[1] - c[1], p[2] - c[2]];
-    radius = Math.max(radius, Math.hypot(d[0], d[1], d[2]));
-    const proj = [ax, ay, az].map((a) => Math.abs(a[0] * d[0] + a[1] * d[1] + a[2] * d[2]));
-    for (let i = 0; i < 3; i++) ext[i] = Math.max(ext[i], proj[i]);
+    for (let i = 0; i < 3; i++) {
+      const pr = axesArr[i][0] * d[0] + axesArr[i][1] * d[1] + axesArr[i][2] * d[2];
+      if (pr < minP[i]) minP[i] = pr;
+      if (pr > maxP[i]) maxP[i] = pr;
+    }
   }
+  // Center on the exact principal bounding-box midpoint so asymmetric folds sit dead-center on screen!
+  const mid = [0.5 * (minP[0] + maxP[0]), 0.5 * (minP[1] + maxP[1]), 0.5 * (minP[2] + maxP[2])];
+  const centre: [number, number, number] = [
+    c[0] + ax[0] * mid[0] + ay[0] * mid[1] + az[0] * mid[2],
+    c[1] + ax[1] * mid[0] + ay[1] * mid[1] + az[1] * mid[2],
+    c[2] + ax[2] * mid[0] + ay[2] * mid[1] + az[2] * mid[2],
+  ];
+  let radius = 0;
+  for (const p of pts) {
+    radius = Math.max(radius, Math.hypot(p[0] - centre[0], p[1] - centre[1], p[2] - centre[2]));
+  }
+  const ext = [0.5 * (maxP[0] - minP[0]), 0.5 * (maxP[1] - minP[1]), 0.5 * (maxP[2] - minP[2])];
   const pad = Math.max(1.75, radius * 0.14);
   return {
-    centre: c as [number, number, number],
+    centre,
     axes: [ax, ay, az] as ViewFrame['axes'],
     radius: radius + pad,
     extent: ext.map((e) => Math.max(1.2, e + pad)) as [number, number, number],

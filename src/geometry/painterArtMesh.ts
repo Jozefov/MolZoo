@@ -1169,131 +1169,260 @@ export function appendPainterArt(
   }
 
   // =========================================================================
-  // 11. LEONARDO DA VINCI — CODEX ATLANTICUS FLORENTINE PARCHMENT FOLIO,
-  //     VITRUVIAN COMPASS RINGS, TOOTHED GEARS & ORNITHOPTER WING RIBS!
+  // 11. LEONARDO DA VINCI: CODEX ATLANTICUS FLORENTINE LAID-PAPER FOLIO,
+  //     SOLID CARVED WOODEN CLOCKWORK GEARS, VELLUM ORNITHOPTER WINGS & COMPASS ARCS!
   // =========================================================================
   else if (kind === 'davinci') {
-    // 11a) Aged Florentine rag-parchment Codex folio backdrop (`ss = 5`, PH.xy = 0..1 for Vitruvian diagram & mirror script!)
-    const folioW = radius * 2.45;
-    const folioH = radius * 2.15;
-    const folioCtr = add(molCtr, mul(viewZ, -radius * 0.62));
+    // Compute exact extents along principal axes so the aged parchment folio frames the molecule cleanly inside the viewport!
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity;
+    for (const a of atoms) {
+      const rel = sub(posOf(a.index), molCtr);
+      const px = dot(rel, viewX), py = dot(rel, viewY), pz = dot(rel, viewZ);
+      if (px < minX) minX = px; if (px > maxX) maxX = px;
+      if (py < minY) minY = py; if (py > maxY) maxY = py;
+      if (pz < minZ) minZ = pz;
+    }
+    const spanX = Math.max(4.0, maxX - minX);
+    const spanY = Math.max(4.0, maxY - minY);
+    const folioW = Math.max(spanX * 1.38, radius * 1.96);
+    const folioH = Math.max(spanY * 1.36, radius * 1.76);
+    const folioCtr = add(molCtr, mul(viewZ, Math.min(-radius * 0.58, minZ - 1.15)));
     addPlate(folioCtr, viewX, viewY, folioW, folioH, 0.04, 5, 0.5, pieceCursor++);
 
-    // 11b) Precision 3D Vitruvian compass circles, protractor arcs & tangent construction rays (`ss = 3`)!
-    const ringHubs = mol.rings.slice(0, 5);
+    // Helper: Solid 3D carved Florentine oak clockwork gear wheel (`ss = 4`: toothed rim, beveled edges, 4 spokes, axle boss!)
+    const addDaVinciGear = (gCtr: V, gearR: number, nTeeth: number) => {
+      const pid = pieceCursor++;
+      const halfT = Math.max(0.055, gearR * 0.09);
+      const innerR = gearR * 0.62;
+      const rootR = gearR * 0.88;
+      const tipR = gearR * 1.14;
+      const steps = nTeeth * 4;
+      const fOut: number[] = [], fIn: number[] = [], bOut: number[] = [], bIn: number[] = [];
+      const oRingF: V[] = [], oRingB: V[] = [];
+      for (let k = 0; k < steps; k++) {
+        const th = (k / steps) * Math.PI * 2;
+        const c = Math.cos(th), sn = Math.sin(th);
+        const rOut = (k % 4 === 1 || k % 4 === 2) ? tipR : rootR;
+        const dir = add(mul(viewX, c), mul(viewY, sn));
+        const pOutF = add(add(gCtr, mul(dir, rOut)), mul(viewZ, halfT));
+        const pOutB = add(add(gCtr, mul(dir, rOut)), mul(viewZ, -halfT));
+        const pInF  = add(add(gCtr, mul(dir, innerR)), mul(viewZ, halfT));
+        const pInB  = add(add(gCtr, mul(dir, innerR)), mul(viewZ, -halfT));
+        oRingF.push(pOutF); oRingB.push(pOutB);
+        fOut.push(pushV(pOutF, viewZ, dir, 4, k / steps, 1.0, pid, 0, 0, 1));
+        fIn.push(pushV(pInF, viewZ, dir, 4, k / steps, 0.0, pid, 0, 0, 1));
+        bOut.push(pushV(pOutB, mul(viewZ, -1), dir, 4, k / steps, 1.0, pid, 0, 0, -1));
+        bIn.push(pushV(pInB, mul(viewZ, -1), dir, 4, k / steps, 0.0, pid, 0, 0, -1));
+      }
+      for (let k = 0; k < steps; k++) {
+        const kn = (k + 1) % steps;
+        // Front & back annular gear wheel faces
+        IDX.push(fIn[k], fOut[k], fOut[kn], fIn[k], fOut[kn], fIn[kn]);
+        IDX.push(bIn[k], bOut[kn], bOut[k], bIn[k], bIn[kn], bOut[kn]);
+        // Crisp faceted wooden tooth side wall with true outward normal!
+        const e1 = sub(oRingF[kn], oRingF[k]);
+        const sideN = norm(cross(e1, mul(viewZ, -1)));
+        const s0 = pushV(oRingF[k], sideN, e1, 4, k / steps, 0.5, pid, 0, 0, 1);
+        const s1 = pushV(oRingB[k], sideN, e1, 4, k / steps, 0.5, pid, 0, 0, 1);
+        const s2 = pushV(oRingB[kn], sideN, e1, 4, kn / steps, 0.5, pid, 0, 0, 1);
+        const s3 = pushV(oRingF[kn], sideN, e1, 4, kn / steps, 0.5, pid, 0, 0, 1);
+        IDX.push(s0, s1, s2, s0, s2, s3);
+      }
+      // 4 carved wooden radial spokes + stepped central axle boss
+      for (let sp = 0; sp < 4; sp++) {
+        const sa = (sp / 4) * Math.PI * 2 + 0.32;
+        const spEnd = add(gCtr, add(mul(viewX, Math.cos(sa) * innerR * 1.04), mul(viewY, Math.sin(sa) * innerR * 1.04)));
+        addTube([gCtr, spEnd], gearR * 0.095, gearR * 0.072, 6, 4, pieceCursor++, false, false);
+      }
+      addSphere(gCtr, gearR * 0.24, 4, 0.5, pieceCursor++, 8, 12);
+    };
+
+    // 11b) Delicate Renaissance compass arcs (with degree ticks, ZERO sniper crosshairs!) + solid oak gears in rings!
+    const ringHubs: (typeof mol.rings)[number][] = [];
+    for (const r of mol.rings) {
+      if (ringHubs.length >= 4) break;
+      const rc: V = [r.center[0], r.center[1], r.center[2]];
+      if (ringHubs.some((o) => len(sub(rc, [o.center[0], o.center[1], o.center[2]])) < 2.2)) continue;
+      ringHubs.push(r);
+    }
+    const hubPts: V[] = [];
     ringHubs.forEach((r, ri) => {
       const ctr: V = [r.center[0], r.center[1], r.center[2]];
-      const cRad = Math.max(1.25, r.radius * 1.45) * artBoost;
-      const pts: V[] = [];
-      for (let k = 0; k <= 36; k++) {
-        const th = (k / 36) * Math.PI * 2;
-        pts.push(add(ctr, add(add(mul(viewX, Math.cos(th) * cRad), mul(viewY, Math.sin(th) * cRad)), mul(viewZ, -0.18))));
+      const gCtr = add(ctr, mul(viewZ, -0.22));
+      hubPts.push(gCtr);
+      const cRad = Math.max(1.22, r.radius * 1.48) * artBoost;
+      const startA = ri * 1.1 + 0.35;
+      const sweepA = Math.PI * 1.48;
+      const arcPts: V[] = [];
+      for (let k = 0; k <= 34; k++) {
+        const th = startA + (k / 34) * sweepA;
+        arcPts.push(add(gCtr, add(mul(viewX, Math.cos(th) * cRad), mul(viewY, Math.sin(th) * cRad))));
       }
-      addTube(pts, 0.026, 0.026, 5, 3, pieceCursor++, false, false);
-      // Delicate Renaissance compass crosshair axes
-      addTube([add(ctr, mul(viewX, -cRad * 1.18)), add(ctr, mul(viewX, cRad * 1.18))], 0.016, 0.016, 4, 3, pieceCursor++, false, false);
-      addTube([add(ctr, mul(viewY, -cRad * 1.18)), add(ctr, mul(viewY, cRad * 1.18))], 0.016, 0.016, 4, 3, pieceCursor++, false, false);
-
-      // 11c) Da Vinci Renaissance toothed wooden cogwheel nestled into the first 3 chemical rings (`ss = 4`)!
-      if (ri < 3) {
-        const gearR = Math.max(0.72, r.radius * 0.78) * artBoost;
-        const gPts: V[] = [];
-        const nTeeth = 12;
-        for (let k = 0; k <= nTeeth * 4; k++) {
-          const th = (k / (nTeeth * 4)) * Math.PI * 2;
-          const tooth = (k % 4 === 1 || k % 4 === 2) ? 1.24 : 0.94;
-          gPts.push(add(ctr, add(add(mul(viewX, Math.cos(th) * gearR * tooth), mul(viewY, Math.sin(th) * gearR * tooth)), mul(viewZ, -0.12))));
-        }
-        addTube(gPts, 0.068, 0.068, 6, 4, pieceCursor++, false, false);
-        // 4 radial wooden gear spokes + center axle hub
-        for (let sp = 0; sp < 4; sp++) {
-          const sa = (sp / 4) * Math.PI * 2 + 0.3;
-          const spokeEnd = add(ctr, add(mul(viewX, Math.cos(sa) * gearR * 0.92), mul(viewY, Math.sin(sa) * gearR * 0.92)));
-          addTube([add(ctr, mul(viewZ, -0.12)), add(spokeEnd, mul(viewZ, -0.12))], 0.048, 0.048, 5, 4, pieceCursor++, false, false);
-        }
-        addSphere(add(ctr, mul(viewZ, -0.10)), 0.16 * artBoost, 4, 0.5, pieceCursor++, 6, 10);
+      addTube(arcPts, 0.015, 0.015, 5, 3, pieceCursor++, false, false);
+      for (let tk = 0; tk <= 6; tk++) {
+        const th = startA + (tk / 6) * sweepA;
+        const dir = add(mul(viewX, Math.cos(th)), mul(viewY, Math.sin(th)));
+        const tLen = tk % 3 === 0 ? 0.16 : 0.09;
+        addTube([add(gCtr, mul(dir, cRad - tLen * 0.4)), add(gCtr, mul(dir, cRad + tLen))], 0.012, 0.012, 4, 3, pieceCursor++, false, false);
       }
+      // Solid carved oak clockwork gear nestled cleanly inside each non-overlapping ring (varied tooth counts 10/12/14!)
+      addDaVinciGear(gCtr, Math.max(0.76, r.radius * 0.78) * artBoost, 10 + (ri % 3) * 2);
     });
+    for (let i = 0; i + 1 < hubPts.length; i++) {
+      addTube([hubPts[i], hubPts[i + 1]], 0.011, 0.011, 4, 3, pieceCursor++, false, false);
+    }
 
-    // 11d) Articulated Da Vinci Ornithopter flying-machine wing ribs fanning gracefully off 2 outer branches (`ss = 4` + `ss = 3`)!
+    // 11c) Authentic Sweeping Da Vinci Ornithopter Glider Wings (full shoulder-to-tip vellum sail, ZERO naked sticks!)
     const wingAnchors = [...atoms]
       .sort((a, b) => dot(posOf(b.index), viewX) - dot(posOf(a.index), viewX));
     const wingPair = [wingAnchors[0], wingAnchors[wingAnchors.length - 1]].filter(Boolean);
     wingPair.forEach((wa, wi) => {
       const p0 = posOf(wa.index);
-      const sideSign = wi === 0 ? 1 : -1;
-      for (let rib = 0; rib < 4; rib++) {
-        const ang = (rib * 0.24 - 0.15) * sideSign;
-        const rLen = (2.1 - rib * 0.24) * artBoost;
-        const dir = norm(add(add(mul(viewX, sideSign * Math.cos(ang)), mul(viewY, Math.sin(ang) + 0.35 - rib * 0.18)), mul(viewZ, -0.15)));
-        const mid = add(p0, add(mul(dir, rLen * 0.55), mul(viewY, 0.22)));
-        const tip = add(p0, add(mul(dir, rLen), mul(viewY, -0.10)));
-        addTube([p0, mid, tip], 0.055, 0.022, 5, 4, pieceCursor++, true, false);
-        if (rib > 0) {
-          // Fine drafting tension rigging chord connecting adjacent wing ribs (`ss = 3`)
-          const prevTip = add(p0, mul(norm(add(mul(viewX, sideSign * 0.9), mul(viewY, 0.45 - (rib - 1) * 0.18))), (2.1 - (rib - 1) * 0.24) * artBoost));
-          addTube([mid, prevTip], 0.018, 0.018, 4, 3, pieceCursor++, false, false);
-        }
+      const sgn = wi === 0 ? 1 : -1;
+      const wSc = Math.max(1.30, Math.min(2.10, radius * 0.23)) * artBoost;
+      const shoulder = add(p0, mul(viewZ, -0.08));
+      const elbow = add(shoulder, add(mul(viewX, sgn * 0.68 * wSc), add(mul(viewY, 0.44 * wSc), mul(viewZ, -0.06))));
+      const rootTrail = add(shoulder, add(mul(viewX, sgn * 0.16 * wSc), mul(viewY, -0.52 * wSc)));
+      // Articulated wooden leading-edge forearm spar + carved oak shoulder & elbow bosses
+      addTube([shoulder, elbow], 0.068, 0.052, 6, 4, pieceCursor++, false, false);
+      addTube([shoulder, rootTrail], 0.040, 0.020, 5, 4, pieceCursor++, true, false);
+      addSphere(elbow, 0.095, 4, 0.5, pieceCursor++, 7, 10);
+
+      // 4 sweeping arched ornithopter finger spars radiating from the elbow knuckle
+      const ribs: { mid: V; tip: V }[] = [];
+      const ribAngles = [0.26, -0.04, -0.38, -0.76];
+      const ribLens   = [1.72, 1.54, 1.24, 0.88];
+      for (let r = 0; r < 4; r++) {
+        const a = ribAngles[r];
+        const L = ribLens[r] * wSc;
+        const dir = norm(add(mul(viewX, sgn * Math.cos(a)), add(mul(viewY, Math.sin(a)), mul(viewZ, -0.08))));
+        const mid = add(elbow, add(mul(dir, L * 0.54), mul(viewY, 0.16 * wSc)));
+        const tip = add(elbow, add(mul(dir, L), mul(viewY, -0.04 * wSc)));
+        addTube([elbow, mid, tip], 0.046, 0.018, 6, 4, pieceCursor++, true, false);
+        ribs.push({ mid, tip });
       }
+
+      // Full scalloped translucent vellum glider sail (`ss = 6`): inner forearm bay + 3 outer finger bays!
+      const memPid = pieceCursor++;
+      const pushSail = (a: V, b: V, c: V) => {
+        const cr = cross(sub(b, a), sub(c, a));
+        const mN = dot(cr, viewZ) < 0 ? mul(norm(cr), -1) : norm(cr);
+        const i0 = pushV(a, mN, viewX, 6, 0.0, 0.0, memPid, 0.1, 0.1, 1);
+        const i1 = pushV(b, mN, viewX, 6, 0.6, 0.5, memPid, 0.6, 0.5, 1);
+        const i2 = pushV(c, mN, viewX, 6, 1.0, 1.0, memPid, 1.0, 1.0, 1);
+        IDX.push(i0, i1, i2);
+      };
+      // Inner forearm vellum bay connecting shoulder directly to elbow & inner finger rib (eliminates naked stick look!)
+      const innerScallop = add(mul(add(rootTrail, ribs[3].tip), 0.5), mul(sub(elbow, mul(add(rootTrail, ribs[3].tip), 0.5)), 0.24));
+      pushSail(shoulder, elbow, ribs[3].mid);
+      pushSail(shoulder, ribs[3].mid, rootTrail);
+      pushSail(rootTrail, ribs[3].mid, innerScallop);
+      pushSail(ribs[3].mid, ribs[3].tip, innerScallop);
+      // 3 outer bat-wing scalloped finger bays
+      for (let r = 0; r < 3; r++) {
+        const rA = ribs[r], rB = ribs[r + 1];
+        const scMid = add(mul(add(rA.tip, rB.tip), 0.5), mul(sub(elbow, mul(add(rA.tip, rB.tip), 0.5)), 0.22));
+        pushSail(elbow, rA.mid, rB.mid);
+        pushSail(rA.mid, rA.tip, scMid);
+        pushSail(rA.mid, scMid, rB.mid);
+        pushSail(rB.mid, scMid, rB.tip);
+        addTube([rA.mid, rB.mid], 0.013, 0.013, 4, 3, pieceCursor++, false, false);
+      }
+      addTube([shoulder, ribs[2].mid], 0.013, 0.013, 4, 3, pieceCursor++, false, false);
     });
   }
 
   // =========================================================================
-  // 12. ANDY WARHOL — 2×2 FACTORY POP-ART SILKSCREEN PANELS, OFF-REGISTER
-  //     3D GHOST PRINT PLATE & BOLD 1964 POP HIBISCUS FLOWERS!
+  // 12. ANDY WARHOL — 2×2 FACTORY POP-ART SILKSCREEN PANELS & CLEAN SINGLE-PIECE
+  //     1964 POP HIBISCUS FLOWERS (ZERO Z-FIGHTING, ZERO FLOATING BLACK STICKS!)
   // =========================================================================
   else if (kind === 'warhol') {
     // 12a) Iconic 2×2 Warhol Factory Silkscreen Backdrop Grid (`ss = 5`, tone = 0,1,2,3 for 4 neon pop quadrants!)
     const panelSize = radius * 1.12;
     const gutter = radius * 0.07;
     const stepOff = panelSize * 0.5 + gutter * 0.5;
-    const backZ = mul(viewZ, -radius * 0.65);
+    const backZ = mul(viewZ, -radius * 0.68);
     const quads: [number, number, number][] = [
       [-stepOff,  stepOff, 0.12], // Top-Left: Electric Hot Magenta
       [ stepOff,  stepOff, 0.38], // Top-Right: Acid Canary Yellow
       [-stepOff, -stepOff, 0.64], // Bottom-Left: Electric Pop Cyan
-      [ stepOff, -stepOff, 0.90], // Bottom-Right: Fluorescent Lime / Tangerine
+      [ stepOff, -stepOff, 0.90], // Bottom-Right: Fluorescent Lime
     ];
     for (const [qx, qy, qTone] of quads) {
       const qCtr = add(add(molCtr, backZ), add(mul(viewX, qx), mul(viewY, qy)));
-      addPlate(qCtr, viewX, viewY, panelSize, panelSize, 0.04, 5, qTone, pieceCursor++);
+      addPlate(qCtr, viewX, viewY, panelSize, panelSize, 0.08, 5, qTone, pieceCursor++);
     }
 
-    // 12b) Clean subtle off-register black silkscreen shadow bonds behind the molecule (`ss = 3`)!
-    const misOff = add(add(mul(viewX, 0.32 * artBoost), mul(viewY, -0.28 * artBoost)), mul(viewZ, -0.46));
-    for (const b of mol.bonds) {
-      if (!mol.atoms[b.a].isHeavy || !mol.atoms[b.b].isHeavy) continue;
-      const pa = add(posOf(b.a), misOff);
-      const pb = add(posOf(b.b), misOff);
-      addTube([pa, pb], 0.16, 0.16, 6, 3, pieceCursor++, false, false);
-    }
-
-    // 12c) Iconic 1964 Warhol Pop-Art 4-Petal Graphic Hibiscus Flowers printed boldly in all 4 quadrants & molecular hubs (`ss = 4`)!
+    // 12b) Clean single-piece 4-petal 1964 Warhol Pop-Art Hibiscus Flower (ZERO overlapping Z-fighting petals!)
     const addPopFlower = (fCtr: V, fScale: number, fRot: number, fTone: number) => {
-      for (let p = 0; p < 4; p++) {
-        const a = fRot + (p / 4) * Math.PI * 2;
-        const dir = norm(add(mul(viewX, Math.cos(a)), mul(viewY, Math.sin(a))));
-        const pCtr = add(fCtr, mul(dir, fScale * 0.56));
-        addPaintDab(pCtr, dir, viewZ, fScale * 1.18, fScale * 0.96, 0.03, 4, fTone, pieceCursor++, 0.02);
+      const pid = pieceCursor++;
+      const segs = 40;
+      const halfT = Math.max(0.055, fScale * 0.055);
+      const frontRing: number[] = [];
+      const backRing: number[] = [];
+      const fC = pushV(add(fCtr, mul(viewZ, halfT)), viewZ, viewX, 4, 0.5, fTone, pid, 0.5, 0.5, 1);
+      const bC = pushV(add(fCtr, mul(viewZ, -halfT)), mul(viewZ, -1), viewX, 4, 0.5, fTone, pid, 0.5, 0.5, -1);
+
+      for (let k = 0; k < segs; k++) {
+        const th = (k / segs) * Math.PI * 2;
+        const a = fRot + th;
+        // Authentic rounded 4-petal Warhol 1964 hibiscus silhouette!
+        const lobe = Math.pow(Math.abs(Math.cos(2 * th)), 0.72);
+        const rr = fScale * (0.50 + 0.64 * lobe);
+        const cx = Math.cos(a) * rr;
+        const cy = Math.sin(a) * rr;
+        const px = 0.5 + (cx / (fScale * 2.3));
+        const py = 0.5 + (cy / (fScale * 2.3));
+        const off = add(mul(viewX, cx), mul(viewY, cy));
+        frontRing.push(pushV(add(add(fCtr, off), mul(viewZ, halfT)), viewZ, viewX, 4, k / segs, fTone, pid, px, py, 1));
+        backRing.push(pushV(add(add(fCtr, off), mul(viewZ, -halfT)), mul(viewZ, -1), viewX, 4, k / segs, fTone, pid, px, py, -1));
       }
-      addSphere(add(fCtr, mul(viewZ, 0.08)), fScale * 0.22, 3, 0, pieceCursor++, 6, 10);
+      for (let k = 0; k < segs; k++) {
+        const kn = (k + 1) % segs;
+        IDX.push(fC, frontRing[k], frontRing[kn]);
+        IDX.push(bC, backRing[kn], backRing[k]);
+        IDX.push(frontRing[k], backRing[k], backRing[kn]);
+        IDX.push(frontRing[k], backRing[kn], frontRing[kn]);
+      }
+
+      // Clean raised black stamen disc on both sides (zero Z-fighting!)
+      const cPid = pieceCursor++;
+      const stR = fScale * 0.24;
+      const stSegs = 20;
+      for (const side of [1, -1]) {
+        const zOff = mul(viewZ, side * (halfT + 0.04));
+        const nS = mul(viewZ, side);
+        const sc = pushV(add(fCtr, zOff), nS, viewX, 3, 0.5, 0, cPid, 0.5, 0.5, side);
+        const ring: number[] = [];
+        for (let k = 0; k < stSegs; k++) {
+          const ang = (k / stSegs) * Math.PI * 2;
+          const pt = add(add(fCtr, zOff), add(mul(viewX, Math.cos(ang) * stR), mul(viewY, Math.sin(ang) * stR)));
+          ring.push(pushV(pt, nS, viewX, 3, k / stSegs, 0, cPid, 0.5, 0.5, side));
+        }
+        for (let k = 0; k < stSegs; k++) {
+          const kn = (k + 1) % stSegs;
+          if (side > 0) IDX.push(sc, ring[k], ring[kn]);
+          else IDX.push(sc, ring[kn], ring[k]);
+        }
+      }
     };
-    // 4 graphic Pop Flowers anchoring the 4 Factory quadrants (contrasting with each quadrant's colour!)
+
+    // 4 graphic Pop Flowers anchoring the 4 Factory quadrants cleanly in front of the backdrop!
     const cornerFlowers: [number, number, number, number][] = [
-      [-stepOff * 1.28,  stepOff * 1.22, 0.38, 0.4], // Canary Yellow flower on Magenta panel
-      [ stepOff * 1.26,  stepOff * 1.24, 0.12, 0.9], // Hot Magenta flower on Yellow panel
-      [-stepOff * 1.26, -stepOff * 1.22, 0.64, 1.3], // Tangerine flower on Cyan panel
-      [ stepOff * 1.28, -stepOff * 1.20, 0.88, 0.2], // Electric Cyan flower on Lime panel
+      [-stepOff * 1.24,  stepOff * 1.20, 0.38, 0.35], // Canary Yellow flower on Magenta panel
+      [ stepOff * 1.24,  stepOff * 1.20, 0.12, 0.85], // Hot Magenta flower on Yellow panel
+      [-stepOff * 1.24, -stepOff * 1.20, 0.64, 1.25], // Tangerine flower on Cyan panel
+      [ stepOff * 1.24, -stepOff * 1.20, 0.88, 0.20], // Electric Cyan flower on Lime panel
     ];
     for (const [fx, fy, ft, fr] of cornerFlowers) {
-      const fPos = add(add(molCtr, mul(viewZ, -radius * 0.54)), add(mul(viewX, fx), mul(viewY, fy)));
-      addPopFlower(fPos, radius * 0.22 * artBoost, fr, ft);
+      const fPos = add(add(molCtr, mul(viewZ, -radius * 0.44)), add(mul(viewX, fx), mul(viewY, fy)));
+      addPopFlower(fPos, radius * 0.23 * artBoost, fr, ft);
     }
-    // Plus 2-3 bold Pop Flowers nestled directly inside major molecular rings!
+    // Plus 2-3 bold Pop Flowers nestled cleanly inside major molecular rings!
     const ringFlowers = mol.rings.slice(0, 3);
     ringFlowers.forEach((r, fi) => {
-      const fCtr = add([r.center[0], r.center[1], r.center[2]], mul(viewZ, -0.22));
-      addPopFlower(fCtr, (0.95 + 0.25 * hash(fi * 67 + seed)) * artBoost, hash(fi * 43 + seed) * Math.PI, (fi % 4) / 4 + 0.12);
+      const fCtr = add([r.center[0], r.center[1], r.center[2]], mul(viewZ, -0.26));
+      addPopFlower(fCtr, (0.95 + 0.22 * hash(fi * 67 + seed)) * artBoost, hash(fi * 43 + seed) * Math.PI, (fi % 4) / 4 + 0.12);
     });
   }
 

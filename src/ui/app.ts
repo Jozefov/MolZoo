@@ -10,7 +10,7 @@ import {
   samplesForModality,
 } from '../io/biomoleculeCatalog';
 import { fetchFromAlphaFold, fetchFromRCSB, looksLikePdbId, looksLikeUniProtId, searchRCSB } from '../io/macroDatabases';
-import { isSceneRecipeJson, mergeDockedLigand, MolArtSceneRecipe, parseSceneRecipe, serializeEntityConfigs } from '../io/sceneRecipe';
+import { isSceneRecipeJson, mergeDockedLigand, MolZooSceneRecipe, parseSceneRecipe, serializeEntityConfigs } from '../io/sceneRecipe';
 import {
   blobToDataUrl,
   buildIllustratorSVG,
@@ -25,7 +25,7 @@ import { coordinateFingerprint, Molecule } from '../model/molecule';
 import type { EntityKind, Modality } from '../model/biomolecule';
 import type { Representation } from '../geometry/moleculeMesh';
 import { allStyles, getStyle, styleGroupOf } from '../art/registry';
-import { CameraState, MacroColorScheme, EntityRenderConfig, MAX_LIGHTS, MolartRenderer, RENDERER_VERSION } from '../renderer/renderer';
+import { CameraState, MacroColorScheme, EntityRenderConfig, MAX_LIGHTS, MolZooRenderer, RENDERER_VERSION } from '../renderer/renderer';
 import { ZooItem, ZooKey, ZooView, ZOO_DECKS } from './zoo';
 
 interface Settings {
@@ -66,15 +66,15 @@ const GLASS_PRESETS: [string, string, string][] = [
   ['Smoke', '#a9b4c4', '#6f7f9a'],
 ];
 
-const SETTINGS_KEY = 'molart.small.settings.v2';
-const PENDING_KEY = 'molart.small.pending.v1';
-const camKey = (id: string) => `molart.small.camera.v1.${id}`;
+const SETTINGS_KEY = 'molzoo.settings.v2';
+const PENDING_KEY = 'molzoo.pending.v1';
+const camKey = (id: string) => `molzoo.camera.v1.${id}`;
 const FRONT_STAGED_STYLES = new Set([
   'botanical', 'terrarium', 'coral', 'borneo',
   'dimsum', 'spaghetti', 'kompot',
   'slovakfolk', 'cicmany',
   'christmas', 'halloween', 'valentine', 'easter',
-  'children', 'toon',
+  'children', 'toon', 'clay',
   'klimt', 'vangogh', 'monet', 'dali', 'picasso', 'hokusai', 'sumie',
   'davinci', 'schiele', 'okeeffe', 'matisse', 'kandinsky', 'mondrian',
   'pollock', 'warhol', 'basquiat',
@@ -124,7 +124,7 @@ function formatSubscripts(formula: string): string {
 }
 
 export class App {
-  r: MolartRenderer;
+  r: MolZooRenderer;
   molecule: Molecule | null = null;
   fileName = '';
   isSample = false;
@@ -169,7 +169,7 @@ export class App {
     const pend = store.get<{ style?: string; art?: boolean }>(PENDING_KEY);
     if (pend && typeof pend.style === 'string') {
       const label = allStyles().find((x) => x.id === pend.style)?.label ?? pend.style;
-      this.safeStartNote = `MolArt did not finish drawing “${label}”${pend.art ? ' in art mode' : ''} last time, so it started in Scientific instead.`;
+      this.safeStartNote = `MolZoo did not finish drawing “${label}”${pend.art ? ' in art mode' : ''} last time, so it started in Scientific instead.`;
       this.settings.style = 'normal';
       this.settings.artMode = false;
       store.set(SETTINGS_KEY, this.settings);
@@ -198,10 +198,10 @@ export class App {
     this.settings.asciiAmount = num(this.settings.asciiAmount, 0.5, 0, 1);
 
     const canvas = h('canvas', { id: 'view', tabindex: '0', 'aria-label': 'Molecule view. Drag to rotate, scroll to zoom, right-drag to pan.' }) as HTMLCanvasElement;
-    const main = h('main', {}, canvas, h('div', { class: 'drop hidden', id: 'drop' }, 'Drop .cif / .cif.gz / .bcif / .pdb / .sdf / .mol2 / .molart.json'));
+    const main = h('main', {}, canvas, h('div', { class: 'drop hidden', id: 'drop' }, 'Drop .cif / .cif.gz / .bcif / .pdb / .sdf / .mol2 / .molzoo.json'));
     const ui = this.buildPanel();
     this.els.canvasLabel = h('div', { class: 'canvas-label hidden', 'aria-live': 'polite' });
-    main.append(ui.top, this.els.canvasLabel, this.els.status, this.els.error);
+    main.append(this.els.canvasLabel, this.els.status, this.els.error);
     this.zoo = new ZooView({
       onOpenInStudio: (item) => this.openZooItemInStudio(item),
       onCountChange: (count) => {
@@ -209,9 +209,9 @@ export class App {
         if (badge) badge.textContent = count > 0 ? String(count) : '';
       },
     });
-    root.append(main, ui.dock, ui.scrim, ui.drawer, this.zoo.el);
+    root.append(ui.top, main, ui.dock, ui.scrim, ui.drawer, this.zoo.el);
 
-    this.r = new MolartRenderer(canvas);
+    this.r = new MolZooRenderer(canvas);
     this.r.style = getStyle(this.settings.style);
     this.r.params = {
       seed: this.settings.seed,
@@ -760,7 +760,7 @@ export class App {
     const downloadSdfBtn = h('button', { type: 'button', title: 'Download the loaded 3D structure (.sdf for small molecules, .pdb for macromolecules)' }, 'Download .sdf');
     downloadSdfBtn.addEventListener('click', () => this.downloadStructure());
     els.downloadStructBtn = downloadSdfBtn;
-    const saveRecipeBtn = h('button', { type: 'button', title: 'Save shareable multi-style scene recipe (.molart.json)' }, 'Save Recipe');
+    const saveRecipeBtn = h('button', { type: 'button', title: 'Save shareable multi-style scene recipe (.molzoo.json)' }, 'Save Recipe');
     saveRecipeBtn.addEventListener('click', () => this.downloadRecipe());
     openBtn.addEventListener('click', () => file.click());
     const searchBtn = h('button', {}, 'Databases');
@@ -846,10 +846,11 @@ export class App {
     els.dbTabs = dbTabs;
     this.syncDrawerDbTab = setDrawerDbMod;
 
+    const martinLink = h('a', { href: 'https://martin-steinegger.github.io/molart/', target: '_blank', rel: 'noopener noreferrer' }, 'Martin Steinegger\'s MolArt');
     const drawer = h(
       'aside',
       { class: 'drawer', 'aria-label': 'More', inert: '' },
-      h('header', {}, h('h1', {}, 'MolArt Studio'), closeBtn),
+      h('header', {}, h('h1', {}, 'MolZoo Studio'), closeBtn),
       chainsStudioSec,
       h(
         'section',
@@ -879,6 +880,7 @@ export class App {
       h('section', {}, h('h2', {}, 'Light'), h('div', { class: 'row light' }, lightPad, h('div', { class: 'lightside' }, lightOn, h('div', { class: 'row' }, lightAdd, lightDel, lightColor)))),
       h('section', {}, h('h2', {}, 'Style'), technique),
       h('section', {}, h('h2', {}, 'Specimen Details'), els.info, h('p', { class: 'technique' }, 'Drag to rotate, scroll to zoom, right-drag to pan. R resets view; H toggles hydrogens; keys 1-9 and 0 switch styles.')),
+      h('section', {}, h('h2', {}, 'Inspiration & Credits'), h('p', { class: 'technique' }, 'MolZoo was highly inspired by ', martinLink, '. Thank you for creating such an inspiring foundation.')),
     );
 
     const setDrawer = (open: boolean) => {
@@ -958,7 +960,7 @@ export class App {
     const top = h(
       'div',
       { class: 'top' },
-      h('div', { class: 'brand' }, h('h1', {}, 'MolArt'), els.name, els.hint),
+      h('div', { class: 'brand' }, h('h1', {}, 'MolZoo'), els.name, els.hint),
       h('div', { class: 'nav-center' }, modalityTabs, exemplarBtns),
       h('div', { class: 'row' }, addZooBtn, zooBtn, searchBtn, moreBtn, exportBtn),
     );
@@ -1059,9 +1061,10 @@ export class App {
     this.els.modeArt.classList.toggle('none', !hasArt);
     document.getElementById('artWarn')?.classList.toggle('hidden', !anyArt);
 
-    // Adapt representation pills & scientific color scheme pills strictly to what is clickable & real for the loaded modality!
+    // Adapt representation pills & scientific color scheme pills strictly to what is clickable & real for the loaded modality & target!
     const bio = this.molecule?.bio;
     const isMacro = !!bio;
+    const targetOv = this.target ? this.entityOverrides[this.target] : undefined;
     const visibleBioEntities = bio
       ? bio.entities.filter((e) => {
           const ov = this.entityOverrides[e.id];
@@ -1075,17 +1078,28 @@ export class App {
           .reduce((s, e) => s + e.atomIndices.length, 0)
       : 0;
     const targetEnt = bio && this.target ? bio.entities.find((e) => e.id === this.target) : null;
-    const supportsAtomicMacro = !isMacro || (targetEnt ? targetEnt.atomIndices.length <= 4500 : visiblePolyAtoms <= 4500);
+    const isSmallForm = !isMacro || (targetEnt != null && (targetEnt.kind === 'ligand' || targetEnt.kind === 'glycan'));
+    const isIonTarget = targetEnt?.kind === 'ion';
+    const isPocketTarget = targetEnt?.kind === 'pocket';
+    const isPureNucleic = isMacro && (targetEnt
+      ? targetEnt.kind === 'dna' || targetEnt.kind === 'rna'
+      : bio!.summary.proteins === 0 && (bio!.summary.dna > 0 || bio!.summary.rna > 0));
+    const supportsAtomicMacro = isSmallForm || (targetEnt ? targetEnt.atomIndices.length <= 4500 : visiblePolyAtoms <= 4500);
 
-    // If user switched from a small/compact structure into a large complex while on an unavailable form, snap back to 'auto'
-    const curRep = (this.target && this.entityOverrides[this.target]?.representation) ?? this.settings.representation;
-    const repHiddenNow =
-      (isMacro && (curRep === 'flow' || curRep === 'blob' || curRep === 'spacefill')) ||
-      (!isMacro && (curRep === 'ribbon' || curRep === 'surface')) ||
-      (!supportsAtomicMacro && (curRep === 'ball-stick' || curRep === 'sticks'));
-    if (repHiddenNow) {
-      if (this.target && this.entityOverrides[this.target]?.representation) {
-        delete this.entityOverrides[this.target].representation;
+    const isRepHidden = (id: string, scope: string): boolean => {
+      if (isIonTarget) return true;
+      if (isPocketTarget) return id !== 'auto' && id !== 'surface';
+      if (isSmallForm) return scope === 'macro';
+      return scope === 'small' || (scope === 'atomic' && !supportsAtomicMacro);
+    };
+
+    // If user switched from a small/compact structure or target into an incompatible form, snap back to 'auto'
+    const curRep = targetOv?.representation ?? this.settings.representation;
+    const curBtn = this.els.repBtns.querySelector<HTMLButtonElement>(`button[data-rep="${curRep}"]`);
+    const repHiddenNow = !curBtn || isRepHidden(curRep, curBtn.dataset.scope ?? 'both');
+    if (repHiddenNow && curRep !== 'auto') {
+      if (targetOv?.representation) {
+        delete targetOv.representation;
         this.applyEntityOverrides();
       } else {
         this.settings.representation = 'auto';
@@ -1093,40 +1107,52 @@ export class App {
       }
     }
 
-    const activeRep = (this.target && this.entityOverrides[this.target]?.representation) ?? this.settings.representation;
-    this.els.repBtns.classList.remove('hidden');
+    const activeRep = targetOv?.representation ?? this.settings.representation;
+    this.els.repBtns.classList.toggle('hidden', isIonTarget);
     this.els.repBtns.querySelectorAll<HTMLButtonElement>('button[data-rep]').forEach((b) => {
+      const id = b.dataset.rep ?? '';
       const scope = b.dataset.scope ?? 'both';
-      const hide =
-        (isMacro && scope === 'small') ||
-        (!isMacro && scope === 'macro') ||
-        (scope === 'atomic' && !supportsAtomicMacro);
-      b.classList.toggle('hidden', hide);
-      b.setAttribute('aria-pressed', String(b.dataset.rep === activeRep));
+      if (id === 'ribbon') {
+        b.textContent = isPureNucleic ? 'Ladder' : 'Ribbon';
+        b.title = isPureNucleic ? 'Nucleic acid backbone ribbon and base-pair ladder' : 'Richardson protein cartoon / nucleic base-pair ladder';
+      }
+      b.classList.toggle('hidden', isRepHidden(id, scope));
+      b.setAttribute('aria-pressed', String(id === activeRep));
     });
 
     if (this.els.schemeBtns) {
-      this.els.schemeBtns.classList.toggle('hidden', !isMacro);
-      const hasNucleic = !!(bio && (bio.summary.dna > 0 || bio.summary.rna > 0));
-      const hasProtein = !!(bio && bio.summary.proteins > 0);
+      const targetIsPolymer = !targetEnt || targetEnt.kind === 'protein' || targetEnt.kind === 'dna' || targetEnt.kind === 'rna';
+      const hasNucleic = !!(bio && (targetEnt
+        ? targetEnt.kind === 'dna' || targetEnt.kind === 'rna'
+        : bio.summary.dna > 0 || bio.summary.rna > 0));
+      const hasProtein = !!(bio && (targetEnt ? targetEnt.kind === 'protein' : bio.summary.proteins > 0));
       const hasPlddt = !!(bio && hasProtein && bio.isPredictedConfidence);
-      const hasMultiEntity = visibleBioEntities.length >= 2;
-      let curScheme = (this.target && this.entityOverrides[this.target]?.colorScheme) ?? this.settings.colorScheme ?? 'style';
+      const hasMultiEntity = !targetEnt && visibleBioEntities.length >= 2;
+      let curScheme = targetOv?.colorScheme ?? this.settings.colorScheme ?? 'style';
       const schemeUnavailable = (sid: string) =>
         (sid === 'base' && !hasNucleic) ||
         ((sid === 'ss' || sid === 'hydrophobicity') && !hasProtein) ||
         (sid === 'plddt' && !hasPlddt) ||
         (sid === 'chain' && !hasMultiEntity);
-      if (isMacro && schemeUnavailable(curScheme)) {
+      if (isMacro && targetIsPolymer && schemeUnavailable(curScheme)) {
         curScheme = 'style';
-        this.settings.colorScheme = 'style';
-        this.r.setParams({ colorScheme: 'style' });
+        if (targetOv?.colorScheme) {
+          delete targetOv.colorScheme;
+          this.applyEntityOverrides();
+        } else {
+          this.settings.colorScheme = 'style';
+          this.r.setParams({ colorScheme: 'style' });
+        }
       }
+      let visibleSchemeCount = 0;
       this.els.schemeBtns.querySelectorAll<HTMLButtonElement>('button[data-scheme]').forEach((b) => {
         const sid = b.dataset.scheme!;
-        b.classList.toggle('hidden', schemeUnavailable(sid));
+        const hide = schemeUnavailable(sid);
+        if (!hide) visibleSchemeCount++;
+        b.classList.toggle('hidden', hide);
         b.setAttribute('aria-pressed', String(sid === curScheme));
       });
+      this.els.schemeBtns.classList.toggle('hidden', !isMacro || !targetIsPolymer || visibleSchemeCount <= 1);
     }
     this.els.hBtn.classList.toggle('hidden', isMacro);
     this.els.hBtn.setAttribute('aria-pressed', String(this.settings.showHydrogens));
@@ -2142,7 +2168,7 @@ export class App {
       const m = await loadMoleculeFromBytes(bytes, entry.file, {
         id: entry.name,
         title: entry.description,
-        source: entry.pdbId ? `Bundled RCSB PDB ${entry.pdbId}` : entry.uniprotId ? `Bundled AlphaFold DB ${entry.uniprotId}` : 'Bundled MolArt Bio',
+        source: entry.pdbId ? `Bundled RCSB PDB ${entry.pdbId}` : entry.uniprotId ? `Bundled AlphaFold DB ${entry.uniprotId}` : 'Bundled MolZoo Bio',
       });
       this.activeBioSampleId = entry.id;
       this.activePdbId = entry.pdbId ?? '';
@@ -2289,8 +2315,12 @@ export class App {
     this.showError('');
     this.r.setMolecule(m);
     const cam = store.get<CameraState>(camKey(m.id));
-    if (cam && MolartRenderer.validCamera(cam)) this.r.setCameraState(cam);
-    else if (cam) store.set(camKey(m.id), null);
+    if (cam && MolZooRenderer.validCamera(cam)) {
+      this.r.setCameraState(cam);
+      this.r.ensureCentered();
+    } else if (cam) {
+      store.set(camKey(m.id), null);
+    }
     if (FRONT_STAGED_STYLES.has(this.settings.style)) {
       this.r.ensureFrontView();
     }
@@ -2320,7 +2350,7 @@ export class App {
     this.refreshStyleUI();
     this.refreshInfo();
     this.closeDrawer();
-    document.title = `MolArt · ${m.id}`;
+    document.title = `MolZoo · ${m.id}`;
   }
 
   async loadText(text: string, name: string, meta: LoadMetadata = {}, opts: { autoMix?: boolean } = {}) {
@@ -2614,7 +2644,7 @@ export class App {
         await this.applySceneRecipe(parseSceneRecipe(text));
         return;
       }
-      this.showError('Unrecognized JSON file (expected a .molart.json scene recipe).');
+      this.showError('Unrecognized JSON file (expected a .molzoo.json scene recipe).');
       return;
     }
     if (lower.endsWith('.gz') || lower.endsWith('.bcif')) {
@@ -2686,12 +2716,12 @@ export class App {
     this.downloadStructure();
   }
 
-  exportRecipe(): MolArtSceneRecipe | null {
+  exportRecipe(): MolZooSceneRecipe | null {
     const m = this.molecule;
     if (!m) return null;
     const hasExternalSource = !!(this.activeBioSampleId || this.activeSampleId || this.activePdbId || this.activeUniProtId || m.pubchemCid);
     return {
-      format: 'molart-scene',
+      format: 'molzoo-scene',
       version: 1,
       savedAt: new Date().toISOString(),
       name: m.id,
@@ -2726,14 +2756,14 @@ export class App {
     const blob = new Blob([JSON.stringify(rec, null, 2)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const slug = rec.name.replace(/[^A-Za-z0-9._-]+/g, '-');
-    const a = h('a', { href: url, download: `${slug}.molart.json` }) as HTMLAnchorElement;
+    const a = h('a', { href: url, download: `${slug}.molzoo.json` }) as HTMLAnchorElement;
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  async applySceneRecipe(rec: MolArtSceneRecipe) {
+  async applySceneRecipe(rec: MolZooSceneRecipe) {
     this.settings.style = rec.global.style || 'normal';
     this.settings.representation = rec.global.representation || 'auto';
     this.settings.colorScheme = rec.global.colorScheme || 'style';
@@ -2771,7 +2801,7 @@ export class App {
       this.refreshChainsStudio();
       this.refreshStyleUI();
     }
-    if (rec.camera && MolartRenderer.validCamera(rec.camera)) {
+    if (rec.camera && MolZooRenderer.validCamera(rec.camera)) {
       this.r.setCameraState(rec.camera);
     }
   }
@@ -2892,7 +2922,7 @@ export class App {
       }
 
       const subtitle = this.molecule.bio
-        ? `${this.bioSummaryText(this.molecule)} · ${getStyle(this.settings.style).label} · MolArt 300 DPI`
+        ? `${this.bioSummaryText(this.molecule)} · ${getStyle(this.settings.style).label} · MolZoo 300 DPI`
         : `${this.molecule.formula} · ${Math.round(this.molecule.molecularWeight)} Da · ${getStyle(this.settings.style).label}`;
       const svgText = buildIllustratorSVG({
         width: size,
@@ -3099,7 +3129,7 @@ export class App {
     clearTimeout(this.camSaveTimer);
     this.camSaveTimer = window.setTimeout(() => {
       const c = this.r.getCameraState();
-      if (this.molecule && MolartRenderer.validCamera(c)) store.set(camKey(this.molecule.id), c);
+      if (this.molecule && MolZooRenderer.validCamera(c)) store.set(camKey(this.molecule.id), c);
     }, 300);
   }
 

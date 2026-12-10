@@ -36,7 +36,7 @@ export function serveStatic(root) {
 }
 
 export function findChromium() {
-  if (process.env.MOLART_CHROMIUM) return process.env.MOLART_CHROMIUM;
+  if (process.env.MOLZOO_CHROMIUM || process.env.MOLART_CHROMIUM) return process.env.MOLZOO_CHROMIUM || process.env.MOLART_CHROMIUM;
   const cache = join(homedir(), '.cache', 'ms-playwright');
   if (existsSync(cache)) {
     const dirs = readdirSync(cache).filter((d) => /^chromium-\d+$/.test(d)).sort().reverse();
@@ -66,5 +66,5 @@ export async function launch({ width = 1200, height = 900 } = {}) {
 
 export async function openApp(page, baseUrl, query = 'empty=1') {
   await page.goto(`${baseUrl}?${query}`);
-  await page.waitForFunction(() => !!window.molart, null, { timeout: 30000 });
+  await page.waitForFunction(() => !!(window.molzoo || window.molart), null, { timeout: 30000 });
 }

@@ -4,7 +4,7 @@ import { ArtStyle, baseInk } from '../types';
  * ASCII Fold — the protein as coloured text that dissolves into a cartoon ribbon.
  * An homage to ascii-fold by Maxim Tsenkov (https://github.com/mitsenkov/ascii-fold, MIT): the idea, the
  * character ramp, the secondary-structure palette and the left-to-right dithered hand-over follow that
- * project; the implementation here is molart's own (no code was copied). The ribbon is drawn by the normal
+ * project; the implementation here is MolZoo's own (no code was copied). The ribbon is drawn by the normal
  * pipeline; a final pass then lays a character grid over the image, picks a character per cell from the
  * ribbon's brightness under it, and hands cells to text or ribbon with a fixed per-cell dither.
  * The grid is tied to the picture, not to the protein: characters change as the structure turns.

@@ -1,5 +1,5 @@
 /**
- * Abstract & Sculptural 3D geometry builders for MolArt.
+ * Abstract & Sculptural 3D geometry builders for MolZoo.
  *
  * Breaks small molecules completely free from literal ball-and-stick geometry while
  * keeping atomic coordinates strictly immutable (read-only).

@@ -21,10 +21,10 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body { background: var(--paper); color: var(--ink); -webkit-font-smoothing: antialiased; }
-#app { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100%; }
+#app { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
 main { position: relative; overflow: hidden; background: var(--paper); min-width: 0; min-height: 0; }
 canvas#view { width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
-h1 { font-size: 15px; letter-spacing: -0.01em; margin: 0; font-weight: 600; }
+h1 { font-size: 20px; letter-spacing: -0.025em; line-height: 1.1; margin: 0; font-weight: 700; }
 h2 { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin: 0; font-weight: 500; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .row.nowrap { flex-wrap: nowrap; }
@@ -55,14 +55,14 @@ input[type='checkbox'] { accent-color: var(--ink); padding: 0; }
 
 /* top bar */
 .top {
-  position: absolute; inset: 0 0 auto 0; display: flex; justify-content: space-between; align-items: center; gap: 12px;
-  padding-block: calc(14px + env(safe-area-inset-top, 0px)) 0;
+  position: relative; z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  background: var(--paper);
+  padding-block: calc(12px + env(safe-area-inset-top, 0px)) 6px;
   padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px));
-  pointer-events: none;
 }
 .top > * { pointer-events: auto; }
 .top > .row { flex: none; flex-wrap: nowrap; }
-.brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; flex: 0 1 260px; }
+.brand { display: flex; align-items: baseline; gap: 12px; min-width: 0; flex: 0 1 285px; }
 .brand .name { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand .hint { font-size: 13px; padding: 0; margin-left: -4px; white-space: nowrap; flex: none; }
 .exemplars {
@@ -85,14 +85,14 @@ input[type='checkbox'] { accent-color: var(--ink); padding: 0; }
 }
 @media (max-width: 480px) { .brand .hint { display: none; } }
 .error {
-  position: absolute; top: calc(58px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
   width: max-content; max-width: min(560px, calc(100% - 32px));
   font-size: 13px; line-height: 1.4; color: var(--error); background: var(--paper);
   border-radius: 14px; padding: 10px 16px; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.10), 0 0 0 1px var(--line);
 }
 .error:empty { display: none; }
 .status-pill {
-  position: absolute; top: calc(58px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
   font-size: 12px; color: var(--ink); background: var(--paper); border-radius: 999px; padding: 7px 14px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--line);
 }
@@ -141,8 +141,13 @@ input[type='checkbox'] { accent-color: var(--ink); padding: 0; }
 .warn { font-size: 12px; color: var(--warn-ink); margin: 0; line-height: 1.4; }
 .bar { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 12px; max-width: 100%; min-width: 0; }
 .mode { display: flex; flex: none; background: var(--field); border-radius: 999px; padding: 3px; }
-.mode button { background: none; padding: 5px 12px; color: var(--muted); }
-.mode button[aria-pressed='true'] { background: var(--paper); color: var(--ink); font-weight: 500; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.mode button { background: none; padding: 5px 12px; color: var(--muted); transition: none; }
+.mode button:hover { color: var(--ink); background: rgba(0, 0, 0, 0.04); }
+.mode button[aria-pressed='true'],
+.mode button[aria-pressed='true']:hover {
+  background: var(--paper); color: var(--ink); font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14), inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
 .mode button.none[aria-pressed='false'] { opacity: 0.45; }
 .targets { max-width: 100%; overflow-x: auto; scrollbar-width: none; gap: 4px; }
 .targets::-webkit-scrollbar { display: none; }
@@ -293,7 +298,7 @@ input[type='checkbox'] { accent-color: var(--ink); padding: 0; }
 #lightAdd, #lightDel { min-width: 34px; padding-left: 0; padding-right: 0; }
 #sunBtn[aria-pressed='true'] { background: var(--ink); color: var(--on-ink); }
 
-/* MolArt Zoo (Interactive 3D Spherical Constellation) */
+/* MolZoo (Interactive 3D Spherical Constellation) */
 .zoo-open-btn { display: inline-flex; align-items: center; gap: 6px; }
 .zoo-badge {
   display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px;
@@ -318,7 +323,7 @@ input[type='checkbox'] { accent-color: var(--ink); padding: 0; }
 }
 .zoo-top > * { pointer-events: auto; }
 .zoo-brand { display: flex; align-items: center; gap: 12px; }
-.zoo-brand h2 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); text-transform: none; }
+.zoo-brand h2 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; color: var(--ink); text-transform: none; }
 .zoo-count { font-size: 12.5px; color: var(--muted); }
 .zoo-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .zoo-controls button[aria-pressed='true'] { background: var(--ink); color: var(--on-ink); }

@@ -27,12 +27,21 @@ import {
   addBauble3D,
   addBat3D,
   addBunnyEars3D,
+  addCandle3D,
   addCupidArrow3D,
   addDaisy3D,
   addEasterEgg3D,
+  addFairyBulb3D,
+  addGiftBox3D,
+  addGothicCollar3D,
   addHeart3D,
+  addHollyCluster3D,
+  addMiniGhost3D,
+  addPinecone3D,
   addPineTuft3D,
+  addPotionVial3D,
   addPumpkin3D,
+  addSpiderWeb3D,
   addRibbonBow3D,
   addRose3D,
   addSmoothTube,
@@ -163,70 +172,88 @@ export function buildMacroChristmas(
   const artMul = artOn ? 1.18 : 1.0;
   const baseEnt = motifs.helices[0]?.entityIdx ?? motifs.strands[0]?.entityIdx ?? motifs.rails[0]?.entityIdx ?? 0;
 
-  // ---- PROTEINS ----
-  // Alpha-helices: Lush Evergreen Pine-Garland Spirals (`ss = 0`) bristling with 3D pine-needle clusters!
+  // ---- PROTEINS: Lush Norway Spruce Garland Helices, Gold-Trimmed Crimson Velvet Beta Ribbons & Champagne-Gold Loops ----
   const turnStep = motifs.helices.length > 16 ? 2 : 1;
   for (const hx of motifs.helices) {
     if (hx.spine.length < 2) continue;
     const pts = upsampleCR(fairPts(hx.spine.map((s) => s.pos), 1), 2);
-    addSmoothTube(b, pts, () => 1.12 * lodSc * artMul, 10, 0, b.nextPiece(), hx.entityIdx, {
-      physFn: () => [0.16, 0.45, 0, 0],
+    addSmoothTube(b, pts, () => 1.08 * lodSc * artMul, 12, 0, b.nextPiece(), hx.entityIdx, {
+      physFn: () => [0.16, 0.38, 0, 0],
     });
     for (let ti = 0; ti < hx.turns.length; ti += turnStep) {
       const t = hx.turns[ti];
-      addPineTuft3D(b, vAdd(t.caPos, vMul(t.radial, 0.55)), t.radial, t.axisDir, 1.85 * lodSc * artMul, hx.entityIdx, seed + hx.index * 31 + ti * 13);
+      const sprayDir = vNorm(vAdd(vMul(t.radial, 0.65), vMul(t.axisDir, 0.75)));
+      addPineTuft3D(b, vAdd(t.caPos, vMul(t.radial, 0.36)), sprayDir, t.radial, 2.35 * lodSc * artMul, hx.entityIdx, seed + hx.index * 31 + ti * 13);
     }
   }
 
-  // Beta-strands: Crisp Barber-Pole Peppermint Candy-Cane Ribbons (`ss = 2`) with rounded caps!
+  // Beta-strands: Silky 2-pass faired & subdivided Plush Crimson Velvet Ribbons with Woven Champagne-Gold Selvedge Trim (`ss = 5`)!
   for (const st of motifs.strands) {
     if (st.spine.length < 2) continue;
-    const pts = fairPts(st.spine.map((s) => s.pos), 1);
-    addSmoothTube(b, pts, (f) => 1.08 * lodSc * (0.88 + 0.16 * Math.sin(f * Math.PI)), 10, 2, b.nextPiece(), st.entityIdx, {
-      elliptical: [1.65, 0.48],
-      hints: st.spine.map((s) => s.binormal),
+    const pts = upsampleCR(fairPts(st.spine.map((s) => s.pos), 2), 2);
+    addSmoothTube(b, pts, (f) => 1.18 * lodSc * (0.86 + 0.18 * Math.sin(f * Math.PI)), 12, 5, b.nextPiece(), st.entityIdx, {
+      elliptical: [1.72, 0.44],
     });
   }
 
-  // Loops: Brushed Golden Tinsel Cord (`ss = 3`) studded with warm glowing fairy lights (`ss = 4`)!
+  // Loops: Sleek Glossy Peppermint Candy-Cane Cords (`ss = 2`) & Brushed Champagne Gold (`ss = 3`) with Warm Edison Amber Fairy Bulbs!
   for (const lp of motifs.loops) {
     if (lp.spine.length < 2) continue;
-    const pts = fairPts(lp.spine.map((s) => s.pos), 1);
-    addSmoothTube(b, pts, () => 0.48 * lodSc, 7, 3, b.nextPiece(), lp.entityIdx);
-    const step = Math.max(2, Math.round(pts.length / Math.max(2, Math.round(lp.length / 6.0))));
-    for (let k = step; k < pts.length - 1; k += step) {
-      b.addSphere(pts[k], 0.62 * lodSc * artMul, 7, 10, 4, b.nextPiece(), baseEnt);
+    const pts = upsampleCR(fairPts(lp.spine.map((s) => s.pos), 2), 1);
+    const isCandy = lp.index % 2 === 0;
+    addSmoothTube(b, pts, () => (isCandy ? 0.62 : 0.48) * lodSc, 10, isCandy ? 2 : 3, b.nextPiece(), lp.entityIdx);
+    if (lp.length > 6) {
+      const mp = pts[Math.floor(pts.length * 0.5)];
+      const out = vNorm(vSub(mp, motifs.center));
+      addFairyBulb3D(b, mp, vNorm(vAdd(out, vMul(viewY, 0.5))), 0.72 * lodSc * artMul, baseEnt);
     }
   }
 
-  // Evenly distributed Hand-Blown Glass Ornaments across helices & outer loops (ensures 1UBQ & both halves of 1TIM sparkle!)
+  // Evenly distributed Heirloom Jewel Baubles, Layered Cedar Pinecones, 3D Tilted Gift Boxes & Holly Sprigs!
   if (motifs.hasProtein) {
-    const orbR = Math.max(1.38, Math.min(2.15, motifs.radius * 0.062)) * lodSc * artMul;
-    const anchors = pickProteinDecorAnchors(motifs, viewZ, orbR * 2.4, 22);
+    const orbR = Math.max(1.52, Math.min(2.35, motifs.radius * 0.070)) * lodSc * artMul;
+    const anchors = pickProteinDecorAnchors(motifs, viewZ, orbR * 2.5, 20);
     for (const an of anchors) {
-      if (an.idx % 3 !== 2) {
-        addBauble3D(b, an.pos, viewY, orbR, ((an.idx * 0.29 + 0.06) % 1), baseEnt);
+      const kind = an.idx % 5;
+      if (kind === 0 || kind === 2) {
+        addBauble3D(b, an.pos, viewY, orbR, ((an.idx * 0.27 + 0.08) % 1), baseEnt);
+      } else if (kind === 1) {
+        addPinecone3D(b, an.pos, viewY, orbR * 0.90, baseEnt, seed + an.idx * 19);
+      } else if (kind === 3) {
+        addGiftBox3D(b, an.pos, viewX, viewZ, viewY, orbR * 1.48, baseEnt, seed + an.idx * 29);
       } else {
-        b.addSphere(an.pos, orbR * 0.52, 7, 10, 4, b.nextPiece(), baseEnt);
+        addHollyCluster3D(b, an.pos, viewX, viewY, viewZ, orbR * 0.86, baseEnt);
       }
     }
   }
 
-  // ---- DNA & RNA ----
-  // Silky Faired Peppermint Candy-Cane Double-Helix Rails (`ss = 2`, crisp barber-pole swirl + rounded dome caps!)
+  // ---- DNA & RNA: Lush Frosted Spruce Garland & Glossy Peppermint Candy-Cane Rails! ----
+  // Double-strand DNA gets 1 candy-cane rail + 1 lush frosted spruce rail; single-strand RNA (tRNA) gets
+  // a lush frosted spruce garland rail so it reads as an evergreen Christmas sculpture (never a pile of striped straws!).
+  const singleStrandNA = motifs.rails.length === 1;
   const railSnaps: { raw: V3; smooth: V3 }[] = [];
-  for (const rail of motifs.rails) {
+  for (let ri = 0; ri < motifs.rails.length; ri++) {
+    const rail = motifs.rails[ri];
     if (rail.spine.length < 2) continue;
     const rawPts = rail.spine.map((s) => s.pos);
     const faired = fairPts(rawPts, 2);
     for (let i = 0; i < rawPts.length; i++) railSnaps.push({ raw: rawPts[i], smooth: faired[i] });
     const smoothPts = upsampleCR(faired, motifs.lod < 0.5 ? 1 : 2);
-    addSmoothTube(b, smoothPts, () => 1.24 * lodSc * artMul, 14, 2, b.nextPiece(), rail.entityIdx);
-    const step = motifs.lod < 0.55 ? 8 : 5;
+    const isPineRail = singleStrandNA || ri % 2 === 1;
+    addSmoothTube(b, smoothPts, () => (isPineRail ? 1.18 : 1.24) * lodSc * artMul, 14, isPineRail ? 0 : 2, b.nextPiece(), rail.entityIdx);
+    const step = motifs.lod < 0.55 ? 7 : 4;
     for (let k = 2; k < smoothPts.length - 2; k += step) {
       const p = smoothPts[k];
+      const tan = vNorm(vSub(smoothPts[Math.min(smoothPts.length - 1, k + 1)], smoothPts[Math.max(0, k - 1)]));
       const out = vNorm(vSub(p, motifs.center));
-      b.addSphere(vAdd(p, vMul(out, 1.15 * lodSc)), 0.56 * lodSc * artMul, 6, 8, 4, b.nextPiece(), baseEnt);
+      if (isPineRail) {
+        addPineTuft3D(b, p, tan, out, 2.35 * lodSc * artMul, rail.entityIdx, seed + ri * 41 + k * 7);
+        if (singleStrandNA && k % (step * 3) === 2) {
+          addFairyBulb3D(b, vAdd(p, vMul(out, 0.92 * lodSc)), vNorm(vAdd(out, vMul(viewY, 0.55))), 0.68 * lodSc * artMul, baseEnt);
+        }
+      } else if (k % (step * 2) === 2) {
+        addFairyBulb3D(b, vAdd(p, vMul(out, 0.92 * lodSc)), vNorm(vAdd(out, vMul(viewY, 0.55))), 0.66 * lodSc * artMul, baseEnt);
+      }
     }
   }
   const snapRail = (p: V3): V3 => {
@@ -238,32 +265,49 @@ export function buildMacroChristmas(
     return best;
   };
 
-  // Base-pair rungs: Lush Evergreen Pine-Bough Wreath Rungs (`ss = 0`, smooth rounded boughs!) cradling glossy Glass Baubles (`ss = 1`)!
+  // Base-pair rungs: Spruce & Candy-Cane Rungs cradling Heirloom Jewel Baubles, Layered Cedar Pinecones & 3D Tilted Gifts!
   const bpStep = motifs.basePairs.length > 180 ? 2 : 1;
+  const nucScale = Math.max(1.0, Math.min(1.5, motifs.radius / 22.0));
   for (let bi = 0; bi < motifs.basePairs.length; bi += bpStep) {
     const bp = motifs.basePairs[bi];
     const pA = snapRail(bp.pA);
     const tight = Math.min(1.0, Math.max(0.68, bp.length / 13.5)) * lodSc;
     if (bp.isPaired) {
       const pB = snapRail(bp.pB);
-      addSmoothTube(b, [pA, bp.mid, pB], () => 0.42 * tight, 8, 0, b.nextPiece(), baseEnt, { cap: false });
-      if (bi % (motifs.lod < 0.55 ? 2 : 1) === 0) {
-        addPineTuft3D(b, vLerp(pA, bp.mid, 0.50), bp.dir, bp.normal, 1.55 * tight, baseEnt, seed + bi * 19);
-        addPineTuft3D(b, vLerp(pB, bp.mid, 0.50), vMul(bp.dir, -1), bp.normal, 1.55 * tight, baseEnt, seed + bi * 37);
+      // On single-strand RNA (where the rail is spruce), weave festive candy-cane rungs into every 2nd stem pair!
+      const rungSs = singleStrandNA && bi % 2 === 0 ? 2 : 0;
+      addSmoothTube(b, [pA, bp.mid, pB], () => (rungSs === 2 ? 0.54 : 0.44) * tight, 10, rungSs, b.nextPiece(), baseEnt, { cap: false });
+      if (rungSs === 0 && bi % (motifs.lod < 0.55 ? 2 : 1) === 0) {
+        addPineTuft3D(b, vLerp(pA, bp.mid, 0.45), bp.dir, bp.normal, 1.95 * tight, baseEnt, seed + bi * 19);
+        addPineTuft3D(b, vLerp(pB, bp.mid, 0.45), vMul(bp.dir, -1), bp.normal, 1.95 * tight, baseEnt, seed + bi * 37);
       }
-      const orbR = Math.min(1.56, 1.48 * tight * (artOn ? 1.12 : 1.0));
-      addBauble3D(b, bp.mid, viewY, orbR, ((bi * 0.29 + 0.06) % 1), baseEnt);
+      const orbR = Math.min(2.15, 1.54 * tight * nucScale * (artOn ? 1.12 : 1.0));
+      const kind = bi % 4;
+      if (kind === 0 || kind === 2) {
+        addBauble3D(b, bp.mid, viewY, orbR, ((bi * 0.29 + 0.08) % 1), baseEnt);
+      } else if (kind === 1) {
+        addPinecone3D(b, bp.mid, viewY, orbR * 0.88, baseEnt, seed + bi * 23);
+      } else {
+        addGiftBox3D(b, bp.mid, viewX, viewZ, viewY, orbR * 1.42, baseEnt, seed + bi * 31);
+      }
     } else {
       addSmoothTube(b, [pA, bp.pB], () => 0.36 * tight, 7, 0, b.nextPiece(), baseEnt);
-      addBauble3D(b, bp.pB, viewY, 1.12 * tight * (artOn ? 1.12 : 1.0), ((bi * 0.31 + 0.14) % 1), baseEnt);
+      const rSc = 1.18 * tight * nucScale * (artOn ? 1.12 : 1.0);
+      if (bi % 3 === 0) {
+        addBauble3D(b, bp.pB, viewY, rSc, ((bi * 0.31 + 0.14) % 1), baseEnt);
+      } else if (bi % 3 === 1) {
+        addHollyCluster3D(b, bp.pB, viewX, viewY, viewZ, rSc * 0.92, baseEnt);
+      } else {
+        addFairyBulb3D(b, bp.pB, viewY, rSc * 0.64, baseEnt);
+      }
     }
   }
 
-  // Crown the highest point with a gleaming 18k Golden Bethlehem Star + Crimson Velvet Bow (`baseEnt` -> pure gold!)
+  // Crown the apex snugly with our 8-Pointed Beveled Moravian Champagne-Gold Star + Pleated Crimson Velvet Bow!
   const apex = highestMotifPoint(motifs, viewY);
-  const starR = Math.max(2.5, Math.min(5.4, motifs.radius * 0.15)) * (artOn ? 1.15 : 1.0);
-  addStar3D(b, vAdd(apex, vMul(viewY, starR * 1.15)), viewX, viewY, viewZ, starR, 3, baseEnt);
-  addRibbonBow3D(b, vAdd(apex, vAdd(vMul(viewY, starR * 0.20), vMul(viewZ, 0.9))), viewX, viewY, viewZ, starR * 0.72, 5, baseEnt);
+  const starR = Math.max(2.8, Math.min(5.8, motifs.radius * 0.16)) * (artOn ? 1.14 : 1.0);
+  addStar3D(b, vAdd(apex, vMul(viewY, starR * 1.02)), viewX, viewY, viewZ, starR, 3, baseEnt);
+  addRibbonBow3D(b, vAdd(apex, vAdd(vMul(viewY, starR * 0.14), vMul(viewZ, 0.85))), viewX, viewY, viewZ, starR * 0.68, 5, baseEnt);
 
   return b.finish();
 }
@@ -283,78 +327,81 @@ export function buildMacroHalloween(
   const artMul = artOn ? 1.18 : 1.0;
   const baseEnt = motifs.helices[0]?.entityIdx ?? motifs.strands[0]?.entityIdx ?? motifs.rails[0]?.entityIdx ?? 0;
 
-  // ---- PROTEINS ----
+  // ---- PROTEINS: Forged Gothic Wrought-Iron Helices, Midnight-Velvet Beta Scrolls + Brass Collars ----
   for (const hx of motifs.helices) {
     if (hx.spine.length < 2) continue;
     const pts = upsampleCR(fairPts(hx.spine.map((s) => s.pos), 1), 2);
-    addSmoothTube(b, pts, (f) => (1.06 + 0.14 * Math.sin(f * Math.PI * 5 + hx.index)) * lodSc, 10, 0, b.nextPiece(), hx.entityIdx, {
-      physFn: () => [0.22, 0.4, 0, 0],
+    addSmoothTube(b, pts, (f) => (1.08 + 0.10 * Math.sin(f * Math.PI * 5 + hx.index)) * lodSc, 12, 0, b.nextPiece(), hx.entityIdx, {
+      physFn: () => [0.16, 0.4, 0, 0],
     });
+    if (pts.length >= 2) {
+      addGothicCollar3D(b, pts[0], vNorm(vSub(pts[1], pts[0])), 1.12 * lodSc, 0.24 * lodSc, hx.entityIdx);
+    }
   }
 
   for (const st of motifs.strands) {
     if (st.spine.length < 2) continue;
-    const pts = fairPts(st.spine.map((s) => s.pos), 1);
-    addSmoothTube(b, pts, (f) => 1.10 * lodSc * (0.86 + 0.18 * Math.sin(f * Math.PI)), 10, 4, b.nextPiece(), st.entityIdx, {
-      elliptical: [1.68, 0.44],
-      hints: st.spine.map((s) => s.binormal),
+    const pts = upsampleCR(fairPts(st.spine.map((s) => s.pos), 1), 2);
+    addSmoothTube(b, pts, (f) => 1.16 * lodSc * (0.88 + 0.16 * Math.sin(f * Math.PI)), 12, 4, b.nextPiece(), st.entityIdx, {
+      elliptical: [1.65, 0.48],
     });
+    if (pts.length >= 2) {
+      addGothicCollar3D(b, pts[pts.length - 1], vNorm(vSub(pts[pts.length - 1], pts[pts.length - 2])), 0.92 * lodSc, 0.20 * lodSc, st.entityIdx);
+    }
   }
 
-  for (const sh of motifs.sheets) {
-    for (let i = 0; i < sh.strands.length - 1; i++) {
-      const sA = sh.strands[i].spine;
-      const sB = sh.strands[i + 1].spine;
-      for (const frac of [0.25, 0.52, 0.78]) {
-        const pA = sA[Math.min(sA.length - 1, Math.floor(sA.length * frac))].pos;
-        const pB = sB[Math.min(sB.length - 1, Math.floor(sB.length * frac))].pos;
-        if (vLen(vSub(pB, pA)) < 9.0) {
-          const sag = vAdd(vLerp(pA, pB, 0.5), vMul(viewY, -0.45));
-          addSmoothTube(b, [pA, sag, pB], () => 0.12 * lodSc, 5, 5, b.nextPiece(), baseEnt, { cap: false });
-        }
-      }
-    }
+  // Authentic Radial Silver Spiderwebs tucked delicately across beta-sheet hollows!
+  for (let si = 0; si < Math.min(3, motifs.sheets.length); si++) {
+    const sh = motifs.sheets[si];
+    addSpiderWeb3D(b, vAdd(sh.center, vMul(viewZ, 0.6 * lodSc)), viewX, viewY, Math.min(5.2, Math.max(2.6, motifs.radius * 0.15)), baseEnt, seed + si * 29);
   }
 
   for (const lp of motifs.loops) {
     if (lp.spine.length < 2) continue;
     const pts = fairPts(lp.spine.map((s) => s.pos), 1);
-    addSmoothTube(b, pts, () => 0.54 * lodSc, 7, 0, b.nextPiece(), lp.entityIdx);
-    if (lp.length > 7) {
+    addSmoothTube(b, pts, () => 0.56 * lodSc, 8, 0, b.nextPiece(), lp.entityIdx);
+    if (lp.length > 8 && lp.index % 2 === 0) {
       const mp = pts[Math.floor(pts.length * 0.5)];
-      const vs = b.P.length / 3;
-      b.addSphere(mp, 0.84 * lodSc * artMul, 7, 10, 6, b.nextPiece(), baseEnt);
-      for (let v = vs; v < b.P.length / 3; v++) b.SU[4 * v + 2] = lp.index % 2 === 0 ? 0.15 : 0.85;
+      if (lp.index % 4 === 0) {
+        addCandle3D(b, mp, viewY, 0.54 * lodSc * artMul, 1.55 * lodSc * artMul, baseEnt, seed + lp.index * 17);
+      } else {
+        addPotionVial3D(b, mp, viewY, 0.72 * lodSc * artMul, baseEnt, lp.index % 3 === 0);
+      }
     }
   }
 
-  // Evenly distributed Glowing 3D Jack-o'-Lanterns across helices & outer loops on EVERY chain!
+  // Hero 12-ribbed Heirloom Jack-o'-Lanterns + Cute Laika Mini-Ghosts & Melting Candles on Proteins!
   if (motifs.hasProtein) {
-    const pR = Math.max(1.85, Math.min(2.65, motifs.radius * 0.082)) * lodSc * artMul;
-    const anchors = pickProteinDecorAnchors(motifs, viewZ, pR * 2.5, 16);
-    for (const an of anchors) {
-      addPumpkin3D(b, an.pos, viewY, viewZ, pR, baseEnt);
+    const pR = Math.max(1.95, Math.min(2.75, motifs.radius * 0.088)) * lodSc * artMul;
+    const anchors = pickProteinDecorAnchors(motifs, viewZ, pR * 2.6, 14);
+    for (let ai = 0; ai < anchors.length; ai++) {
+      const an = anchors[ai];
+      if (ai % 4 === 3) {
+        addMiniGhost3D(b, vAdd(an.pos, vMul(viewY, pR * 0.35)), viewX, viewY, viewZ, pR * 0.85, baseEnt, seed + ai * 23);
+      } else if (ai % 4 === 2) {
+        addCandle3D(b, an.pos, viewY, pR * 0.34, pR * 1.05, baseEnt, seed + ai * 19);
+      } else {
+        addPumpkin3D(b, an.pos, viewY, viewZ, pR, baseEnt, seed + ai * 31);
+      }
     }
   }
 
-  // ---- DNA & RNA ----
+  // ---- DNA & RNA: Forged Gothic Wrought-Iron Double-Helix Rails + Antique Brass Collars + Radial Spiderwebs ----
   const railSnaps: { raw: V3; smooth: V3 }[] = [];
-  for (const rail of motifs.rails) {
+  for (let ri = 0; ri < motifs.rails.length; ri++) {
+    const rail = motifs.rails[ri];
     if (rail.spine.length < 2) continue;
     const rawPts = rail.spine.map((s) => s.pos);
     const faired = fairPts(rawPts, 2);
     for (let i = 0; i < rawPts.length; i++) railSnaps.push({ raw: rawPts[i], smooth: faired[i] });
     const smoothPts = upsampleCR(faired, motifs.lod < 0.5 ? 1 : 2);
-    addSmoothTube(b, smoothPts, (f) => (1.16 + 0.12 * Math.sin(f * Math.PI * 8 + rail.index)) * lodSc, 12, 0, b.nextPiece(), rail.entityIdx, {
-      physFn: () => [0.22, 0.45, 0, 0],
+    addSmoothTube(b, smoothPts, (f) => (1.16 + 0.08 * Math.sin(f * Math.PI * 8 + rail.index)) * lodSc, 12, 0, b.nextPiece(), rail.entityIdx, {
+      physFn: () => [0.16, 0.45, 0, 0],
     });
-    const step = motifs.lod < 0.55 ? 10 : 6;
-    for (let k = 0; k < smoothPts.length - step; k += step) {
-      const pA = smoothPts[k], pB = smoothPts[k + step];
-      if (vLen(vSub(pB, pA)) < 14) {
-        const sag = vAdd(vLerp(pA, pB, 0.5), vMul(viewY, -0.55));
-        addSmoothTube(b, [pA, sag, pB], () => 0.11 * lodSc, 5, 5, b.nextPiece(), baseEnt, { cap: false });
-      }
+    // Antique brass wrought-iron collars accenting the gothic double helix!
+    const cStep = Math.max(8, Math.floor(smoothPts.length / 5));
+    for (let k = cStep; k < smoothPts.length - 2; k += cStep) {
+      addGothicCollar3D(b, smoothPts[k], vNorm(vSub(smoothPts[k + 1], smoothPts[k - 1])), 1.24 * lodSc, 0.24 * lodSc, rail.entityIdx);
     }
   }
   const snapRail = (p: V3): V3 => {
@@ -366,51 +413,68 @@ export function buildMacroHalloween(
     return best;
   };
 
-  // Base-pair rungs: smooth gnarled deadwood stems cradling plump Glowing Jack-o'-Lanterns & Cauldron Orbs!
+  // Base-pair rungs: forged gothic iron bars cradling Heirloom Jack-o'-Lanterns, Melting Beeswax Candles,
+  // Corked Apothecary Potion Vials & Cute Mini-Ghosts (proportionately scaled for both B-DNA and large tRNA!)
   const bpStep = motifs.basePairs.length > 180 ? 2 : 1;
+  const nucHeroScale = Math.max(1.0, Math.min(1.55, motifs.radius / 22.0));
   for (let bi = 0; bi < motifs.basePairs.length; bi += bpStep) {
     const bp = motifs.basePairs[bi];
     const pA = snapRail(bp.pA);
-    const tight = Math.min(1.0, Math.max(0.66, bp.length / 13.5)) * lodSc;
+    const tight = Math.min(1.0, Math.max(0.68, bp.length / 13.5)) * lodSc;
     if (bp.isPaired) {
       const pB = snapRail(bp.pB);
-      addSmoothTube(b, [pA, bp.mid, pB], () => 0.40 * tight, 8, 0, b.nextPiece(), baseEnt, { cap: false });
-      if (bi % 2 === 0) {
-        const pR = Math.min(1.62, 1.54 * tight * (artOn ? 1.14 : 1.0));
-        addPumpkin3D(b, bp.mid, viewY, viewZ, pR, baseEnt);
+      addSmoothTube(b, [pA, bp.mid, pB], () => 0.42 * tight, 8, 0, b.nextPiece(), baseEnt, { cap: false });
+      const kind = bi % 4;
+      if (kind === 0 || kind === 2) {
+        const pR = Math.min(2.35, 1.66 * tight * nucHeroScale * (artOn ? 1.14 : 1.0));
+        addPumpkin3D(b, bp.mid, viewY, viewZ, pR, baseEnt, seed + bi * 29);
+      } else if (kind === 1) {
+        addCandle3D(b, vAdd(bp.mid, vMul(viewY, -0.62 * tight * nucHeroScale)), viewY, 0.58 * tight * nucHeroScale * artMul, 1.65 * tight * nucHeroScale * artMul, baseEnt, seed + bi * 13);
       } else {
-        const vs = b.P.length / 3;
-        b.addSphere(bp.mid, Math.min(1.24, 1.16 * tight * artMul), 8, 12, 6, b.nextPiece(), baseEnt);
-        for (let v = vs; v < b.P.length / 3; v++) b.SU[4 * v + 2] = (bi % 4 === 1) ? 0.15 : 0.85;
+        addPotionVial3D(b, bp.mid, viewY, 0.96 * tight * nucHeroScale * artMul, baseEnt, (bi % 8) < 4);
+      }
+      if (bi === Math.floor(motifs.basePairs.length * 0.28) || bi === Math.floor(motifs.basePairs.length * 0.72)) {
+        addSpiderWeb3D(b, vAdd(bp.mid, vMul(viewZ, -0.8)), viewX, viewY, 3.6 * tight * nucHeroScale, baseEnt, seed + bi * 41);
       }
     } else {
       addSmoothTube(b, [pA, bp.pB], () => 0.34 * tight, 6, 0, b.nextPiece(), baseEnt);
-      const vs = b.P.length / 3;
-      b.addSphere(bp.pB, 0.94 * tight * artMul, 7, 10, 6, b.nextPiece(), baseEnt);
-      for (let v = vs; v < b.P.length / 3; v++) b.SU[4 * v + 2] = bi % 2 === 0 ? 0.15 : 0.85;
+      if (bi % 3 === 0) {
+        addCandle3D(b, bp.pB, viewY, 0.48 * tight * nucHeroScale * artMul, 1.32 * tight * nucHeroScale * artMul, baseEnt, seed + bi * 17);
+      } else if (bi % 3 === 1) {
+        addPotionVial3D(b, bp.pB, viewY, 0.80 * tight * nucHeroScale * artMul, baseEnt, bi % 2 === 0);
+      } else {
+        addMiniGhost3D(b, vAdd(bp.pB, vMul(viewY, 0.45 * tight * nucHeroScale)), viewX, viewY, viewZ, 1.08 * tight * nucHeroScale * artMul, baseEnt, seed + bi * 23);
+      }
     }
   }
 
-  // Jaunty Crooked Witch's Hat crowning the top of the biomolecule!
+  // Buckled Midnight-Velvet Witch's Hat SEATED SNUGLY on the apex of the biomolecule (ZERO floating gap!)
   const apex = highestMotifPoint(motifs, viewY);
-  const hatScale = Math.max(2.6, Math.min(5.5, motifs.radius * 0.15)) * (artOn ? 1.15 : 1.0);
-  addWitchHat3D(b, vAdd(apex, vMul(viewY, hatScale * 0.38)), viewX, viewZ, viewY, hatScale, baseEnt);
+  const hatScale = Math.max(2.8, Math.min(5.8, motifs.radius * 0.16)) * (artOn ? 1.14 : 1.0);
+  const hatPos = vAdd(apex, vMul(viewY, 0.12 * lodSc));
+  addWitchHat3D(b, hatPos, viewX, viewZ, viewY, hatScale, baseEnt);
 
-  // 3-5 sculpted 3D Swooping Halloween Bats cleanly spaced inside the upper moonlit arc (ZERO edge clipping!)
-  const nBats = artOn ? 5 : 3;
-  const batSpan = Math.max(3.4, Math.min(7.2, motifs.radius * 0.22));
-  for (let k = 0; k < nBats; k++) {
-    const frac = k / Math.max(1, nBats - 1);
-    const ang = 0.42 + frac * (Math.PI - 0.84);
-    const dist = motifs.radius * (0.94 + 0.08 * (k % 2));
-    const bx = Math.cos(ang) * dist * 1.04;
-    const by = Math.sin(ang) * dist * 0.90 + motifs.radius * 0.10;
-    const bz = (hash1(k * 43 + seed) - 0.5) * motifs.radius * 0.22;
-    const batPos = vAdd(motifs.center, vAdd(vMul(viewX, bx), vAdd(vMul(viewY, by), vMul(viewZ, bz))));
-    const tilt = (0.5 - frac) * 0.45;
+  // 2-4 Sculpted Anatomical 3D Bats flying organically at varied heights, scales & banking tilts (zero hat collision!)
+  const nBats = artOn ? 4 : 3;
+  const batSpan = Math.max(4.0, Math.min(8.2, motifs.radius * 0.24));
+  const batSpots: [number, number, number, number][] = [
+    [-0.86, 0.70, 0.24, 1.08],
+    [ 0.88, 0.54, -0.32, 0.88],
+    [-0.22, 0.94, 0.14, 0.96],
+    [ 0.38, 0.86, -0.22, 0.82],
+  ];
+  for (let k = 0; k < Math.min(nBats, batSpots.length); k++) {
+    const [fx, fy, tilt, sc] = batSpots[k];
+    let batPos = vAdd(
+      motifs.center,
+      vAdd(vMul(viewX, fx * motifs.radius), vAdd(vMul(viewY, fy * motifs.radius), vMul(viewZ, (k % 2 === 0 ? 0.22 : -0.14) * motifs.radius))),
+    );
+    if (vLen(vSub(batPos, hatPos)) < hatScale * 2.3) {
+      batPos = vAdd(batPos, vAdd(vMul(viewX, fx > 0 ? -hatScale * 2.4 : hatScale * 2.4), vMul(viewY, hatScale * 1.2)));
+    }
     const bRight = vNorm(vAdd(vMul(viewX, Math.cos(tilt)), vMul(viewY, Math.sin(tilt))));
     const bUp = vNorm(vAdd(vMul(viewX, -Math.sin(tilt)), vMul(viewY, Math.cos(tilt))));
-    addBat3D(b, batPos, bRight, bUp, viewZ, batSpan * (0.86 + 0.18 * (k % 2)), baseEnt);
+    addBat3D(b, batPos, bRight, bUp, viewZ, batSpan * sc, baseEnt);
   }
 
   return b.finish();

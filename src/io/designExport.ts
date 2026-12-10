@@ -415,7 +415,7 @@ export function buildIllustratorSVG(opts: IllustratorSvgOptions): string {
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1"`,
     `     width="${wMm}mm" height="${hMm}mm" viewBox="0 0 ${opts.width} ${opts.height}">`,
-    `  <title>${escXml(opts.title ?? 'MolArt Export')}</title>`,
+    `  <title>${escXml(opts.title ?? 'MolZoo Export')}</title>`,
   ];
 
   if (opts.background) {

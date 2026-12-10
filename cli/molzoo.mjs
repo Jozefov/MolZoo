@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// MolArt CLI: renders small molecules, proteins, DNA/RNA, and mixed-style biomolecular
+// MolZoo CLI: renders small molecules, proteins, DNA/RNA, and mixed-style biomolecular
 // complexes through headless Chromium using the exact same WebGL2 renderer as the interactive app.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -9,11 +9,11 @@ import { execSync } from 'node:child_process';
 import { launch, openApp, serveStatic } from './browser.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const USAGE = `MolArt: artist-inspired 3D renderings of small molecules, proteins, DNA/RNA & complexes
+const USAGE = `MolZoo: artist-inspired 3D molecular zoo & studio for small molecules, proteins, DNA/RNA & complexes
 
 usage:
-  molart render  <file | --sample <id> | --bio <id> | --pdb <id> | --alphafold <uniprot> |
-                  --pubchem <query> | --np <query> | --recipe <scene.molart.json>>
+  molzoo render  <file | --sample <id> | --bio <id> | --pdb <id> | --alphafold <uniprot> |
+                  --pubchem <query> | --np <query> | --recipe <scene.molzoo.json>>
                  [--style <id>] [--rep auto|ribbon|surface|flow|blob|ball-stick|sticks|spacefill]
                  [--color-scheme style|ss|chain|plddt|hydrophobicity|rainbow|base]
                  [--chain-style A=frosted,B=ceramic,MK1=gummy,POCKET=coral]
@@ -22,13 +22,13 @@ usage:
                  [--colors '#f25cbd,#7861f2'] [--camera cam.json] [--art] [--transparent]
                  [--output out.png]
 
-  molart gallery <source> [--styles normal,gummy,silicone,vangogh,hokusai,klimt,glass]
+  molzoo gallery <source> [--styles normal,gummy,silicone,vangogh,hokusai,klimt,glass]
                  [--rep auto|ribbon|surface|flow|ball-stick|sticks|spacefill]
                  [--size 1024] [--output-dir outputs/]
 
-  molart inspect <source> [--assembly]
-  molart styles  [--json]
-  molart samples [--json]
+  molzoo inspect <source> [--assembly]
+  molzoo styles  [--json]
+  molzoo samples [--json]
 `;
 
 function parseColors(v) {
@@ -55,7 +55,7 @@ function parseArgs(argv) {
 function ensureBuilt() {
   const dist = join(ROOT, 'dist', 'index.html');
   if (!existsSync(dist)) {
-    console.error('MolArt: building app (first run)...');
+    console.error('MolZoo: building app (first run)...');
     execSync('npx vite build --logLevel error', { cwd: ROOT, stdio: 'inherit' });
   }
   return join(ROOT, 'dist');
@@ -78,7 +78,7 @@ function hasSource(args, file) {
 }
 
 function defaultSlug(args, file) {
-  if (args.recipe) return basename(args.recipe).replace(/\.molart\.json$|\.json$/i, '');
+  if (args.recipe) return basename(args.recipe).replace(/\.molzoo\.json$|\.molart\.json$|\.json$/i, '');
   if (args.bio) return args.bio;
   if (args.sample) return args.sample;
   if (args.pdb) return args.pdb.toUpperCase();
@@ -91,25 +91,25 @@ function defaultSlug(args, file) {
 async function loadSource(page, args, file) {
   if (args.recipe) {
     const text = readFileSync(args.recipe, 'utf8');
-    return page.evaluate((t) => window.molart.applyRecipe(t), text);
+    return page.evaluate((t) => window.molzoo.applyRecipe(t), text);
   }
   if (args.bio) {
-    return page.evaluate((id) => window.molart.loadBioSample(id), args.bio);
+    return page.evaluate((id) => window.molzoo.loadBioSample(id), args.bio);
   }
   if (args.sample) {
-    return page.evaluate((id) => window.molart.loadSample(id), args.sample);
+    return page.evaluate((id) => window.molzoo.loadSample(id), args.sample);
   }
   if (args.pdb) {
-    return page.evaluate(([id, asm]) => window.molart.fetchRCSB(id, asm), [args.pdb, !!args.assembly]);
+    return page.evaluate(([id, asm]) => window.molzoo.fetchRCSB(id, asm), [args.pdb, !!args.assembly]);
   }
   if (args.alphafold) {
-    return page.evaluate((u) => window.molart.fetchAlphaFold(u), args.alphafold);
+    return page.evaluate((u) => window.molzoo.fetchAlphaFold(u), args.alphafold);
   }
   if (args.pubchem) {
-    return page.evaluate((q) => window.molart.fetchPubChem(q), args.pubchem);
+    return page.evaluate((q) => window.molzoo.fetchPubChem(q), args.pubchem);
   }
   if (args.np) {
-    return page.evaluate((q) => window.molart.fetchNaturalProduct(q), args.np);
+    return page.evaluate((q) => window.molzoo.fetchNaturalProduct(q), args.np);
   }
   let buf = readFileSync(file);
   let name = basename(file);
@@ -118,7 +118,7 @@ async function loadSource(page, args, file) {
     name = name.replace(/\.gz$/i, '');
   }
   const text = buf.toString('utf8');
-  return page.evaluate(([t, n]) => window.molart.loadText(t, n), [text, name]);
+  return page.evaluate(([t, n]) => window.molzoo.loadText(t, n), [text, name]);
 }
 
 async function prepare(page, args, file) {
@@ -126,34 +126,34 @@ async function prepare(page, args, file) {
   if (!info) throw new Error('Failed to load structure.');
   if (!args.recipe) {
     await page.evaluate(([seed, deform, rep, showH]) => {
-      window.molart.setSeed(seed);
-      window.molart.setDeform(deform);
-      if (rep) window.molart.setRepresentation(rep);
-      window.molart.setShowHydrogens(showH);
+      window.molzoo.setSeed(seed);
+      window.molzoo.setDeform(deform);
+      if (rep) window.molzoo.setRepresentation(rep);
+      window.molzoo.setShowHydrogens(showH);
     }, [parseInt(args.seed ?? '42', 10), parseFloat(args.deform ?? '0'), args.rep ?? null, !!args.hydrogens]);
-    if (args['no-faces']) await page.evaluate(() => window.molart.setFaces(false));
-    await page.evaluate((on) => window.molart.setArtMode(on), !!args.art);
-    if (args.ascii !== undefined) await page.evaluate((x) => window.molart.setAsciiAmount(x), parseFloat(args.ascii));
+    if (args['no-faces']) await page.evaluate(() => window.molzoo.setFaces(false));
+    await page.evaluate((on) => window.molzoo.setArtMode(on), !!args.art);
+    if (args.ascii !== undefined) await page.evaluate((x) => window.molzoo.setAsciiAmount(x), parseFloat(args.ascii));
   }
   return info;
 }
 
 async function applyStylingAndCamera(page, args) {
   if (args.style) {
-    await page.evaluate((s) => window.molart.setStyle(s), args.style);
+    await page.evaluate((s) => window.molzoo.setStyle(s), args.style);
   } else if (!args.recipe) {
-    await page.evaluate(() => window.molart.setStyle('normal'));
+    await page.evaluate(() => window.molzoo.setStyle('normal'));
   }
 
   if (args['color-scheme']) {
-    await page.evaluate((cs) => window.molart.setColorScheme(cs), args['color-scheme']);
+    await page.evaluate((cs) => window.molzoo.setColorScheme(cs), args['color-scheme']);
   }
 
   if (args.mix) {
     if (args.mix === 'auto') {
-      await page.evaluate(() => window.molart.autoMixComplex());
+      await page.evaluate(() => window.molzoo.autoMixComplex());
     } else {
-      const ok = await page.evaluate((id) => window.molart.applyMixPreset(id), args.mix);
+      const ok = await page.evaluate((id) => window.molzoo.applyMixPreset(id), args.mix);
       if (!ok) throw new Error(`Mix preset "${args.mix}" not found on this structure.`);
     }
   }
@@ -161,7 +161,7 @@ async function applyStylingAndCamera(page, args) {
   if (args.hide) {
     const ids = String(args.hide).split(',').map((x) => x.trim()).filter(Boolean);
     for (const q of ids) {
-      await page.evaluate((eid) => window.molart.setEntityStyle(eid, null, { visible: false }), q);
+      await page.evaluate((eid) => window.molzoo.setEntityStyle(eid, null, { visible: false }), q);
     }
   }
 
@@ -170,22 +170,22 @@ async function applyStylingAndCamera(page, args) {
     for (const p of pairs) {
       const [eid, sid] = p.split('=').map((x) => x.trim());
       if (eid && sid) {
-        await page.evaluate(([e, s]) => window.molart.setEntityStyle(e, s, { visible: true }), [eid, sid]);
+        await page.evaluate(([e, s]) => window.molzoo.setEntityStyle(e, s, { visible: true }), [eid, sid]);
       }
     }
   }
 
   if (args.colors) {
-    await page.evaluate((c) => window.molart.setColors(c[0], c[1]), parseColors(args.colors));
+    await page.evaluate((c) => window.molzoo.setColors(c[0], c[1]), parseColors(args.colors));
   }
 
   if (args.camera) {
-    await page.evaluate((c) => window.molart.setCamera(c), JSON.parse(readFileSync(args.camera, 'utf8')));
+    await page.evaluate((c) => window.molzoo.setCamera(c), JSON.parse(readFileSync(args.camera, 'utf8')));
   } else if (args.frame) {
     const frameIds = String(args.frame).split(',').map((x) => x.trim()).filter(Boolean);
-    await page.evaluate((ids) => window.molart.frameComponents(ids), frameIds);
+    await page.evaluate((ids) => window.molzoo.frameComponents(ids), frameIds);
   } else if (!args.recipe) {
-    await page.evaluate(() => window.molart.resetCamera());
+    await page.evaluate(() => window.molzoo.resetCamera());
   }
 }
 
@@ -195,7 +195,7 @@ async function main() {
   if (!cmd || args.help) return console.log(USAGE);
 
   if (cmd === 'styles') {
-    const styles = await withPage((page) => page.evaluate(() => window.molart.styles()));
+    const styles = await withPage((page) => page.evaluate(() => window.molzoo.styles()));
     if (args.json) {
       console.log(JSON.stringify(styles, null, 2));
     } else {
@@ -207,7 +207,7 @@ async function main() {
   }
 
   if (cmd === 'samples') {
-    const samples = await withPage((page) => page.evaluate(() => window.molart.samples()));
+    const samples = await withPage((page) => page.evaluate(() => window.molzoo.samples()));
     if (args.json) {
       console.log(JSON.stringify(samples, null, 2));
     } else {
@@ -248,11 +248,11 @@ async function main() {
     await withPage(async (page, errors) => {
       await prepare(page, args, file);
       await applyStylingAndCamera(page, args);
-      const info = await page.evaluate(() => window.molart.info());
-      const b64 = await page.evaluate(([W, H, T]) => window.molart.exportPNGBase64(W, H, { transparent: T }), [w, h, !!args.transparent]);
+      const info = await page.evaluate(() => window.molzoo.info());
+      const b64 = await page.evaluate(([W, H, T]) => window.molzoo.exportPNGBase64(W, H, { transparent: T }), [w, h, !!args.transparent]);
       mkdirSync(dirname(resolve(out)), { recursive: true });
       writeFileSync(out, Buffer.from(b64, 'base64'));
-      const cam = await page.evaluate(() => window.molart.getCamera());
+      const cam = await page.evaluate(() => window.molzoo.getCamera());
       console.log(JSON.stringify({
         output: out,
         width: w,
@@ -276,15 +276,15 @@ async function main() {
     mkdirSync(outDir, { recursive: true });
     await withPage(async (page, errors) => {
       const info = await prepare(page, args, file);
-      await page.evaluate(() => window.molart.resetCamera());
-      if (args.camera) await page.evaluate((c) => window.molart.setCamera(c), JSON.parse(readFileSync(args.camera, 'utf8')));
+      await page.evaluate(() => window.molzoo.resetCamera());
+      if (args.camera) await page.evaluate((c) => window.molzoo.setCamera(c), JSON.parse(readFileSync(args.camera, 'utf8')));
       const slug = info.id.replace(/[^A-Za-z0-9._-]+/g, '-');
-      const ids = (args.styles ?? (await page.evaluate(() => window.molart.styles().map((s) => s.id)).then((x) => x.join(',')))).split(',');
+      const ids = (args.styles ?? (await page.evaluate(() => window.molzoo.styles().map((s) => s.id)).then((x) => x.join(',')))).split(',');
       for (const id of ids) {
-        await page.evaluate((s) => window.molart.setStyle(s), id);
-        if (args['color-scheme']) await page.evaluate((cs) => window.molart.setColorScheme(cs), args['color-scheme']);
-        if (args.colors) await page.evaluate((c) => window.molart.setColors(c[0], c[1]), parseColors(args.colors));
-        const b64 = await page.evaluate(([n, t]) => window.molart.exportPNGBase64(n, n, { transparent: t }), [size, !!args.transparent]);
+        await page.evaluate((s) => window.molzoo.setStyle(s), id);
+        if (args['color-scheme']) await page.evaluate((cs) => window.molzoo.setColorScheme(cs), args['color-scheme']);
+        if (args.colors) await page.evaluate((c) => window.molzoo.setColors(c[0], c[1]), parseColors(args.colors));
+        const b64 = await page.evaluate(([n, t]) => window.molzoo.exportPNGBase64(n, n, { transparent: t }), [size, !!args.transparent]);
         const p = join(outDir, `${slug}-${id}.png`);
         writeFileSync(p, Buffer.from(b64, 'base64'));
         console.log(p);
@@ -298,6 +298,6 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error('MolArt:', e.message);
+  console.error('MolZoo:', e.message);
   process.exit(1);
 });

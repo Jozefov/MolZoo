@@ -17,6 +17,11 @@ uniform mat4 projectionMatrix;
 uniform mat3 normalMatrix;
 uniform sampler2D tChainGroup;   // component index -> layer index (x 255)
 uniform float uGroup;            // layer being drawn; negative = draw every component
+uniform vec3 uFrameX;
+uniform vec3 uFrameY;
+uniform float uTime;
+uniform float uWind;
+uniform float uWindScale;
 out vec4 vSurf;
 out vec4 vInfo;
 out vec4 vPhys;
@@ -31,11 +36,35 @@ out vec4 vFace;
 flat out float vFacet;
 void main(){
   vSurf = aSurf; vInfo = aInfo; vPhys = aPhys; vElem = aElem; vRun = aRun; vFacet = aFacet; vFace = aFace;
+  vec3 wPos = position;
+  if (uWind > 0.5 && aPhys.z > 0.001) {
+    float ssId = floor(aSurf.w + 0.5);
+    float flex = aPhys.z;
+    float sc = max(uWindScale, 0.5);
+    if (ssId > 4.5 && ssId < 5.5) {
+      // Calm, slow butterfly wing-breathing motion
+      float flap = sin(uTime * 2.1 + aRun.y * 1.7) * 0.16 * flex;
+      wPos += normal * (flap * sc);
+    } else {
+      // Calm, hypnotic rolling forest breeze sweeping smoothly across leaves, ferns, vines & blossoms
+      float wavePhase = dot(wPos, uFrameX) * (0.42 / sc)
+                      + dot(wPos, uFrameY) * (0.22 / sc)
+                      + aRun.y * 0.09;
+      float gust = 0.76 * sin(uTime * 0.95 + wavePhase)
+                 + 0.24 * sin(uTime * 1.62 + wavePhase * 1.55 + 1.1);
+      float drift = 0.34 * cos(uTime * 0.72 + wavePhase * 0.80);
+      float amp = 0.26 * sc * flex;
+      vec3 frameZ = normalize(cross(uFrameX, uFrameY));
+      wPos += uFrameX * (gust * amp)
+            + uFrameY * (-abs(gust) * 0.18 * amp)
+            + frameZ * (drift * amp * 0.52);
+    }
+  }
   vN = normalMatrix * normal;
   vObjN = normal;
-  vObjPos = position;
+  vObjPos = wPos;
   vT = normalMatrix * aTangent;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vec4 mv = modelViewMatrix * vec4(wPos, 1.0);
   vViewPos = mv.xyz;
   gl_Position = projectionMatrix * mv;
   float grp = texelFetch(tChainGroup, ivec2(int(clamp(aInfo.x, 0.0, 1023.0) + 0.5), 0), 0).r * 255.0;

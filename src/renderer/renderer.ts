@@ -20,6 +20,7 @@ import { buildDimSumMesh } from '../geometry/dimsumMesh';
 import { buildSpaghettiMesh } from '../geometry/spaghettiMesh';
 import { buildChildrenMesh } from '../geometry/childrenMesh';
 import { buildChristmasMesh, buildHalloweenMesh, buildValentineMesh, buildEasterMesh } from '../geometry/holidayMesh';
+import { buildClayMesh } from '../geometry/clayMesh';
 import { buildMacroLayerMesh } from '../geometry/macroArtMesh';
 import { appendPainterArt } from '../geometry/painterArtMesh';
 import { cubistMesh } from '../geometry/cubist';
@@ -109,7 +110,7 @@ function toGeometry(m: MeshData): THREE.BufferGeometry {
   return g;
 }
 
-export class MolartRenderer {
+export class MolZooRenderer {
   readonly renderer: THREE.WebGLRenderer;
   readonly camera = new THREE.PerspectiveCamera(22, 1, 0.1, 2000);
   readonly controls: TrackballControls;
@@ -162,6 +163,12 @@ export class MolartRenderer {
   inkOverride: Partial<import('../art/types').InkParams> = {};
   private dirty = true;
   private lastMove = -1e9;
+  private windTimeU = { value: 0 };
+  private animStart = performance.now();
+  private reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private hasWindAnimation(): boolean {
+    return !this.reducedMotion && this.layers.some((l) => l.style.mesh === 'terrarium');
+  }
   private interacting = false;
   private lastGoodCamera: CameraState | null = null;
   private fastOut: THREE.WebGLRenderTarget | null = null;
@@ -259,19 +266,24 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       this.raf = requestAnimationFrame(loop);
       this.controls.update();
       const cs = this.getCameraState();
-      if (MolartRenderer.validCamera(cs)) this.lastGoodCamera = cs;
+      if (MolZooRenderer.validCamera(cs)) this.lastGoodCamera = cs;
       else if (this.lastGoodCamera) this.setCameraState(this.lastGoodCamera);
       else this.resetCamera();
       const now = performance.now();
       const moving = this.interacting || now - this.lastMove < 180;
+      const windLive = this.hasWindAnimation();
+      if (windLive) {
+        this.windTimeU.value = (now - this.animStart) * 0.001;
+        this.dirty = true;
+      }
       if (this.dirty) {
         this.dirty = false;
-        this.renderToCanvas(moving ? 'fast' : 'full');
-        this.needsRefine = moving;
+        this.renderToCanvas(moving ? 'fast' : windLive ? 'anim' : 'full');
+        this.needsRefine = moving && !windLive;
       } else if (this.needsRefine && !moving) {
         this.needsRefine = false;
         this.renderToCanvas('full');
-      } else if (!moving) this.refine();
+      } else if (!moving && !windLive) this.refine();
     };
     loop();
   }
@@ -338,10 +350,17 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     });
   }
 
-  /** If the current camera is behind or edge-on to the canonical front (+frame.axes[2]), reset cleanly to the front. */
+  /** If the current camera is behind/edge-on to +frame.axes[2] or panned far off-center, reset cleanly to centered front. */
   ensureFrontView(minDot = 0.28) {
     const f = this.frame;
     if (!f) return;
+    const tx = this.controls.target.x - f.centre[0];
+    const ty = this.controls.target.y - f.centre[1];
+    const tz = this.controls.target.z - f.centre[2];
+    if (Math.hypot(tx, ty, tz) > f.radius * 0.22) {
+      this.resetCamera();
+      return;
+    }
     const dx = this.camera.position.x - this.controls.target.x;
     const dy = this.camera.position.y - this.controls.target.y;
     const dz = this.camera.position.z - this.controls.target.z;
@@ -349,6 +368,18 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     const az = f.axes[2];
     const cos = (dx * az[0] + dy * az[1] + dz * az[2]) / len;
     if (cos < minDot) this.resetCamera();
+  }
+
+  /** Re-center camera if a restored saved camera was panned significantly off-center. */
+  ensureCentered(maxDriftRatio = 0.22) {
+    const f = this.frame;
+    if (!f) return;
+    const tx = this.controls.target.x - f.centre[0];
+    const ty = this.controls.target.y - f.centre[1];
+    const tz = this.controls.target.z - f.centre[2];
+    if (Math.hypot(tx, ty, tz) > f.radius * maxDriftRatio) {
+      this.resetCamera();
+    }
   }
 
   getCameraState(): CameraState {
@@ -368,7 +399,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
   }
 
   setCameraState(c: CameraState) {
-    if (!MolartRenderer.validCamera(c)) {
+    if (!MolZooRenderer.validCamera(c)) {
       this.resetCamera();
       return;
     }
@@ -462,7 +493,8 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     const useHalloween = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && !useSlovakFolk && !useCicmany && !useKompot && !useBorneo && !useDimSum && !useSpaghetti && !useChildren && !useChristmas && rep === 'auto' && (style.mesh === 'halloween' || (artOn && !!style.art?.halloween));
     const useValentine = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && !useSlovakFolk && !useCicmany && !useKompot && !useBorneo && !useDimSum && !useSpaghetti && !useChildren && !useChristmas && !useHalloween && rep === 'auto' && (style.mesh === 'valentine' || (artOn && !!style.art?.valentine));
     const useEaster = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && !useSlovakFolk && !useCicmany && !useKompot && !useBorneo && !useDimSum && !useSpaghetti && !useChildren && !useChristmas && !useHalloween && !useValentine && rep === 'auto' && (style.mesh === 'easter' || (artOn && !!style.art?.easter));
-    const useHoliday = useChristmas || useHalloween || useValentine || useEaster;
+    const useClay = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && !useSlovakFolk && !useCicmany && !useKompot && !useBorneo && !useDimSum && !useSpaghetti && !useChildren && !useChristmas && !useHalloween && !useValentine && !useEaster && rep === 'auto' && (style.mesh === 'clay' || (artOn && !!style.art?.clay));
+    const useHoliday = useChristmas || useHalloween || useValentine || useEaster || useClay;
     const useFlow = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && !useSlovakFolk && !useCicmany && !useKompot && !useBorneo && !useDimSum && !useSpaghetti && !useChildren && !useHoliday && (rep === 'flow' || (rep === 'auto' && ((artOn && !!style.art?.flow) || !!style.flow)));
     const useAbstract = !useSurface && !useFur && !useCoral && !useOrigami && !useWood && !useBalloon && !useTerrarium && !useBotanical && !useIce && !useSlovakFolk && !useCicmany && !useKompot && !useBorneo && !useDimSum && !useSpaghetti && !useChildren && !useHoliday && !useFlow && rep === 'auto' && ((artOn && !!style.art?.abstract) || style.mesh === 'abstract');
     const abstractOpts = artOn && style.art?.abstract ? style.art.abstract : style.abstract;
@@ -485,6 +517,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     const halloweenOpts = artOn && style.art?.halloween ? { ...(style.halloween ?? {}), ...style.art.halloween } : style.halloween;
     const valentineOpts = artOn && style.art?.valentine ? { ...(style.valentine ?? {}), ...style.art.valentine } : style.valentine;
     const easterOpts = artOn && style.art?.easter ? { ...(style.easter ?? {}), ...style.art.easter } : style.easter;
+    const clayOpts = artOn && style.art?.clay ? { ...(style.clay ?? {}), ...style.art.clay, artOn: true } : style.clay;
     const flowOpts = artOn && style.art?.flow ? { ...(style.flow ?? {}), ...style.art.flow } : style.flow;
     const defaultBlobOpts: SurfaceOptions = { sigma: 0.80, iso: 0.26, spacing: 0.21, bondBridges: true, swellHetero: 1.16, softProbe: true };
     const surfaceOpts =
@@ -507,7 +540,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     const usesSeed = style.deformable || style.mesh === 'splatter' || usePainterArt || useAbstract || useFur || useCoral || useOrigami || useWood || useBalloon || useTerrarium || useBotanical || useIce || useSlovakFolk || useCicmany || useKompot || useBorneo || useDimSum || useSpaghetti || useChildren || useHoliday || useFlow || (useSurface && ((surfaceOpts?.irregular ?? 0) > 0 || (surfaceOpts?.budding ?? 0) > 0));
     const key = [
       style.mesh,
-      useSurface ? (isSurfaceAOStyle ? 'surf' : 'surfPaint') : useFur ? 'fur' : useCoral ? 'coral' : useOrigami ? 'origami' : useWood ? 'wood' : useBalloon ? 'balloon' : useTerrarium ? 'terrarium' : useBotanical ? 'botanical' : useIce ? 'ice' : useSlovakFolk ? 'slovakfolk' : useCicmany ? 'cicmany' : useKompot ? 'kompot' : useBorneo ? 'borneo' : useDimSum ? 'dimsum' : useSpaghetti ? 'spaghetti' : useChildren ? 'children' : useChristmas ? 'christmas' : useHalloween ? 'halloween' : useValentine ? 'valentine' : useEaster ? 'easter' : useFlow ? 'flow' : useAbstract ? 'abs' : meshRep,
+      useSurface ? (isSurfaceAOStyle ? 'surf' : 'surfPaint') : useFur ? 'fur' : useCoral ? 'coral' : useOrigami ? 'origami' : useWood ? 'wood' : useBalloon ? 'balloon' : useTerrarium ? 'terrarium' : useBotanical ? 'botanical' : useIce ? 'ice' : useSlovakFolk ? 'slovakfolk' : useCicmany ? 'cicmany' : useKompot ? 'kompot' : useBorneo ? 'borneo' : useDimSum ? 'dimsum' : useSpaghetti ? 'spaghetti' : useChildren ? 'children' : useChristmas ? 'christmas' : useHalloween ? 'halloween' : useValentine ? 'valentine' : useEaster ? 'easter' : useClay ? 'clay' : useFlow ? 'flow' : useAbstract ? 'abs' : meshRep,
       usePainterArt ? 'pa:' + style.painterArt : '',
       showH ? 'H' : 'noH',
       withFaces ? 'f' : '',
@@ -533,6 +566,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       JSON.stringify(halloweenOpts ?? {}),
       JSON.stringify(valentineOpts ?? {}),
       JSON.stringify(easterOpts ?? {}),
+      JSON.stringify(clayOpts ?? {}),
       JSON.stringify(flowOpts ?? {}),
       JSON.stringify(abstractOpts ?? {}),
       JSON.stringify(surfaceOpts ?? {}),
@@ -595,6 +629,8 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       m = buildValentineMesh(mol, { ...(valentineOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
     } else if (useEaster) {
       m = buildEasterMesh(mol, { ...(easterOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
+    } else if (useClay) {
+      m = buildClayMesh(mol, { ...(clayOpts ?? {}), showHydrogens: showH, seed: this.params.seed, artOn, frameAxes: this.frame!.axes });
     } else if (useFlow) {
       m = buildFlowRibbon(mol, { ...(flowOpts ?? {}), showHydrogens: showH, seed: this.params.seed, frameAxes: this.frame!.axes });
       if (style.faces) {
@@ -692,11 +728,11 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     const BUDGET = 160 * 1024 * 1024, MAX = 8;
     const inUse = new Set<THREE.BufferGeometry>([keep, ...this.layers.map((l) => l.mesh.geometry)]);
     let total = 0;
-    for (const g of this.geomCache.values()) total += MolartRenderer.geometryBytes(g);
+    for (const g of this.geomCache.values()) total += MolZooRenderer.geometryBytes(g);
     for (const [k, g] of [...this.geomCache]) {
       if (total <= BUDGET && this.geomCache.size <= MAX) break;
       if (inUse.has(g)) continue;
-      total -= MolartRenderer.geometryBytes(g);
+      total -= MolZooRenderer.geometryBytes(g);
       g.dispose();
       this.geomCache.delete(k);
     }
@@ -717,6 +753,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
           uSun: { value: new THREE.Vector3(1, 1, 1) }, uSunAmt: { value: style.glass ? 0.3 : 1 },
           ...this.sunU,
           uFrameX: { value: new THREE.Vector3(1, 0, 0) }, uFrameY: { value: new THREE.Vector3(0, 1, 0) }, uFrameC: { value: new THREE.Vector3() },
+          uTime: this.windTimeU, uWind: { value: 0 }, uWindScale: { value: 1 },
         },
         side: THREE.DoubleSide,
       });
@@ -740,6 +777,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
           uSun: { value: new THREE.Vector3(1, 1, 1) }, uSunAmt: { value: style.glass ? 0.3 : 1 },
           ...this.sunU,
           uFrameX: { value: new THREE.Vector3() }, uFrameY: { value: new THREE.Vector3() }, uFrameC: { value: new THREE.Vector3() },
+          uTime: this.windTimeU, uWind: { value: 0 }, uWindScale: { value: 1 },
           tPrev: { value: null }, uRes: { value: new THREE.Vector2() },
         },
         side: THREE.DoubleSide,
@@ -756,6 +794,8 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     m.uniforms.uKey.value.copy(front.uniforms.uKey.value);
     m.uniforms.uSun.value.copy(front.uniforms.uSun.value);
     for (const k of ['uFrameX', 'uFrameY', 'uFrameC']) m.uniforms[k].value.copy(front.uniforms[k].value);
+    m.uniforms.uWind.value = front.uniforms.uWind.value;
+    m.uniforms.uWindScale.value = front.uniforms.uWindScale.value;
     return m;
   }
 
@@ -972,11 +1012,23 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       mat.uniforms.uFrameX.value.set(ax[0], ax[1], ax[2]);
       mat.uniforms.uFrameY.value.set(ay[0], ay[1], ay[2]);
       mat.uniforms.uFrameC.value.set(...this.frame!.centre);
+      const isWindStyle = g.style.mesh === 'terrarium' ? 1 : 0;
+      const windScale = Math.max(0.85, Math.min(3.4, (this.frame?.radius ?? 8.5) / 8.5));
+      mat.uniforms.uWind.value = isWindStyle;
+      mat.uniforms.uWindScale.value = windScale;
       const depth = new THREE.RawShaderMaterial({
         glslVersion: THREE.GLSL3,
         vertexShader: GBUFFER_VERT,
         fragmentShader: DEPTH_FRAG,
-        uniforms: { tChainGroup: { value: this.chainTex }, uGroup: { value: gi } },
+        uniforms: {
+          tChainGroup: { value: this.chainTex },
+          uGroup: { value: gi },
+          uFrameX: mat.uniforms.uFrameX,
+          uFrameY: mat.uniforms.uFrameY,
+          uTime: this.windTimeU,
+          uWind: mat.uniforms.uWind,
+          uWindScale: mat.uniforms.uWindScale,
+        },
         side: THREE.DoubleSide,
       });
       const mesh = new THREE.Mesh(geom, mat);
@@ -1319,7 +1371,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     return this.aaDone < j.total;
   }
 
-  renderToCanvas(mode: 'fast' | 'full' = 'full') {
+  renderToCanvas(mode: 'fast' | 'full' | 'anim' = 'full') {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cw = Math.max(1, this.canvas.clientWidth), ch = Math.max(1, this.canvas.clientHeight);
     const scale = Math.min(dpr, Math.sqrt(this.quality.fullPixels / (cw * ch)));
@@ -1333,7 +1385,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       this.controls.handleResize();
     }
     const fs = Math.min(1, Math.sqrt(this.quality.fastPixels / (w * h)));
-    if (mode === 'fast') this.aaJob = null;
+    if (mode === 'fast' || mode === 'anim') this.aaJob = null;
     if (mode === 'fast' && fs < 0.95) {
       const fw = Math.max(1, Math.round(w * fs)), fh = Math.max(1, Math.round(h * fs));
       if (!this.fastOut || this.fastOut.width !== fw || this.fastOut.height !== fh) {
@@ -1348,6 +1400,9 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
       this.quad.material = this.downMat;
       this.renderer.setRenderTarget(null);
       this.renderer.render(this.quadScene, this.quadCam);
+    } else if (mode === 'anim') {
+      this.compositeMat.uniforms.uFast.value = 0;
+      this.renderPipeline(w, h, 1, null);
     } else {
       const ss = mode === 'fast' || w * h * 4 > this.quality.maxSupersampledPixels ? 1 : 2;
       if (mode === 'fast') {
@@ -1355,7 +1410,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
         this.renderPipeline(w, h, ss, null);
         this.compositeMat.uniforms.uFast.value = 0;
       } else {
-        this.aaJob = { w, h, ss, total: MolartRenderer.aaFrames(ss) };
+        this.aaJob = { w, h, ss, total: MolZooRenderer.aaFrames(ss) };
         this.accumulate(0, w, h, ss, null);
         this.aaDone = 1;
       }
@@ -1369,7 +1424,7 @@ void main(){ outColor = vec4(vec3(1.0 - step(1e-4, texture(tSurf, vUv).w)), 1.0)
     const ss = width * 2 <= max && height * 2 <= max && width * height <= 4.2e6 ? 2 : 1;
     const out = new THREE.WebGLRenderTarget(width, height, { type: THREE.UnsignedByteType, depthBuffer: false });
     const aspect = Math.min(1, this.canvasAspect());
-    const frames = MolartRenderer.aaFrames(ss);
+    const frames = MolZooRenderer.aaFrames(ss);
     this.maskOn = transparent;
     try {
       for (let i = 0; i < frames; i++) this.accumulate(i, width, height, ss, i === frames - 1 ? out : false, aspect);

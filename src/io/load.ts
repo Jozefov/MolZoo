@@ -162,7 +162,7 @@ export function serializeSdf(mol: Molecule): string {
   const nB = mol.bonds.length;
   const lines: string[] = [
     mol.id.slice(0, 78),
-    `  MolArt             ${mol.is2D ? '2D' : '3D'}`,
+    `  MolZoo             ${mol.is2D ? '2D' : '3D'}`,
     mol.title ? mol.title.slice(0, 78) : `${mol.formula} · ${mol.molecularWeight.toFixed(2)} Da`,
   ];
 

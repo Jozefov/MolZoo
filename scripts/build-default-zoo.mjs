@@ -9,7 +9,7 @@
  *   - zoo-complex.json         (Biomolecular Complexes, 12 specimens)
  *
  * Every transparent 640x640 thumbnail is rendered through the exact headless WebGL2
- * MolArt renderer and automatically alpha-bounding-box normalized to a uniform 82%
+ * MolZoo renderer and automatically alpha-bounding-box normalized to a uniform 82%
  * visual fill so specimen scales are consistent across Orbit and Circle layouts.
  *
  * Run: `npm run build && npm run build:zoo`
@@ -424,7 +424,7 @@ async function main() {
 
       const { info, resolvedEntities } = await page.evaluate(
         async ([t, f, seed, style, scheme, entityStyles, frameIds, skip]) => {
-          const res = await window.molart.loadText(t, f);
+          const res = await window.molzoo.loadText(t, f);
           const resolved = {};
           if (skip) {
             if (entityStyles) {
@@ -436,21 +436,21 @@ async function main() {
             }
             return { info: res, resolvedEntities: Object.keys(resolved).length ? resolved : undefined };
           }
-          window.molart.setSeed(seed);
-          window.molart.setRepresentation('auto');
-          window.molart.setShowHydrogens(false);
-          window.molart.setArtMode(false);
-          window.molart.setDeform(0);
-          window.molart.setColorScheme(scheme || 'style');
-          window.molart.setStyle(style);
+          window.molzoo.setSeed(seed);
+          window.molzoo.setRepresentation('auto');
+          window.molzoo.setShowHydrogens(false);
+          window.molzoo.setArtMode(false);
+          window.molzoo.setDeform(0);
+          window.molzoo.setColorScheme(scheme || 'style');
+          window.molzoo.setStyle(style);
           if (entityStyles) {
             for (const [k, cfg] of Object.entries(entityStyles)) {
-              const matched = window.molart.setEntityStyle(k, cfg.style ?? null, cfg);
+              const matched = window.molzoo.setEntityStyle(k, cfg.style ?? null, cfg);
               for (const mid of matched) resolved[mid] = cfg;
             }
           }
-          if (frameIds?.length) window.molart.frameComponents(frameIds);
-          else window.molart.resetCamera();
+          if (frameIds?.length) window.molzoo.frameComponents(frameIds);
+          else window.molzoo.resetCamera();
           return { info: res, resolvedEntities: Object.keys(resolved).length ? resolved : undefined };
         },
         [text, loadName, spec.seed, spec.style, spec.colorScheme ?? 'style', spec.entityStyles ?? null, spec.frame ?? null, skipRender],
@@ -459,7 +459,7 @@ async function main() {
       if (!skipRender) {
         // Render high-res transparent PNG and alpha-bounding-box normalize to uniform 82% fill
         const normB64 = await page.evaluate(async ([renderSz, outSz]) => {
-          const rawB64 = await window.molart.exportPNGBase64(renderSz, renderSz, { transparent: true });
+          const rawB64 = await window.molzoo.exportPNGBase64(renderSz, renderSz, { transparent: true });
           const img = new Image();
           img.src = `data:image/png;base64,${rawB64}`;
           await img.decode();
@@ -547,7 +547,7 @@ async function main() {
     };
 
     const pick = (ids) => ids.map((id) => renderedById.get(id)).filter(Boolean);
-    writeManifest('default-zoo.json', 'MolArt Multi-Modality Zoo', pick(ALL_ZOO_IDS));
+    writeManifest('default-zoo.json', 'MolZoo Multi-Modality Zoo', pick(ALL_ZOO_IDS));
     writeManifest('zoo-small-molecule.json', 'Small Molecules & Natural Products Zoo', SMALL_MOL_SPECS.map((s) => renderedById.get(s.id)));
     writeManifest('zoo-protein.json', 'Proteins & Enzymes Zoo', PROTEIN_SPECS.map((s) => renderedById.get(s.id)));
     writeManifest('zoo-dna.json', 'DNA Structures Zoo', DNA_SPECS.map((s) => renderedById.get(s.id)));

@@ -1,7 +1,7 @@
 /**
- * Shareable `.molart.json` Scene Recipes & Multi-File Ligand Docking Overlay.
+ * Shareable `.molzoo.json` Scene Recipes & Multi-File Ligand Docking Overlay.
  *
- * A `.molart.json` recipe captures the exact visual composition of any Small Molecule, Protein,
+ * A `.molzoo.json` recipe captures the exact visual composition of any Small Molecule, Protein,
  * DNA/RNA, or Mixed-Style Biomolecular Complex: source (PDB ID, UniProt ID, PubChem CID,
  * bundled sample ID, or embedded structure text), global style, per-entity independent styles,
  * color schemes, visibility toggles, palettes, representation, lighting, and camera pose.
@@ -11,8 +11,8 @@ import type { MacroColorScheme, EntityRenderConfig, CameraState } from '../rende
 import type { Molecule } from '../model/molecule';
 import type { Modality } from '../model/biomolecule';
 
-export interface MolArtSceneRecipe {
-  format: 'molart-scene';
+export interface MolZooSceneRecipe {
+  format: 'molzoo-scene' | 'molart-scene';
   version: 1;
   savedAt: string;
   name: string;
@@ -51,18 +51,18 @@ export interface MolArtSceneRecipe {
 export function isSceneRecipeJson(text: string): boolean {
   try {
     const obj = JSON.parse(text) as { format?: string };
-    return obj && obj.format === 'molart-scene';
+    return !!obj && (obj.format === 'molzoo-scene' || obj.format === 'molart-scene');
   } catch {
     return false;
   }
 }
 
-export function parseSceneRecipe(text: string): MolArtSceneRecipe {
-  const obj = JSON.parse(text) as Partial<MolArtSceneRecipe>;
-  if (!obj || obj.format !== 'molart-scene' || !obj.global || !obj.source) {
-    throw new Error('Invalid .molart.json scene recipe.');
+export function parseSceneRecipe(text: string): MolZooSceneRecipe {
+  const obj = JSON.parse(text) as Partial<MolZooSceneRecipe>;
+  if (!obj || (obj.format !== 'molzoo-scene' && obj.format !== 'molart-scene') || !obj.global || !obj.source) {
+    throw new Error('Invalid .molzoo.json scene recipe.');
   }
-  return obj as MolArtSceneRecipe;
+  return obj as MolZooSceneRecipe;
 }
 
 /**
@@ -212,8 +212,8 @@ export function mergeDockedLigand(host: Molecule, ligand: Molecule, ligandLabel?
 export function serializeEntityConfigs(
   map: Record<string, EntityRenderConfig>,
   rgbToHexFn: (c: readonly number[]) => string,
-): MolArtSceneRecipe['entities'] {
-  const out: MolArtSceneRecipe['entities'] = {};
+): MolZooSceneRecipe['entities'] {
+  const out: MolZooSceneRecipe['entities'] = {};
   for (const [id, cfg] of Object.entries(map)) {
     out[id] = {
       ...(cfg.style ? { style: cfg.style.id } : {}),

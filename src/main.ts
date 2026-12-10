@@ -3,7 +3,7 @@ import { App } from './ui/app';
 import { allStyles, getStyle, styleGroupOf } from './art/registry';
 import { CURATED_SAMPLES } from './io/naturalProducts';
 import { CURATED_BIO_SAMPLES } from './io/biomoleculeCatalog';
-import { parseSceneRecipe, type MolArtSceneRecipe } from './io/sceneRecipe';
+import { parseSceneRecipe, type MolZooSceneRecipe } from './io/sceneRecipe';
 import { coordinateFingerprint } from './model/molecule';
 import type { Representation } from './geometry/moleculeMesh';
 import type { CameraState, MacroColorScheme } from './renderer/renderer';
@@ -19,7 +19,7 @@ const blobToBase64 = async (b: Blob) => {
   return btoa(s);
 };
 
-/** Automation & Scripting API (`window.molart`) used by humans, AI agents, CLI, and browser tests. */
+/** Automation & Scripting API (`window.molzoo`, with `window.molart` alias) used by humans, AI agents, CLI, and browser tests. */
 const api = {
   version: RENDERER_VERSION,
   styles: () =>
@@ -91,7 +91,7 @@ const api = {
   applyMixPreset: (idOrIndex: string | number) => app.applyMixPresetById(idOrIndex),
   autoMixComplex: () => app.autoMixComplex(),
   exportRecipe: () => app.exportRecipe(),
-  applyRecipe: async (recipe: MolArtSceneRecipe | string) => {
+  applyRecipe: async (recipe: MolZooSceneRecipe | string) => {
     const parsed = typeof recipe === 'string' ? parseSceneRecipe(recipe) : recipe;
     await app.applySceneRecipe(parsed);
     return api.info();
@@ -191,4 +191,5 @@ const api = {
   },
   ready: () => !!app.molecule,
 };
-(window as unknown as { molart: typeof api }).molart = api;
+(window as unknown as { molzoo: typeof api; molart: typeof api }).molzoo = api;
+(window as unknown as { molzoo: typeof api; molart: typeof api }).molart = api;

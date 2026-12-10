@@ -1,12 +1,12 @@
 {
-  "name": "molart",
+  "name": "molzoo",
   "version": "0.1.0",
-  "description": "Artist-inspired 3D WebGL2 visualization for small molecules, natural products, proteins, DNA/RNA, and mixed-style biomolecular complexes across 47 styles with immutable atomic coordinates.",
+  "description": "MolZoo: artist-inspired 3D WebGL2 molecular zoo and studio for small molecules, natural products, proteins, DNA/RNA, and mixed-style biomolecular complexes across 47 styles with immutable atomic coordinates.",
   "license": "MIT",
   "private": true,
   "type": "module",
   "bin": {
-    "molart": "cli/molart.mjs"
+    "molzoo": "cli/molzoo.mjs"
   },
   "scripts": {
     "dev": "vite",

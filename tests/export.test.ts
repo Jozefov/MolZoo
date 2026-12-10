@@ -71,7 +71,7 @@ describe('Design-tool exports (300-DPI PNG, layered Photoshop PSD, Illustrator S
       dpi: 300,
       background: '#ffffff',
       title: 'DNA Structures Zoo',
-      subtitle: '14 specimens · MolArt 300 DPI',
+      subtitle: '14 specimens · MolZoo 300 DPI',
       layers: [
         {
           id: 'dna-nanopore',

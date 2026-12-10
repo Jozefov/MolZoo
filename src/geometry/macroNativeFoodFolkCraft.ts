@@ -33,7 +33,7 @@ export function hash1(n: number): number {
   return (x >>> 0) / 4294967296;
 }
 
-/** Lightweight mutable MeshData builder with exact MolArt shader attribute layout. */
+/** Lightweight mutable MeshData builder with exact MolZoo shader attribute layout. */
 export class MacroMeshBuilder {
   P: number[] = [];
   N: number[] = [];

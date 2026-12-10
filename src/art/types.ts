@@ -17,6 +17,7 @@ import type { DimSumOptions } from '../geometry/dimsumMesh';
 import type { SpaghettiOptions } from '../geometry/spaghettiMesh';
 import type { ChildrenOptions } from '../geometry/childrenMesh';
 import type { ChristmasOptions, HalloweenOptions, ValentineOptions, EasterOptions } from '../geometry/holidayMesh';
+import type { ClayOptions } from '../geometry/clayMesh';
 import type { PainterArtKind } from '../geometry/painterArtMesh';
 
 /** Ink (contour) parameters consumed by the shared screen-space composite pass. Widths are in
@@ -40,7 +41,7 @@ export interface InkParams {
   dissolveWidth: number;
 }
 
-export type MeshKind = 'smooth' | 'faceted' | 'melted' | 'splatter' | 'surface' | 'abstract' | 'fur' | 'coral' | 'origami' | 'wood' | 'balloon' | 'terrarium' | 'botanical' | 'ice' | 'slovakfolk' | 'cicmany' | 'kompot' | 'borneo' | 'dimsum' | 'spaghetti' | 'children' | 'christmas' | 'halloween' | 'valentine' | 'easter';
+export type MeshKind = 'smooth' | 'faceted' | 'melted' | 'splatter' | 'surface' | 'abstract' | 'fur' | 'coral' | 'origami' | 'wood' | 'balloon' | 'terrarium' | 'botanical' | 'ice' | 'slovakfolk' | 'cicmany' | 'kompot' | 'borneo' | 'dimsum' | 'spaghetti' | 'children' | 'christmas' | 'halloween' | 'valentine' | 'easter' | 'clay';
 
 export interface PaletteConfig {
   /** Default two sRGB colours (0..1) passed to `uColA` and `uColB`. */
@@ -103,6 +104,8 @@ export interface ArtStyle {
   valentine?: ValentineOptions;
   /** Spring Easter 3D willow wicker, painted pastel Easter eggs, daisies & plush bunny ears (for `mesh: 'easter'`). */
   easter?: EasterOptions;
+  /** Hand-sculpted modeling clay coils, medallions & real 3D human thumbprint scoops (for `mesh: 'clay'`). */
+  clay?: ClayOptions;
   /** Fine-art 3D appended sculpture elements activated in `Auto` mode (Dalí watches, Van Gogh starry swirls, Hokusai waves, etc.). */
   painterArt?: PainterArtKind;
   /** Force crisp flat per-triangle normals + facet IDs (e.g. Crystal, Origami). */
@@ -160,6 +163,7 @@ export interface ArtStyle {
     halloween?: HalloweenOptions;
     valentine?: ValentineOptions;
     easter?: EasterOptions;
+    clay?: ClayOptions;
     surface?: import('../geometry/surface').SurfaceOptions;
     faceted?: boolean;
     stretch?: number;

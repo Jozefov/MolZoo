@@ -1,25 +1,25 @@
-# MolArt API, CLI & Scene Recipe Reference
+# MolZoo API, CLI & Scene Recipe Reference
 
-MolArt exposes four clean interfaces designed for both interactive human workflows and automated AI agent pipelines:
+MolZoo exposes four clean interfaces designed for both interactive human workflows and automated AI agent pipelines:
 
-1. **CLI (`cli/molart.mjs`)** for headless WebGL2 rendering, inspection, and batch figure generation.
-2. **Browser JavaScript API (`window.molart`)** for scripting, Playwright automation, and agent control.
+1. **CLI (`cli/molzoo.mjs`)** for headless WebGL2 rendering, inspection, and batch figure generation.
+2. **Browser JavaScript API (`window.molzoo`)** for scripting, Playwright automation, and agent control (with `window.molart` preserved as a compatibility alias).
 3. **URL Deep-Links** for instant bookmarkable views into any Zoo or Studio scene.
-4. **Scene Recipes (`.molart.json`)** for reproducible multi-chain biomolecular figures.
+4. **Scene Recipes (`.molzoo.json`)** for reproducible multi-chain biomolecular figures.
 
 ---
 
-## 1. Command-Line Interface (`cli/molart.mjs`)
+## 1. Command-Line Interface (`cli/molzoo.mjs`)
 
 ### Subcommands
 
 | Command | Purpose |
 | :--- | :--- |
-| `molart styles [--json]` | List all 47 styles (`id`, `label`, `group`, `deformable`, `hasPalette`, `hasArt`, `technique`). |
-| `molart samples [--json]` | List all bundled small-molecule (`--sample`) and biomolecular (`--bio`) examples with their mix presets. |
-| `molart inspect <source> [--assembly]` | Print JSON metadata (modality, formula, heavy atoms, entities, chains, ligands, pockets, coordinate fingerprint). |
-| `molart render <source> [flags]` | Render a PNG (up to 4K+) and print JSON metadata including output path, entity count, fingerprint, and camera. |
-| `molart gallery <source> [flags]` | Render the same camera viewpoint across multiple styles into `--output-dir`. |
+| `molzoo styles [--json]` | List all 47 styles (`id`, `label`, `group`, `deformable`, `hasPalette`, `hasArt`, `technique`). |
+| `molzoo samples [--json]` | List all bundled small-molecule (`--sample`) and biomolecular (`--bio`) examples with their mix presets. |
+| `molzoo inspect <source> [--assembly]` | Print JSON metadata (modality, formula, heavy atoms, entities, chains, ligands, pockets, coordinate fingerprint). |
+| `molzoo render <source> [flags]` | Render a PNG (up to 4K+) and print JSON metadata including output path, entity count, fingerprint, and camera. |
+| `molzoo gallery <source> [flags]` | Render the same camera viewpoint across multiple styles into `--output-dir`. |
 
 ### Structure Sources (`<source>`)
 
@@ -31,7 +31,7 @@ Provide exactly one source:
 - `--alphafold <uniprot>`: Live fetch from AlphaFold DB v6 (automatically populates per-residue pLDDT confidence).
 - `--pubchem <query>`: Live lookup by compound name, PubChem CID, InChIKey, or SMILES.
 - `--np <query>`: Live lookup across natural-product sources (ChEMBL, NPAtlas, PubChem).
-- `--recipe <file.molart.json>`: Load a full saved MolArt Scene Recipe (structure, styles, per-chain overrides, and camera).
+- `--recipe <file.molzoo.json>`: Load a full saved MolZoo Scene Recipe (structure, styles, per-chain overrides, and camera).
 
 ### Render Flags
 
@@ -56,60 +56,60 @@ Provide exactly one source:
 
 ---
 
-## 2. Browser Automation API (`window.molart`)
+## 2. Browser Automation API (`window.molzoo`)
 
-When running MolArt in a browser or Playwright session, `window.molart` exposes the full application state and renderer controls.
+When running MolZoo in a browser or Playwright session, `window.molzoo` exposes the full application state and renderer controls (`window.molart` is kept as an alias).
 
 ### Discovery & Inspection
 
-- `window.molart.version`: Renderer version string.
-- `window.molart.ready()`: Returns `true` once a structure is loaded.
-- `window.molart.styles()`: Returns array of `{ id, label, group, deformable, hasPalette, hasArt, technique }`.
-- `window.molart.samples()`: Returns `{ smallMolecules: [...], bio: [...] }` with all bundled specimens and complex mix presets.
-- `window.molart.info()`: Returns active structure summary (`id`, `formula`, `molecularWeight`, `atoms`, `heavyAtoms`, `bonds`, `rings`, `components`, `modality`, `entities`, `fingerprint`, `notes`).
-- `window.molart.entities()`: Returns live per-entity state (`{ id, kind, chainId, label, residues, heavyAtoms, visible, style, colorScheme }[]`).
-- `window.molart.fingerprint()`: Returns deterministic SHA-style coordinate fingerprint proving coordinates were never mutated.
+- `window.molzoo.version`: Renderer version string.
+- `window.molzoo.ready()`: Returns `true` once a structure is loaded.
+- `window.molzoo.styles()`: Returns array of `{ id, label, group, deformable, hasPalette, hasArt, technique }`.
+- `window.molzoo.samples()`: Returns `{ smallMolecules: [...], bio: [...] }` with all bundled specimens and complex mix presets.
+- `window.molzoo.info()`: Returns active structure summary (`id`, `formula`, `molecularWeight`, `atoms`, `heavyAtoms`, `bonds`, `rings`, `components`, `modality`, `entities`, `fingerprint`, `notes`).
+- `window.molzoo.entities()`: Returns live per-entity state (`{ id, kind, chainId, label, residues, heavyAtoms, visible, style, colorScheme }[]`).
+- `window.molzoo.fingerprint()`: Returns deterministic SHA-style coordinate fingerprint proving coordinates were never mutated.
 
 ### Loading Structures
 
-- `await window.molart.loadSample(id)`: Load bundled small molecule (`'paclitaxel'`, `'artemisinin'`, etc.).
-- `await window.molart.loadBioSample(id)`: Load bundled biomolecule (`'1tim'`, `'1bna'`, `'1dcg'`, `'1ehz'`, `'2oeu'`, `'1hsg'`, `'4oo8'`, `'af-p53'`, etc.).
-- `await window.molart.loadText(text, fileName)`: Parse and mount raw structure text (`.sdf`, `.mol`, `.mol2`, `.xyz`, `.pdb`, `.cif`).
-- `await window.molart.fetchPubChem(query)`: Fetch 3D conformer from PubChem by name, CID, InChIKey, or SMILES.
-- `await window.molart.fetchNaturalProduct(query)`: Search natural products and fetch 3D coordinates.
-- `await window.molart.fetchRCSB(pdbId, bioAssembly = false)`: Fetch mmCIF from RCSB PDB.
-- `await window.molart.fetchAlphaFold(uniprotId)`: Fetch AlphaFold DB v6 structure with pLDDT confidence.
-- `await window.molart.switchModality(mod)`: Switch active Studio modality (`'small-molecule' | 'protein' | 'nucleic' | 'complex'`).
+- `await window.molzoo.loadSample(id)`: Load bundled small molecule (`'paclitaxel'`, `'artemisinin'`, etc.).
+- `await window.molzoo.loadBioSample(id)`: Load bundled biomolecule (`'1tim'`, `'1bna'`, `'1dcg'`, `'1ehz'`, `'2oeu'`, `'1hsg'`, `'4oo8'`, `'af-p53'`, etc.).
+- `await window.molzoo.loadText(text, fileName)`: Parse and mount raw structure text (`.sdf`, `.mol`, `.mol2`, `.xyz`, `.pdb`, `.cif`).
+- `await window.molzoo.fetchPubChem(query)`: Fetch 3D conformer from PubChem by name, CID, InChIKey, or SMILES.
+- `await window.molzoo.fetchNaturalProduct(query)`: Search natural products and fetch 3D coordinates.
+- `await window.molzoo.fetchRCSB(pdbId, bioAssembly = false)`: Fetch mmCIF from RCSB PDB.
+- `await window.molzoo.fetchAlphaFold(uniprotId)`: Fetch AlphaFold DB v6 structure with pLDDT confidence.
+- `await window.molzoo.switchModality(mod)`: Switch active Studio modality (`'small-molecule' | 'protein' | 'nucleic' | 'complex'`).
 
 ### Styling, Mixing & Scene Recipes
 
-- `window.molart.setStyle(styleId)`: Set global style.
-- `window.molart.setRepresentation(rep)`: Set representation (`'auto' | 'ribbon' | 'surface' | 'flow' | 'blob' | 'ball-stick' | 'sticks' | 'spacefill'`).
-- `window.molart.setColorScheme(scheme)`: Set macromolecule color scheme (`'style' | 'ss' | 'chain' | 'plddt' | 'hydrophobicity' | 'rainbow' | 'base'`).
-- `window.molart.setEntityStyle(entityIdOrPrefix, styleId, opts?)`: Style or hide one or more entities by exact ID or prefix (`'A'`, `'MK1'`, `'POCKET'`, `'759'`). `opts`: `{ visible?, rep?, colorScheme?, colors? }`. Returns matched entity IDs.
-- `window.molart.applyMixPreset(presetIdOrIndex)`: Apply a curated complex mix preset on the active biomolecule.
-- `window.molart.autoMixComplex()`: Automatically assign contrasting tactile materials to each chain, ligand, pocket, and ion.
-- `window.molart.setColors(hexA, hexB)` / `setColors(null)`: Set or reset palette colors.
-- `window.molart.setArtMode(on)`, `setDeform(0..1)`, `setSeed(n)`, `setShowHydrogens(on)`, `setFaces(on)`, `setAsciiAmount(0..1)`.
-- `window.molart.setLights(lights | null)`: Configure up to 4 directional sunlights (`{ x, y, color }[]`).
-- `window.molart.exportRecipe()`: Return a `.molart.json` Scene Recipe object.
-- `await window.molart.applyRecipe(recipeOrJsonString)`: Restore a Scene Recipe completely.
+- `window.molzoo.setStyle(styleId)`: Set global style.
+- `window.molzoo.setRepresentation(rep)`: Set representation (`'auto' | 'ribbon' | 'surface' | 'flow' | 'blob' | 'ball-stick' | 'sticks' | 'spacefill'`).
+- `window.molzoo.setColorScheme(scheme)`: Set macromolecule color scheme (`'style' | 'ss' | 'chain' | 'plddt' | 'hydrophobicity' | 'rainbow' | 'base'`).
+- `window.molzoo.setEntityStyle(entityIdOrPrefix, styleId, opts?)`: Style or hide one or more entities by exact ID or prefix (`'A'`, `'MK1'`, `'POCKET'`, `'759'`). `opts`: `{ visible?, rep?, colorScheme?, colors? }`. Returns matched entity IDs.
+- `window.molzoo.applyMixPreset(presetIdOrIndex)`: Apply a curated complex mix preset on the active biomolecule.
+- `window.molzoo.autoMixComplex()`: Automatically assign contrasting tactile materials to each chain, ligand, pocket, and ion.
+- `window.molzoo.setColors(hexA, hexB)` / `setColors(null)`: Set or reset palette colors.
+- `window.molzoo.setArtMode(on)`, `setDeform(0..1)`, `setSeed(n)`, `setShowHydrogens(on)`, `setFaces(on)`, `setAsciiAmount(0..1)`.
+- `window.molzoo.setLights(lights | null)`: Configure up to 4 directional sunlights (`{ x, y, color }[]`).
+- `window.molzoo.exportRecipe()`: Return a `.molzoo.json` Scene Recipe object.
+- `await window.molzoo.applyRecipe(recipeOrJsonString)`: Restore a Scene Recipe completely.
 
 ### Camera & Rendering
 
-- `window.molart.getCamera()` / `setCamera({ position, target, up })` / `resetCamera()`
-- `window.molart.frameComponents(entityIds)`: Frame camera tightly around specific chains/entities.
-- `await window.molart.exportPNGBase64(width, height, { transparent?: boolean })`: Render high-resolution PNG and return base64.
-- `window.molart.exportStats(width, height, transparent?)`: Fast pixel diagnostics (`corners`, `minAlpha`, `nonWhiteFraction`, `hash`).
+- `window.molzoo.getCamera()` / `setCamera({ position, target, up })` / `resetCamera()`
+- `window.molzoo.frameComponents(entityIds)`: Frame camera tightly around specific chains/entities.
+- `await window.molzoo.exportPNGBase64(width, height, { transparent?: boolean })`: Render high-resolution PNG and return base64.
+- `window.molzoo.exportStats(width, height, transparent?)`: Fast pixel diagnostics (`corners`, `minAlpha`, `nonWhiteFraction`, `hash`).
 
 ### Molecular Zoo Controls
 
-- `await window.molart.openZoo(zooKey?)`: Open the interactive Zoo (`'all' | 'small-molecule' | 'protein' | 'dna' | 'rna' | 'complex'`).
-- `await window.molart.switchZoo(zooKey)`: Switch to another modality Zoo deck instantaneously.
-- `window.molart.closeZoo()`: Return to the 3D Studio.
-- `window.molart.setZooLayout('orbit' | 'circle')`: Toggle between 3D spherical Orbit and single-layer Circle grid.
-- `window.molart.setZooLabels(on)`: Toggle specimen captions.
-- `window.molart.zooInfo()`: Return `{ open, activeZoo, count, items }`.
+- `await window.molzoo.openZoo(zooKey?)`: Open the interactive Zoo (`'all' | 'small-molecule' | 'protein' | 'dna' | 'rna' | 'complex'`).
+- `await window.molzoo.switchZoo(zooKey)`: Switch to another modality Zoo deck instantaneously.
+- `window.molzoo.closeZoo()`: Return to the 3D Studio.
+- `window.molzoo.setZooLayout('orbit' | 'circle')`: Toggle between 3D spherical Orbit and single-layer Circle grid.
+- `window.molzoo.setZooLabels(on)`: Toggle specimen captions.
+- `window.molzoo.zooInfo()`: Return `{ open, activeZoo, count, items }`.
 
 ---
 
@@ -132,13 +132,13 @@ When running MolArt in a browser or Playwright session, `window.molart` exposes 
 
 ---
 
-## 4. Scene Recipe Format (`.molart.json`)
+## 4. Scene Recipe Format (`.molzoo.json`)
 
-Scene recipes capture the exact structure source, global rendering parameters, per-entity overrides, and camera pose in a compact portable JSON file. Drop any `.molart.json` onto the Studio canvas or pass it via `molart render --recipe file.molart.json`.
+Scene recipes capture the exact structure source, global rendering parameters, per-entity overrides, and camera pose in a compact portable JSON file. Drop any `.molzoo.json` (or legacy `.molart.json`) onto the Studio canvas or pass it via `molzoo render --recipe file.molzoo.json`.
 
 ```json
 {
-  "format": "molart-scene",
+  "format": "molzoo-scene",
   "version": 1,
   "name": "HIV-1 Protease + Indinavir",
   "modality": "complex",

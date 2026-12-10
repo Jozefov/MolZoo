@@ -35,7 +35,7 @@ try {
   // 1. Default landing Zoo
   await openApp(page, server.url, '');
   await page.waitForTimeout(500);
-  const landing = await page.evaluate(() => window.molart.zooInfo());
+  const landing = await page.evaluate(() => window.molzoo.zooInfo());
   if (!landing.open || landing.activeZoo !== 'small-molecule' || landing.count !== 16) {
     throw new Error(`Unexpected landing Zoo state: ${JSON.stringify(landing)}`);
   }
@@ -43,22 +43,22 @@ try {
   // 2. All 6 Zoos + Circle layout
   const expectedCounts = { 'small-molecule': 16, protein: 14, dna: 14, rna: 14, complex: 14, all: 24 };
   for (const [key, expected] of Object.entries(expectedCounts)) {
-    await page.evaluate(async ([k]) => { await window.molart.switchZoo(k); }, [key]);
+    await page.evaluate(async ([k]) => { await window.molzoo.switchZoo(k); }, [key]);
     await page.waitForTimeout(300);
-    const z = await page.evaluate(() => window.molart.zooInfo());
+    const z = await page.evaluate(() => window.molzoo.zooInfo());
     if (z.count !== expected) throw new Error(`Zoo ${key}: expected ${expected}, got ${z.count}`);
   }
-  await page.evaluate(() => window.molart.setZooLayout('circle'));
+  await page.evaluate(() => window.molzoo.setZooLayout('circle'));
   await page.waitForTimeout(200);
 
   // 3. Studio across all 4 modalities + color swatches + 47 styles
-  await page.evaluate(() => window.molart.closeZoo());
+  await page.evaluate(() => window.molzoo.closeZoo());
   await page.waitForTimeout(250);
   const api = await page.evaluate(() => ({
-    styles: window.molart.styles().length,
-    groups: [...new Set(window.molart.styles().map((s) => s.group))].length,
-    small: window.molart.samples().smallMolecules.length,
-    bio: window.molart.samples().bio.length,
+    styles: window.molzoo.styles().length,
+    groups: [...new Set(window.molzoo.styles().map((s) => s.group))].length,
+    small: window.molzoo.samples().smallMolecules.length,
+    bio: window.molzoo.samples().bio.length,
   }));
   if (api.styles !== 47 || api.groups !== 8) {
     throw new Error(`Expected 47 styles across 8 groups, got ${JSON.stringify(api)}`);
@@ -71,8 +71,8 @@ try {
     ['complex', null],
   ]) {
     await page.evaluate(async ([m, st]) => {
-      await window.molart.switchModality(m);
-      if (st) window.molart.setStyle(st);
+      await window.molzoo.switchModality(m);
+      if (st) window.molzoo.setStyle(st);
     }, [mod, testStyle]);
     await page.waitForTimeout(350);
     const check = await page.evaluate(async () => {
@@ -80,8 +80,8 @@ try {
         const s = getComputedStyle(el);
         return s.display !== 'none' && el.offsetParent !== null;
       }).length;
-      const stats = window.molart.exportStats(320, 320, false);
-      return { modality: window.molart.info()?.modality, swatches, nonWhite: stats.nonWhiteFraction };
+      const stats = window.molzoo.exportStats(320, 320, false);
+      return { modality: window.molzoo.info()?.modality, swatches, nonWhite: stats.nonWhiteFraction };
     });
     if (check.modality !== mod) throw new Error(`Expected modality ${mod}, got ${check.modality}`);
     if (check.swatches < 2) throw new Error(`Expected visible color swatches on ${mod}, got ${check.swatches}`);

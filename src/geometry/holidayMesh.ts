@@ -196,7 +196,10 @@ export function addSmoothTube(
   b.recomputeNormals(vStart, totalRings * stride, triStart, totalRings, stride);
 }
 
-/** Crisp faceted 3D 5-pointed Golden Bethlehem Star centered at `ctr` in plane `(uAx, vAx)` with depth along `wAx`. */
+/**
+ * Architectural 3D 8-Pointed Beveled Moravian / Bethlehem Champagne-Gold Star (`ss = 3`):
+ * 4 tall crisp beveled cardinal rays + 4 secondary diagonal faceted rays + raised star jewel core!
+ */
 export function addStar3D(
   b: MacroMeshBuilder,
   ctr: V3,
@@ -208,25 +211,35 @@ export function addStar3D(
   entIdx: number,
 ): void {
   const pid = b.nextPiece();
-  const innerR = R * 0.43;
-  const depth = R * 0.28;
+  const depth = R * 0.34;
   const frontApex = vAdd(ctr, vMul(wAx, depth));
   const backApex = vAdd(ctr, vMul(wAx, -depth));
+
+  // 8-pointed Moravian star profile: alternating tall cardinal spikes (1.0), short valley (0.28), diagonal spikes (0.68), short valley (0.28)!
   const ring: V3[] = [];
-  for (let i = 0; i < 10; i++) {
-    const ang = Math.PI * 0.5 + (i / 10) * Math.PI * 2;
-    const rad = i % 2 === 0 ? R : innerR;
+  const N = 16;
+  for (let i = 0; i < N; i++) {
+    const ang = Math.PI * 0.5 + (i / N) * Math.PI * 2;
+    const rad = i % 4 === 0 ? R * 1.05 : i % 4 === 2 ? R * 0.68 : R * 0.27;
     ring.push(vAdd(ctr, vAdd(vMul(uAx, Math.cos(ang) * rad), vMul(vAx, Math.sin(ang) * rad))));
   }
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < N; i++) {
     const a = ring[i];
-    const c = ring[(i + 1) % 10];
-    pushFlatTri(b, frontApex, a, c, ss, pid, entIdx, 0.5, 0.5, [0.06, 0.8, 0, 0]);
-    pushFlatTri(b, backApex, c, a, ss, pid, entIdx, 0.5, 0.5, [0.12, 0.6, 0, 0]);
+    const c = ring[(i + 1) % N];
+    pushFlatTri(b, frontApex, a, c, ss, pid, entIdx, 0.5, 0.5, [0.05, 0.9, 0, 0]);
+    pushFlatTri(b, backApex, c, a, ss, pid, entIdx, 0.5, 0.5, [0.14, 0.6, 0, 0]);
   }
+  // Sculpted 3D forward & back jewel spike rays along +wAx / -wAx + golden mount collar at base!
+  b.addSphere(ctr, R * 0.24, 10, 14, ss, b.nextPiece(), entIdx);
+  const collarBase = vAdd(ctr, vMul(vAx, -R * 0.96));
+  const collarTop = vAdd(ctr, vMul(vAx, -R * 0.42));
+  addSmoothTube(b, [collarBase, collarTop], (f) => R * (0.14 - 0.04 * f), 10, ss, b.nextPiece(), entIdx);
 }
 
-/** Hand-blown glossy glass Christmas bauble (`ss = 1`) crowned with a golden cap & hanging ring (`ss = 3`). */
+/**
+ * Heirloom Hand-Blown Jewel-Glass Christmas Bauble (`ss = 1`) — alternates smooth mirror spheres
+ * and 12-fluted vintage teardrop ornaments crowned with a scalloped gold cap & hanging eyelet (`ss = 3`)!
+ */
 export function addBauble3D(
   b: MacroMeshBuilder,
   ctr: V3,
@@ -237,39 +250,59 @@ export function addBauble3D(
 ): void {
   const [uAx, vAx, wAx] = basisFromDir(upHint);
   const pid = b.nextPiece();
+  const isFluted = colorSlot > 0.35 && colorSlot < 0.72;
   const prof: [number, number, number, number][] = [];
-  const rings = 10;
+  const rings = 16;
   for (let i = 0; i <= rings; i++) {
     const theta = (i / rings) * Math.PI;
-    const r = Math.max(0.008, Math.sin(theta) * R);
-    const z = -Math.cos(theta) * R;
-    const ao = 0.08 + 0.16 * Math.abs(Math.cos(theta));
+    const s = Math.sin(theta);
+    const c = Math.cos(theta);
+    // Vintage onion/teardrop silhouette for fluted baubles, classic sphere for smooth baubles
+    const r = isFluted
+      ? Math.max(0.01, Math.pow(s, 0.88) * R * (1.0 + 0.10 * Math.sin(theta * 2.0)))
+      : Math.max(0.008, s * R);
+    const z = isFluted ? -c * R * 1.14 : -c * R;
+    const ao = 0.06 + 0.14 * Math.abs(c);
     prof.push([r, z, ao, colorSlot]);
   }
-  b.addLathe(ctr, uAx, vAx, wAx, prof, 14, 1, pid, entIdx, [0.5, 0.5, 0.5, 0], undefined, (_ang, pf) => [
-    0.08 + 0.14 * Math.abs(pf - 0.5) * 2,
-    pf,
-    0,
-    colorSlot,
-  ]);
-  // Stamp `across = colorSlot` cleanly on bauble vertices so shader picks ruby/emerald/gold/cobalt!
-  const vEnd = b.SU.length / 4;
-  const vCount = (rings + 1) * 15;
-  for (let i = Math.max(0, vEnd - vCount); i < vEnd; i++) {
+  const segs = 24;
+  const vStart = b.P.length / 3;
+  b.addLathe(
+    ctr, uAx, vAx, wAx, prof, segs, 1, pid, entIdx, [0.5, 0.5, 0.5, 0],
+    isFluted ? (ang, pf) => 0.95 + 0.09 * Math.sin(pf * Math.PI) * Math.abs(Math.cos(ang * 6.0)) : undefined,
+    (ang, pf) => [
+      0.06 + 0.12 * Math.abs(pf - 0.5) * 2 + (isFluted ? 0.16 * (1 - Math.abs(Math.cos(ang * 6.0))) : 0),
+      pf,
+      0,
+      colorSlot,
+    ],
+  );
+  for (let i = vStart; i < b.P.length / 3; i++) {
     b.SU[4 * i + 2] = colorSlot;
   }
 
-  // Brushed gold crown cap (`ss = 3`) on top of the bauble
+  // Scalloped fluted antique-brass ornament crown cap + delicate hanging eyelet (`ss = 3`)
+  const topZ = isFluted ? R * 1.10 : R * 0.94;
   const capProf: [number, number, number, number][] = [
-    [R * 0.30, R * 0.86, 0.18, 0],
-    [R * 0.32, R * 1.14, 0.10, 0],
-    [R * 0.22, R * 1.22, 0.08, 0],
-    [0.01, R * 1.24, 0.08, 0],
+    [R * 0.32, topZ - R * 0.10, 0.18, 0],
+    [R * 0.35, topZ + R * 0.04, 0.10, 0],
+    [R * 0.28, topZ + R * 0.22, 0.08, 0],
+    [R * 0.18, topZ + R * 0.28, 0.06, 0],
+    [0.01, topZ + R * 0.30, 0.06, 0],
   ];
-  b.addLathe(ctr, uAx, vAx, wAx, capProf, 10, 3, b.nextPiece(), entIdx);
+  b.addLathe(ctr, uAx, vAx, wAx, capProf, 14, 3, b.nextPiece(), entIdx, [0.5, 0.5, 0.5, 0], (ang) => 1 + 0.07 * Math.cos(ang * 8));
+
+  // Delicate golden hanging eyelet loop on top of the cap
+  const ringC = vAdd(ctr, vMul(wAx, topZ + R * 0.36));
+  const eyePts: V3[] = [];
+  for (let k = 0; k <= 12; k++) {
+    const a = (k / 12) * Math.PI * 2;
+    eyePts.push(vAdd(ringC, vAdd(vMul(uAx, Math.cos(a) * R * 0.14), vMul(wAx, Math.sin(a) * R * 0.14))));
+  }
+  addSmoothTube(b, eyePts, () => R * 0.035, 5, 3, b.nextPiece(), entIdx, { cap: false });
 }
 
-/** Layered evergreen pine-needle tuft bristling outward (`ss = 0`). */
+/** Lush 3-Whorl Swept Norway Spruce Bough Spray (`ss = 0`, 18 overlapping soft evergreen needles with frosted tips!). */
 export function addPineTuft3D(
   b: MacroMeshBuilder,
   origin: V3,
@@ -281,32 +314,45 @@ export function addPineTuft3D(
 ): void {
   const [uAx, vAx, wAx] = basisFromDir(dir, outHint);
   const pid = b.nextPiece();
-  const blades = 5;
-  for (let k = 0; k < blades; k++) {
-    const ang = (k / blades) * Math.PI * 2 + hash1(k * 23 + seed) * 0.5;
-    const radial = vAdd(vMul(uAx, Math.cos(ang)), vMul(vAx, Math.sin(ang)));
-    const bladeDir = vNorm(vAdd(vMul(wAx, 0.55), vMul(radial, 0.85)));
-    const side = vNorm(vCross(bladeDir, wAx));
-    const L = len * (0.78 + 0.36 * hash1(k * 41 + seed));
-    const hw = L * 0.17;
-    const p0 = vAdd(origin, vMul(side, -hw));
-    const p1 = vAdd(origin, vMul(side, hw));
-    const mid = vAdd(origin, vMul(bladeDir, L * 0.55));
-    const tip = vAdd(origin, vMul(bladeDir, L));
-    const p2 = vAdd(mid, vMul(side, -hw * 0.65));
-    const p3 = vAdd(mid, vMul(side, hw * 0.65));
-    const n = vNorm(vCross(vSub(p1, p0), vSub(tip, p0)));
-    const base = b.P.length / 3;
-    b.pushV(p0, n, bladeDir, 0, 0.0, 0, pid, entIdx, 1, [0.35, 0.0, 0, 0]);
-    b.pushV(p1, n, bladeDir, 0, 0.0, 1, pid, entIdx, 1, [0.35, 0.0, 0, 0]);
-    b.pushV(p2, n, bladeDir, 0, 0.55, 0, pid, entIdx, 1, [0.18, 0.55, 0, 0]);
-    b.pushV(p3, n, bladeDir, 0, 0.55, 1, pid, entIdx, 1, [0.18, 0.55, 0, 0]);
-    b.pushV(tip, n, bladeDir, 0, 1.0, 0.5, pid, entIdx, 1, [0.06, 1.0, 0, 0]);
-    b.IDX.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4);
+  // 3 staggered forward-swept whorls of fuller spruce needles (lush natural evergreen bough, zero sparse barbed wire!)
+  for (let whorl = 0; whorl < 3; whorl++) {
+    const blades = 6;
+    const fwdBias = whorl === 0 ? 0.80 : whorl === 1 ? 0.66 : 0.54;
+    const radBias = Math.sqrt(Math.max(0.05, 1.0 - fwdBias * fwdBias));
+    const wShift = vMul(wAx, (whorl - 1) * len * 0.22);
+    for (let k = 0; k < blades; k++) {
+      const ang = ((k + whorl * 0.37) / blades) * Math.PI * 2 + (hash1(k * 23 + whorl * 17 + seed) - 0.5) * 0.30;
+      const radial = vAdd(vMul(uAx, Math.cos(ang)), vMul(vAx, Math.sin(ang)));
+      const bladeDir = vNorm(vAdd(vMul(wAx, fwdBias), vMul(radial, radBias)));
+      const side = vNorm(vCross(bladeDir, wAx));
+      const L = len * (0.76 + 0.32 * hash1(k * 41 + whorl * 11 + seed));
+      const hw = L * 0.16;
+      const baseP = vAdd(origin, wShift);
+      const p0 = vAdd(baseP, vMul(side, -hw * 0.72));
+      const p1 = vAdd(baseP, vMul(side, hw * 0.72));
+      // Graceful forward-arching natural spruce needle
+      const mid = vAdd(baseP, vAdd(vMul(bladeDir, L * 0.55), vMul(wAx, L * 0.08)));
+      const tip = vAdd(baseP, vAdd(vMul(bladeDir, L * 0.94), vMul(wAx, L * 0.22)));
+      const p2 = vAdd(mid, vMul(side, -hw * 0.88));
+      const p3 = vAdd(mid, vMul(side, hw * 0.88));
+      const n = vNorm(vAdd(vMul(radial, 0.72), vMul(wAx, 0.68)));
+      const base = b.P.length / 3;
+      b.pushV(p0, n, bladeDir, 0, 0.0, 0, pid, entIdx, 1, [0.36, 0.0, 0, 0]);
+      b.pushV(p1, n, bladeDir, 0, 0.0, 1, pid, entIdx, 1, [0.36, 0.0, 0, 0]);
+      b.pushV(p2, n, bladeDir, 0, 0.55, 0, pid, entIdx, 1, [0.14, 0.55, 0, 0]);
+      b.pushV(p3, n, bladeDir, 0, 0.55, 1, pid, entIdx, 1, [0.14, 0.55, 0, 0]);
+      b.pushV(tip, n, bladeDir, 0, 1.0, 0.5, pid, entIdx, 1, [0.03, 1.0, 0, 0]);
+      b.IDX.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4);
+      b.IDX.push(base, base + 2, base + 1, base + 1, base + 2, base + 3, base + 2, base + 4, base + 3);
+    }
   }
 }
 
-/** Sculpted 3D holiday ribbon bow (silky 14-sided looped ears + plush knot + graceful flowing tails). */
+/**
+ * Luxury Pleated 3D Holiday Velvet Bow (wide pinched ribbon ears with soft fabric flare,
+ * gathered satin center knot, and graceful flowing swallowtail ribbons; single-pass front normal
+ * computation followed by clean back faces so normals never cancel out!).
+ */
 export function addRibbonBow3D(
   b: MacroMeshBuilder,
   ctr: V3,
@@ -318,40 +364,302 @@ export function addRibbonBow3D(
   entIdx: number,
 ): void {
   const pid = b.nextPiece();
-  // Central plush knot (smooth 10x14 sphere)
+  // Gathered plush center knot pillow
   const kv0 = b.P.length / 3;
-  b.addSphere(ctr, scale * 0.25, 10, 14, ss, pid, entIdx);
-  for (let v = kv0; v < b.P.length / 3; v++) b.SU[4 * v + 2] = 0.62;
-  // Left & right sculpted satin ribbon loops
+  b.addSphere(vAdd(ctr, vMul(wAx, scale * 0.07)), scale * 0.22, 10, 14, ss, pid, entIdx);
+  for (let v = kv0; v < b.P.length / 3; v++) b.SU[4 * v + 2] = 0.5;
+
+  // Wide flared pleated satin-velvet bow loops (pinched narrow at knot, billowing wide at outer ear!)
   for (const sgn of [-1, 1]) {
-    const loopPts: V3[] = [];
-    for (let k = 0; k <= 16; k++) {
-      const f = k / 16;
-      const ang = f * Math.PI * 2;
-      const lx = sgn * (0.54 - 0.46 * Math.cos(ang)) * scale;
-      const ly = Math.sin(ang) * 0.36 * scale + 0.10 * scale;
-      const lz = Math.sin(ang * 0.5) * 0.18 * scale;
-      loopPts.push(vAdd(ctr, vAdd(vMul(uAx, lx), vAdd(vMul(vAx, ly), vMul(wAx, lz)))));
+    const NU = 18;
+    const NV = 6;
+    const vStart = b.P.length / 3;
+    const triStart = b.IDX.length;
+    const grid: number[][] = [];
+    for (let iu = 0; iu <= NU; iu++) {
+      const f = iu / NU;
+      const ang = f * Math.PI;
+      const sinA = Math.sin(ang);
+      const lx = sgn * sinA * (0.98 + 0.14 * Math.sin(ang * 2)) * scale;
+      const ly = Math.sin(ang * 2.0) * 0.24 * scale + 0.06 * scale;
+      const lz = sinA * 0.22 * scale * (0.35 + 0.65 * Math.cos(ang));
+      const ribHalfH = scale * (0.14 + 0.26 * Math.pow(sinA, 0.75));
+      const row: number[] = [];
+      for (let iv = 0; iv <= NV; iv++) {
+        const vf = iv / NV;
+        const vOff = (vf - 0.5) * 2.0;
+        const archZ = (1.0 - vOff * vOff) * scale * 0.08 * sinA;
+        const pos = vAdd(
+          ctr,
+          vAdd(vMul(uAx, lx), vAdd(vMul(vAx, ly + vOff * ribHalfH), vMul(wAx, lz + archZ))),
+        );
+        row.push(b.pushV(pos, wAx, uAx, ss, f, vf, pid, entIdx, 1, [0.14 * (1 - sinA * 0.6), vf, f, vf]));
+      }
+      grid.push(row);
     }
-    addSmoothTube(b, loopPts, () => scale * 0.155, 14, ss, b.nextPiece(), entIdx, {
-      elliptical: [1.65, 0.36],
-      acrossFn: () => 0.62,
-      cap: false,
-    });
-    // Graceful trailing ribbon tail
-    const t0 = ctr;
-    const t1 = vAdd(ctr, vAdd(vMul(uAx, sgn * scale * 0.38), vMul(vAx, -scale * 0.52)));
-    const t2 = vAdd(ctr, vAdd(vMul(uAx, sgn * scale * 0.58), vAdd(vMul(vAx, -scale * 0.96), vMul(wAx, scale * 0.12))));
-    addSmoothTube(b, [t0, t1, t2], (f) => scale * (0.14 + 0.03 * f), 12, ss, b.nextPiece(), entIdx, {
-      elliptical: [1.6, 0.34],
-      acrossFn: () => 0.62,
-    });
+    // Push ONLY front winding first so recomputeNormals yields true smooth outward fabric normals!
+    for (let iu = 0; iu < NU; iu++) {
+      for (let iv = 0; iv < NV; iv++) {
+        const a = grid[iu][iv], b1 = grid[iu + 1][iv], c = grid[iu][iv + 1], d = grid[iu + 1][iv + 1];
+        if (sgn > 0) b.IDX.push(a, b1, c, b1, d, c);
+        else b.IDX.push(a, c, b1, b1, c, d);
+      }
+    }
+    b.recomputeNormals(vStart, b.P.length / 3 - vStart, triStart);
+    // Append back winding AFTER recomputeNormals (WebGL shader flips n for !gl_FrontFacing cleanly)
+    for (let iu = 0; iu < NU; iu++) {
+      for (let iv = 0; iv < NV; iv++) {
+        const a = grid[iu][iv], b1 = grid[iu + 1][iv], c = grid[iu][iv + 1], d = grid[iu + 1][iv + 1];
+        if (sgn > 0) b.IDX.push(a, c, b1, b1, c, d);
+        else b.IDX.push(a, b1, c, b1, d, c);
+      }
+    }
+
+    // Graceful flowing pleated ribbon tail with swallowtail V-notch!
+    const tStart = b.P.length / 3;
+    const tTri = b.IDX.length;
+    const tGrid: number[][] = [];
+    const TNU = 10, TNV = 4;
+    for (let iu = 0; iu <= TNU; iu++) {
+      const f = iu / TNU;
+      const tx = sgn * (0.14 + 0.56 * f + 0.08 * Math.sin(f * Math.PI)) * scale;
+      const ty = (-0.08 - 1.02 * f) * scale;
+      const tz = (-0.02 + 0.14 * Math.sin(f * Math.PI * 1.4)) * scale;
+      const tw = scale * (0.13 + 0.10 * f);
+      const row: number[] = [];
+      for (let iv = 0; iv <= TNV; iv++) {
+        const vf = iv / TNV;
+        const vOff = (vf - 0.5) * 2.0;
+        const notch = f > 0.85 ? (1.0 - Math.abs(vOff)) * 0.16 * scale * ((f - 0.85) / 0.15) : 0;
+        const pos = vAdd(
+          ctr,
+          vAdd(vMul(uAx, tx + vOff * tw * 0.85), vAdd(vMul(vAx, ty + notch - sgn * vOff * tw * 0.28), vMul(wAx, tz))),
+        );
+        row.push(b.pushV(pos, wAx, vAx, ss, f, vf, pid, entIdx, 1, [0.12 * (1 - f * 0.5), vf, f, vf]));
+      }
+      tGrid.push(row);
+    }
+    for (let iu = 0; iu < TNU; iu++) {
+      for (let iv = 0; iv < TNV; iv++) {
+        const a = tGrid[iu][iv], b1 = tGrid[iu + 1][iv], c = tGrid[iu][iv + 1], d = tGrid[iu + 1][iv + 1];
+        b.IDX.push(a, c, b1, b1, c, d);
+      }
+    }
+    b.recomputeNormals(tStart, b.P.length / 3 - tStart, tTri);
+    for (let iu = 0; iu < TNU; iu++) {
+      for (let iv = 0; iv < TNV; iv++) {
+        const a = tGrid[iu][iv], b1 = tGrid[iu + 1][iv], c = tGrid[iu][iv + 1], d = tGrid[iu + 1][iv + 1];
+        b.IDX.push(a, b1, c, b1, d, c);
+      }
+    }
   }
+}
+
+/**
+ * Sculpted Botanical Frosted Cedar Pinecone (`ss = 6`, `across = 0.85`):
+ * Tapered ovoid cedar core wrapped in 5 tight overlapping Fibonacci whorls of wide cupped woody scales
+ * with frosted winter-snow tips (zero spiky bug-leg artifacts!).
+ */
+export function addPinecone3D(
+  b: MacroMeshBuilder,
+  ctr: V3,
+  upDir: V3,
+  R: number,
+  entIdx: number,
+  seed = 7,
+): void {
+  const wAx = vNorm(upDir);
+  const [uAx, vAx] = basisFromDir(wAx);
+  // Sculpted ovoid pinecone core (wider bottom, gently tapered top)
+  const coreProf: [number, number, number, number][] = [
+    [0.01, -R * 1.15, 0.36, 0.05],
+    [R * 0.56, -R * 0.88, 0.34, 0.12],
+    [R * 0.78, -R * 0.28, 0.30, 0.18],
+    [R * 0.72,  R * 0.34, 0.28, 0.22],
+    [R * 0.44,  R * 0.86, 0.24, 0.28],
+    [0.01,  R * 1.16, 0.20, 0.35],
+  ];
+  const cVs = b.P.length / 3;
+  b.addLathe(ctr, uAx, vAx, wAx, coreProf, 14, 6, b.nextPiece(), entIdx);
+  for (let v = cVs; v < b.P.length / 3; v++) {
+    b.SU[4 * v + 2] = 0.85;
+    b.PH[4 * v] = 0.44;
+    b.PH[4 * v + 1] = 0.12;
+  }
+
+  // 5 tight imbricated Fibonacci tiers of wide, rounded, cupped cedar scales hugging the ovoid body!
+  const tiers = [
+    { z: -0.78, r: 0.54, n: 6, pitch: 0.48, w: 0.34, l: 0.46 },
+    { z: -0.36, r: 0.72, n: 8, pitch: 0.62, w: 0.36, l: 0.50 },
+    { z:  0.08, r: 0.72, n: 8, pitch: 0.74, w: 0.34, l: 0.48 },
+    { z:  0.48, r: 0.56, n: 7, pitch: 0.88, w: 0.30, l: 0.42 },
+    { z:  0.80, r: 0.32, n: 5, pitch: 1.06, w: 0.24, l: 0.34 },
+  ];
+  for (let ti = 0; ti < tiers.length; ti++) {
+    const tr = tiers[ti];
+    for (let k = 0; k < tr.n; k++) {
+      const a = ((k + ti * 0.52) / tr.n) * Math.PI * 2 + seed * 0.3;
+      const rDir = vAdd(vMul(uAx, Math.cos(a)), vMul(vAx, Math.sin(a)));
+      const side = vNorm(vCross(wAx, rDir));
+      // Cupped upward-hugging woody scale (stays close to cone silhouette, flares subtly at frosted tip!)
+      const scaleDir = vNorm(vAdd(vMul(rDir, Math.cos(tr.pitch)), vMul(wAx, Math.sin(tr.pitch))));
+      const outNrm = vNorm(vAdd(vMul(rDir, 0.82), vMul(wAx, 0.56)));
+      const root = vAdd(ctr, vAdd(vMul(wAx, tr.z * R * 1.08), vMul(rDir, tr.r * R * 0.78)));
+      const mid  = vAdd(root, vAdd(vMul(scaleDir, tr.l * R * 0.56), vMul(rDir, R * 0.14)));
+      const lip  = vAdd(root, vAdd(vMul(scaleDir, tr.l * R), vMul(rDir, R * 0.22)));
+      const hw = tr.w * R;
+      const thick = R * 0.075;
+      // 3D beveled chunky wood petal: front + rounded thick frosted outer rim!
+      const p0 = vAdd(root, vMul(side, -hw * 0.62));
+      const p1 = vAdd(root, vMul(side,  hw * 0.62));
+      const p2 = vAdd(mid, vAdd(vMul(side, -hw), vMul(outNrm, thick * 0.5)));
+      const p3 = vAdd(mid, vAdd(vMul(side,  hw), vMul(outNrm, thick * 0.5)));
+      const p4 = vAdd(lip, vAdd(vMul(side, -hw * 0.52), vMul(outNrm, thick)));
+      const p5 = vAdd(lip, vAdd(vMul(side,  hw * 0.52), vMul(outNrm, thick)));
+      const pTip = vAdd(lip, vAdd(vMul(scaleDir, R * 0.08), vMul(outNrm, thick * 0.65)));
+      const base = b.P.length / 3;
+      const pid = b.nextPiece();
+      b.pushV(p0, outNrm, scaleDir, 6, 0.0, 0.85, pid, entIdx, 1, [0.46, 0.04, 0, 0]);
+      b.pushV(p1, outNrm, scaleDir, 6, 0.0, 0.85, pid, entIdx, 1, [0.46, 0.04, 0, 0]);
+      b.pushV(p2, outNrm, scaleDir, 6, 0.5, 0.85, pid, entIdx, 1, [0.20, 0.52, 0, 0]);
+      b.pushV(p3, outNrm, scaleDir, 6, 0.5, 0.85, pid, entIdx, 1, [0.20, 0.52, 0, 0]);
+      b.pushV(p4, outNrm, scaleDir, 6, 0.9, 0.85, pid, entIdx, 1, [0.05, 0.92, 0, 0]);
+      b.pushV(p5, outNrm, scaleDir, 6, 0.9, 0.85, pid, entIdx, 1, [0.05, 0.92, 0, 0]);
+      b.pushV(pTip, outNrm, scaleDir, 6, 1.0, 0.85, pid, entIdx, 1, [0.02, 1.00, 0, 0]);
+      b.IDX.push(
+        base, base + 1, base + 2, base + 1, base + 3, base + 2,
+        base + 2, base + 3, base + 4, base + 3, base + 5, base + 4,
+        base + 4, base + 5, base + 6,
+      );
+      b.IDX.push(
+        base, base + 2, base + 1, base + 1, base + 2, base + 3,
+        base + 2, base + 4, base + 3, base + 3, base + 4, base + 5,
+        base + 4, base + 6, base + 5,
+      );
+    }
+  }
+}
+
+/**
+ * Miniature Luxury 3D-Tilted Wrapped Christmas Gift Box:
+ * Rotated playfully in 3D so 2-3 faces catch light, sculpted slightly overhanging lid with dark shadow reveal,
+ * crossed champagne-gold satin bands, and a crisp miniature pleated gold bow on top!
+ */
+export function addGiftBox3D(
+  b: MacroMeshBuilder,
+  ctr: V3,
+  uAx: V3,
+  vAx: V3,
+  wAx: V3,
+  size: number,
+  entIdx: number,
+  seed = 7,
+): void {
+  // Playful 3D yaw + slight tilt so gift parcels read as genuine 3D boxes instead of flat orthographic squares!
+  const yaw = 0.44 + (hash1(seed * 19) - 0.5) * 0.40;
+  const pitch = 0.20 + (hash1(seed * 37) - 0.5) * 0.14;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const u1 = vNorm(vAdd(vMul(uAx, cy), vMul(vAx, sy)));
+  const v1 = vNorm(vAdd(vMul(uAx, -sy), vMul(vAx, cy)));
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const vRot = vNorm(vAdd(vMul(v1, cp), vMul(wAx, sp)));
+  const wRot = vNorm(vAdd(vMul(v1, -sp), vMul(wAx, cp)));
+  const uRot = u1;
+
+  const hs = size * 0.48;
+  // Main crimson velvet gift box body (`ss = 5`, `across = 0.5`)
+  const bodyCtr = vAdd(ctr, vMul(wRot, -hs * 0.14));
+  b.addBox(bodyCtr, uRot, vRot, wRot, hs * 0.94, hs * 0.94, hs * 0.74, 5, b.nextPiece(), entIdx, 0.5);
+  // Distinct slightly overhanging sculpted luxury gift-box lid!
+  const lidCtr = vAdd(ctr, vMul(wRot, hs * 0.72));
+  b.addBox(lidCtr, uRot, vRot, wRot, hs * 1.04, hs * 1.04, hs * 0.22, 5, b.nextPiece(), entIdx, 0.5);
+
+  // Crossed gleaming 18k champagne-gold satin ribbons wrapping body + lid (`ss = 3`)
+  b.addBox(bodyCtr, uRot, vRot, wRot, hs * 0.99, hs * 0.21, hs * 0.77, 3, b.nextPiece(), entIdx, 0.5);
+  b.addBox(bodyCtr, uRot, vRot, wRot, hs * 0.21, hs * 0.99, hs * 0.77, 3, b.nextPiece(), entIdx, 0.5);
+  b.addBox(lidCtr, uRot, vRot, wRot, hs * 1.08, hs * 0.23, hs * 0.26, 3, b.nextPiece(), entIdx, 0.5);
+  b.addBox(lidCtr, uRot, vRot, wRot, hs * 0.23, hs * 1.08, hs * 0.26, 3, b.nextPiece(), entIdx, 0.5);
+
+  // Crisp pleated champagne-gold satin mini-bow perched neatly on top of the lid!
+  const topC = vAdd(ctr, vMul(wRot, hs * 0.98));
+  addRibbonBow3D(b, topC, uRot, wRot, vRot, size * 0.44, 3, entIdx);
+}
+
+/** Glossy Scalloped 3-Leaf Winter Holly Sprig (`ss = 0`) cradling 3 Ruby-Lacquer Holly Berries (`ss = 6`, `across = 0.15`)! */
+export function addHollyCluster3D(
+  b: MacroMeshBuilder,
+  ctr: V3,
+  uAx: V3,
+  vAx: V3,
+  wAx: V3,
+  scale: number,
+  entIdx: number,
+): void {
+  // 3 glossy curved dark-holly leaves radiating behind the ruby berries
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2 + 0.35;
+    const dir = vAdd(vMul(uAx, Math.cos(a)), vMul(vAx, Math.sin(a)));
+    const side = vNorm(vCross(wAx, dir));
+    const L = scale * 1.15;
+    const hw = scale * 0.44;
+    const p0 = vAdd(ctr, vMul(wAx, -scale * 0.08));
+    const pMidL = vAdd(p0, vAdd(vMul(dir, L * 0.45), vAdd(vMul(side, -hw), vMul(wAx, scale * 0.12))));
+    const pMidR = vAdd(p0, vAdd(vMul(dir, L * 0.45), vAdd(vMul(side,  hw), vMul(wAx, scale * 0.12))));
+    const pMidC = vAdd(p0, vAdd(vMul(dir, L * 0.50), vMul(wAx, scale * 0.02)));
+    const pTip  = vAdd(p0, vAdd(vMul(dir, L), vMul(wAx, -scale * 0.08)));
+    const pid = b.nextPiece();
+    const base = b.P.length / 3;
+    b.pushV(p0, wAx, dir, 0, 0, 0.5, pid, entIdx, 1, [0.22, 0.1, 0, 0]);
+    b.pushV(pMidL, wAx, dir, 0, 0.5, 0.0, pid, entIdx, 1, [0.10, 0.72, 0, 0]);
+    b.pushV(pMidC, wAx, dir, 0, 0.5, 0.5, pid, entIdx, 1, [0.18, 0.35, 0, 0]);
+    b.pushV(pMidR, wAx, dir, 0, 0.5, 1.0, pid, entIdx, 1, [0.10, 0.72, 0, 0]);
+    b.pushV(pTip, wAx, dir, 0, 1.0, 0.5, pid, entIdx, 1, [0.05, 0.95, 0, 0]);
+    b.IDX.push(base, base + 1, base + 2, base, base + 2, base + 3, base + 1, base + 4, base + 2, base + 2, base + 4, base + 3);
+    b.IDX.push(base, base + 2, base + 1, base, base + 3, base + 2, base + 1, base + 2, base + 4, base + 2, base + 3, base + 4);
+  }
+  // Trio of plump mirror-glossy ruby holly berries nestled in the center!
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2;
+    const bp = vAdd(ctr, vAdd(vMul(uAx, Math.cos(a) * scale * 0.24), vAdd(vMul(vAx, Math.sin(a) * scale * 0.24), vMul(wAx, scale * 0.22))));
+    const vs = b.P.length / 3;
+    b.addSphere(bp, scale * 0.24, 8, 12, 6, b.nextPiece(), entIdx);
+    for (let v = vs; v < b.P.length / 3; v++) b.SU[4 * v + 2] = 0.15;
+  }
+}
+
+/** Warm Honey-Amber Glowing Fairy-Light Bulb seated in a tiny Brushed-Brass Socket (`ss = 3` + `ss = 4`)! */
+export function addFairyBulb3D(
+  b: MacroMeshBuilder,
+  baseCtr: V3,
+  outDir: V3,
+  R: number,
+  entIdx: number,
+): void {
+  const wAx = vNorm(outDir);
+  const [uAx, vAx] = basisFromDir(wAx);
+  const sockProf: [number, number, number, number][] = [
+    [R * 0.58, -R * 0.14, 0.20, 0],
+    [R * 0.62, R * 0.34, 0.12, 0],
+    [R * 0.48, R * 0.44, 0.10, 0],
+  ];
+  b.addLathe(baseCtr, uAx, vAx, wAx, sockProf, 12, 3, b.nextPiece(), entIdx);
+  const bulbProf: [number, number, number, number][] = [
+    [R * 0.42, R * 0.42, 0, 1],
+    [R * 0.96, R * 0.88, 0, 1],
+    [R * 1.06, R * 1.38, 0, 1],
+    [R * 0.68, R * 1.92, 0, 1],
+    [0.01, R * 2.18, 0, 1],
+  ];
+  b.addLathe(baseCtr, uAx, vAx, wAx, bulbProf, 14, 4, b.nextPiece(), entIdx);
 }
 
 /**
  * Ribbed 10-lobed 3D Jack-o'-Lantern Pumpkin (`ss = 1`) with curled woody stem (`ss = 3`)
  * and fiery glowing carved triangular eyes, nose, and jagged grin (`ss = 2`) facing `faceDir`!
+ */
+/**
+ * High-res 12-ribbed carved heirloom Jack-o'-Lantern (`ss = 1` skin, `ss = 3` woody stem,
+ * spiral curling tendril & warm carved flesh bevel, `ss = 2` recessed molten candlelight face!).
  */
 export function addPumpkin3D(
   b: MacroMeshBuilder,
@@ -360,90 +668,167 @@ export function addPumpkin3D(
   faceDir: V3,
   R: number,
   entIdx: number,
+  seed = 7,
 ): void {
   const wAx = vNorm(upHint);
   const fProj = vSub(faceDir, vMul(wAx, vDot(faceDir, wAx)));
   const fAx = vLen(fProj) > 1e-4 ? vNorm(fProj) : basisFromDir(wAx)[0];
   const rAx = vNorm(vCross(wAx, fAx));
 
-  // 10-lobed oblate ribbed pumpkin lathe (`ss = 1`)
+  // 12-lobed heirloom oblate ribbed pumpkin lathe (`ss = 1`) with organic stem/base dimples & gentle asymmetry!
   const prof: [number, number, number, number][] = [];
-  const rings = 12;
+  const rings = 18;
+  const squash = 0.80 + 0.08 * hash1(seed * 13.7);
   for (let i = 0; i <= rings; i++) {
     const theta = (i / rings) * Math.PI;
-    // Slight top/bottom dimple typical of real pumpkins
     const s = Math.sin(theta);
     const c = Math.cos(theta);
-    const r = Math.max(0.01, s * R * 1.12);
-    const dimple = Math.pow(Math.abs(c), 4.0) * 0.18 * R;
-    const z = (-c * 0.84 * R) + (c > 0 ? dimple : -dimple);
-    prof.push([r, z, 0.12, 0.5]);
+    const r = Math.max(0.015, Math.pow(s, 0.92) * R * 1.14);
+    const dimple = Math.pow(Math.abs(c), 3.6) * 0.22 * R;
+    const z = (-c * squash * R) + (c > 0 ? dimple : -dimple);
+    prof.push([r, z, 0.10, 0.5]);
   }
-  const ribs = 10;
+  const ribs = 12;
+  const asymPhase = hash1(seed * 7.1) * Math.PI * 2;
   b.addLathe(
     ctr,
     rAx,
     fAx,
     wAx,
     prof,
-    24,
+    36,
     1,
     b.nextPiece(),
     entIdx,
     [0.5, 0.5, 0.5, 0],
-    (ang, pf) => 1.0 + 0.10 * Math.sin(pf * Math.PI) * Math.abs(Math.cos(ang * ribs * 0.5)),
     (ang, pf) => {
-      const ribCrest = Math.abs(Math.cos(ang * ribs * 0.5));
-      const ao = 0.08 + 0.34 * (1.0 - ribCrest) + 0.18 * Math.abs(pf - 0.5) * 2;
+      const lobe = Math.pow(Math.abs(Math.cos(ang * ribs * 0.5)), 0.78);
+      const organic = 1.0 + 0.035 * Math.sin(ang * 2.0 + asymPhase) + 0.02 * Math.cos(ang * 3.0 - asymPhase);
+      return organic * (0.94 + 0.14 * Math.sin(pf * Math.PI) * lobe);
+    },
+    (ang, pf) => {
+      const ribCrest = Math.pow(Math.abs(Math.cos(ang * ribs * 0.5)), 0.85);
+      const ao = 0.06 + 0.36 * (1.0 - ribCrest) + 0.16 * Math.abs(pf - 0.5) * 2;
       return [ao, ribCrest, pf, 0];
     },
   );
 
-  // Curled woody stem (`ss = 3`) rising out of the top dimple
+  // Flared gnarled 5-fluted woody pumpkin stem (`ss = 3`) + graceful curling spiral autumn vine tendril!
+  const stemLean = (hash1(seed * 19.3) - 0.5) * 0.32;
   const stemPts: V3[] = [
-    vAdd(ctr, vMul(wAx, R * 0.62)),
-    vAdd(ctr, vAdd(vMul(wAx, R * 0.98), vMul(rAx, R * 0.08))),
-    vAdd(ctr, vAdd(vMul(wAx, R * 1.24), vAdd(vMul(rAx, R * 0.24), vMul(fAx, -R * 0.08)))),
-    vAdd(ctr, vAdd(vMul(wAx, R * 1.34), vMul(rAx, R * 0.42))),
+    vAdd(ctr, vMul(wAx, R * (squash - 0.24))),
+    vAdd(ctr, vAdd(vMul(wAx, R * (squash + 0.08)), vMul(rAx, R * 0.06))),
+    vAdd(ctr, vAdd(vMul(wAx, R * (squash + 0.36)), vAdd(vMul(rAx, R * (0.20 + stemLean)), vMul(fAx, -R * 0.06)))),
+    vAdd(ctr, vAdd(vMul(wAx, R * (squash + 0.52)), vMul(rAx, R * (0.38 + stemLean)))),
   ];
-  addSmoothTube(b, stemPts, (f) => R * (0.19 * (1 - 0.42 * f)), 7, 3, b.nextPiece(), entIdx);
+  addSmoothTube(b, stemPts, (f) => R * (0.26 * Math.pow(1 - f * 0.62, 1.3) + (f < 0.2 ? 0.08 * (1 - f / 0.2) : 0)), 9, 3, b.nextPiece(), entIdx);
 
-  // Glowing carved Jack-o'-Lantern face (`ss = 2`) mounted cleanly on the front surface facing `fAx`!
-  const surfPt = (rx: number, wz: number, lift = 1.05): V3 => {
-    const y2 = Math.max(0.25, 1.0 - rx * rx * 0.65 - wz * wz * 0.85);
-    const fy = Math.sqrt(y2) * R * 1.15 * lift;
-    return vAdd(ctr, vAdd(vMul(rAx, rx * R), vAdd(vMul(wAx, wz * R), vMul(fAx, fy))));
+  // Delicate curly spiral vine tendril sprouting beside the stem!
+  const tendrilPts: V3[] = [];
+  const tDir = vNorm(vAdd(vMul(rAx, -0.78), vMul(fAx, 0.58)));
+  const tSide = vNorm(vCross(wAx, tDir));
+  const tBase = vAdd(ctr, vAdd(vMul(wAx, R * (squash - 0.04)), vMul(tDir, R * 0.18)));
+  for (let k = 0; k <= 14; k++) {
+    const f = k / 14;
+    const spAng = f * Math.PI * 3.8;
+    const spR = R * (0.08 + 0.14 * f) * (1.0 - 0.35 * f);
+    tendrilPts.push(
+      vAdd(
+        tBase,
+        vAdd(
+          vMul(tDir, f * R * 0.78),
+          vAdd(vMul(wAx, Math.sin(spAng) * spR + R * 0.18 * Math.sin(f * Math.PI)), vMul(tSide, Math.cos(spAng) * spR)),
+        ),
+      ),
+    );
+  }
+  addSmoothTube(b, tendrilPts, (f) => R * 0.042 * (1.0 - 0.45 * f), 6, 3, b.nextPiece(), entIdx);
+
+  // Recessed carved Jack-o'-Lantern face with charred-umber bevel cavity (`ss = 3`, `phys.y = 1.0`)
+  // and bright molten candlelight core (`ss = 2`), sitting cleanly OUTSIDE the ribbed outer shell so ZERO clipping!
+  const surfPt = (rx: number, wz: number, lift = 1.08): V3 => {
+    const zFrac = Math.max(-0.92, Math.min(0.92, wz / Math.max(0.62, squash)));
+    const theta = Math.acos(-zFrac);
+    const sinT = Math.sin(theta);
+    // Exact outer ribbed lathe envelope at this latitude (accounting for sin^0.92, organic wobble, and rib crest)
+    const maxLatR = Math.pow(Math.max(0.08, sinT), 0.92) * R * 1.14 * 1.14;
+    const xPos = rx * R * 0.96;
+    const fy = Math.sqrt(Math.max(0.06 * R * R, maxLatR * maxLatR - xPos * xPos)) * lift;
+    return vAdd(ctr, vAdd(vMul(rAx, xPos), vAdd(vMul(wAx, wz * R), vMul(fAx, fy))));
   };
-  const facePid = b.nextPiece();
-  // Left slanted glowing eye triangle
-  pushFlatTri(b, surfPt(-0.52, 0.14), surfPt(-0.16, 0.10), surfPt(-0.32, 0.40), 2, facePid, entIdx);
-  // Right slanted glowing eye triangle
-  pushFlatTri(b, surfPt(0.16, 0.10), surfPt(0.52, 0.14), surfPt(0.32, 0.40), 2, facePid, entIdx);
-  // Glowing triangular nose
-  pushFlatTri(b, surfPt(-0.12, -0.08), surfPt(0.12, -0.08), surfPt(0.0, 0.08), 2, facePid, entIdx);
-  // Curved jagged glowing toothy grin (5 segments!)
-  const grinPts: [number, number][] = [
-    [-0.58, -0.14],
-    [-0.36, -0.36],
-    [-0.14, -0.28],
-    [0.0, -0.40],
-    [0.14, -0.28],
-    [0.36, -0.36],
-    [0.58, -0.14],
-  ];
-  for (let i = 0; i < grinPts.length - 1; i++) {
-    const [x0, y0] = grinPts[i];
-    const [x1, y1] = grinPts[i + 1];
-    const p0 = surfPt(x0, y0);
-    const p1 = surfPt(x1, y1);
-    const p2 = surfPt(x0 * 0.94, y0 - 0.15);
-    const p3 = surfPt(x1 * 0.94, y1 - 0.15);
-    pushFlatTri(b, p0, p1, p3, 2, facePid, entIdx);
-    pushFlatTri(b, p0, p3, p2, 2, facePid, entIdx);
+
+  /** Push a crisp carved Jack-o'-Lantern cutout: dark charred bevel rim (`ss = 3`) + molten glowing core (`ss = 2`)! */
+  const pushCarvedPoly = (pts2D: [number, number][]) => {
+    if (pts2D.length < 3) return;
+    let cx = 0, cy = 0;
+    for (const [x, y] of pts2D) { cx += x; cy += y; }
+    cx /= pts2D.length; cy /= pts2D.length;
+    const rimPid = b.nextPiece();
+    const glowPid = b.nextPiece();
+
+    const coreCtr = surfPt(cx, cy, 1.092);
+    const coreVs: number[] = [];
+    const rimOuterVs: number[] = [];
+    const rimInnerVs: number[] = [];
+    const cId = b.pushV(coreCtr, fAx, rAx, 2, 0.5, 0.5, glowPid, entIdx, 1, [0.0, 1.0, 0.5, 0.5]);
+
+    for (let i = 0; i < pts2D.length; i++) {
+      const [px, py] = pts2D[i];
+      const ix = cx + (px - cx) * 0.78;
+      const iy = cy + (py - cy) * 0.78;
+      const ox = cx + (px - cx) * 1.14;
+      const oy = cy + (py - cy) * 1.14;
+      const pInner = surfPt(ix, iy, 1.086);
+      const pOuter = surfPt(ox, oy, 1.045);
+      const rimN = vNorm(vAdd(vMul(fAx, 0.72), vAdd(vMul(rAx, cx - px), vMul(wAx, cy - py))));
+      coreVs.push(b.pushV(pInner, fAx, rAx, 2, i / pts2D.length, 0.5, glowPid, entIdx, 1, [0.05, 0.8, 0.5, 0.5]));
+      rimInnerVs.push(b.pushV(pInner, rimN, rAx, 3, i / pts2D.length, 0.5, rimPid, entIdx, 1, [0.18, 1.0, 0.5, 0.5]));
+      rimOuterVs.push(b.pushV(pOuter, rimN, rAx, 3, i / pts2D.length, 0.5, rimPid, entIdx, 1, [0.06, 1.0, 0.5, 0.5]));
+    }
+    for (let i = 0; i < pts2D.length; i++) {
+      const inx = (i + 1) % pts2D.length;
+      b.IDX.push(cId, coreVs[i], coreVs[inx]);
+      b.IDX.push(cId, coreVs[inx], coreVs[i]);
+      b.IDX.push(rimOuterVs[i], rimInnerVs[i], rimInnerVs[inx]);
+      b.IDX.push(rimOuterVs[i], rimInnerVs[inx], rimOuterVs[inx]);
+      b.IDX.push(rimOuterVs[i], rimInnerVs[inx], rimInnerVs[i]);
+      b.IDX.push(rimOuterVs[i], rimOuterVs[inx], rimInnerVs[inx]);
+    }
+  };
+
+  // 3 expressive hand-carved Jack-o'-Lantern faces (bold, crisp, unmistakable from every distance!)
+  const variant = Math.floor(hash1(seed * 23.7) * 3);
+  if (variant === 0) {
+    // Classic mischievous slanted eyes + triangular nose + wide toothy grin
+    pushCarvedPoly([[-0.56, 0.12], [-0.14, 0.08], [-0.30, 0.42]]);
+    pushCarvedPoly([[0.14, 0.08], [0.56, 0.12], [0.30, 0.42]]);
+    pushCarvedPoly([[-0.11, -0.07], [0.11, -0.07], [0.0, 0.12]]);
+    pushCarvedPoly([[-0.56, -0.10], [-0.34, -0.38], [-0.05, -0.40], [-0.05, -0.22], [-0.26, -0.20], [-0.44, -0.08]]);
+    pushCarvedPoly([[0.05, -0.40], [0.34, -0.38], [0.56, -0.10], [0.44, -0.08], [0.26, -0.20], [0.05, -0.22]]);
+  } else if (variant === 1) {
+    // Cheeky happy crescent-arch eyes + wide spooky smile
+    pushCarvedPoly([[-0.54, 0.08], [-0.34, 0.22], [-0.14, 0.10], [-0.22, 0.36], [-0.44, 0.36]]);
+    pushCarvedPoly([[0.14, 0.10], [0.34, 0.22], [0.54, 0.08], [0.44, 0.36], [0.22, 0.36]]);
+    pushCarvedPoly([[-0.10, -0.05], [0.10, -0.05], [0.0, 0.11]]);
+    pushCarvedPoly([[-0.54, -0.12], [-0.32, -0.38], [0.0, -0.42], [0.32, -0.38], [0.54, -0.12], [0.28, -0.22], [0.0, -0.20], [-0.28, -0.22]]);
+  } else {
+    // Surprised storybook O-mouth + bold arched eyes
+    pushCarvedPoly([[-0.54, 0.10], [-0.16, 0.06], [-0.20, 0.34], [-0.42, 0.40]]);
+    pushCarvedPoly([[0.16, 0.06], [0.54, 0.10], [0.42, 0.40], [0.20, 0.34]]);
+    pushCarvedPoly([[-0.10, -0.06], [0.10, -0.06], [0.0, 0.10]]);
+    const oPts: [number, number][] = [];
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2;
+      oPts.push([Math.cos(a) * 0.26, -0.28 + Math.sin(a) * 0.17]);
+    }
+    pushCarvedPoly(oPts);
   }
 }
 
-/** Sculpted 3D swooping Halloween bat (`ss = 4`) with plump body, pointed ears & scalloped wings. */
+/**
+ * Laika / Pixar sculpted 3D anatomical Halloween Bat (`ss = 4` plush midnight velvet body &
+ * smoothly curved billowing scalloped wings with bony tubular finger spars + `ss = 2` amber eyes!).
+ */
 export function addBat3D(
   b: MacroMeshBuilder,
   ctr: V3,
@@ -454,42 +839,84 @@ export function addBat3D(
   entIdx: number,
 ): void {
   const pid = b.nextPiece();
-  // Plump dark body + head
-  b.addSphere(ctr, span * 0.11, 6, 8, 4, pid, entIdx);
-  const head = vAdd(ctr, vMul(up, span * 0.11));
-  b.addSphere(head, span * 0.075, 5, 7, 4, pid, entIdx);
-  // Two tiny pointed bat ears
+  const pt = (rx: number, uy: number, fz: number): V3 =>
+    vAdd(ctr, vAdd(vMul(right, rx * span), vAdd(vMul(up, uy * span), vMul(fwd, fz * span))));
+
+  // Plump sculpted furry torso & rounded head
+  b.addSphere(ctr, span * 0.095, 10, 14, 4, pid, entIdx);
+  b.addSphere(pt(0, -0.055, -0.01), span * 0.070, 8, 12, 4, pid, entIdx);
+  const head = pt(0, 0.095, 0.025);
+  b.addSphere(head, span * 0.068, 9, 12, 4, pid, entIdx);
+
+  // Two sculpted 3D conical bat ears + tiny glowing golden eyes (`ss = 2`)
   for (const sgn of [-1, 1]) {
-    const e0 = vAdd(head, vMul(right, sgn * span * 0.02));
-    const e1 = vAdd(head, vMul(right, sgn * span * 0.07));
-    const eTip = vAdd(head, vAdd(vMul(right, sgn * span * 0.06), vMul(up, span * 0.11)));
-    pushFlatTri(b, e0, e1, eTip, 4, pid, entIdx);
-    pushFlatTri(b, e1, e0, eTip, 4, pid, entIdx);
+    const earBase = vAdd(head, vAdd(vMul(right, sgn * span * 0.036), vMul(up, span * 0.042)));
+    const earTip = vAdd(head, vAdd(vMul(right, sgn * span * 0.062), vAdd(vMul(up, span * 0.125), vMul(fwd, span * 0.015))));
+    addSmoothTube(b, [earBase, vLerp(earBase, earTip, 0.5), earTip], (f) => span * 0.024 * (1 - 0.82 * f), 6, 4, b.nextPiece(), entIdx);
+    const eyeP = vAdd(head, vAdd(vMul(right, sgn * span * 0.028), vAdd(vMul(up, span * 0.012), vMul(fwd, span * 0.058))));
+    b.addSphere(eyeP, span * 0.015, 5, 7, 2, b.nextPiece(), entIdx);
   }
-  // Sweeping scalloped 3D bat wings (left & right, slightly angled forward for dynamic swoop!)
+
+  // Sweeping anatomical 3D curved wings: tubular bony arm + 3 radiating finger spars + curved billowing leather bays!
   for (const sgn of [-1, 1]) {
-    const pt = (rx: number, uy: number, fz: number): V3 =>
-      vAdd(ctr, vAdd(vMul(right, sgn * rx * span), vAdd(vMul(up, uy * span), vMul(fwd, fz * span))));
-    const shoulder = pt(0.06, 0.06, 0.0);
-    const wrist = pt(0.28, 0.22, 0.08);
-    const wingTip = pt(0.56, 0.08, 0.14);
-    const finger1 = pt(0.42, -0.14, 0.06);
-    const finger2 = pt(0.24, -0.16, 0.02);
-    const hip = pt(0.05, -0.10, -0.02);
-    const tris: [V3, V3, V3][] = [
-      [shoulder, wrist, finger2],
-      [shoulder, finger2, hip],
-      [wrist, wingTip, finger1],
-      [wrist, finger1, finger2],
-    ];
-    for (const [p0, p1, p2] of tris) {
-      pushFlatTri(b, p0, p1, p2, 4, pid, entIdx);
-      pushFlatTri(b, p0, p2, p1, 4, pid, entIdx);
-    }
+    const pS = (rx: number, uy: number, fz: number): V3 => pt(sgn * rx, uy, fz);
+    const shoulder = pS(0.06, 0.04, 0.01);
+    const elbow    = pS(0.18, 0.14, 0.05);
+    const wrist    = pS(0.32, 0.20, 0.10);
+    const tipOuter = pS(0.56, 0.05, 0.15);
+    const tipMid   = pS(0.42, -0.15, 0.09);
+    const tipInner = pS(0.24, -0.16, 0.04);
+    const hip      = pS(0.05, -0.09, -0.01);
+
+    // Tubular anatomical leading-edge wing arm & finger bone spars
+    addSmoothTube(b, [shoulder, elbow, wrist, tipOuter], (f) => span * (0.022 * (1 - 0.55 * f)), 6, 4, b.nextPiece(), entIdx);
+    addSmoothTube(b, [wrist, vLerp(wrist, tipMid, 0.5), tipMid], (f) => span * (0.014 * (1 - 0.5 * f)), 5, 4, b.nextPiece(), entIdx);
+    addSmoothTube(b, [wrist, vLerp(wrist, tipInner, 0.5), tipInner], (f) => span * (0.013 * (1 - 0.5 * f)), 5, 4, b.nextPiece(), entIdx);
+
+    // 3 Smoothly curved billowing 3D wing membrane bays with arched scalloped trailing crescent edges!
+    const addBay = (topA: V3, topB: V3, botA: V3, botB: V3, archUp: number, billowFwd: number) => {
+      const bayPid = b.nextPiece();
+      const NU = 5, NV = 4;
+      const vStart = b.P.length / 3;
+      const triStart = b.IDX.length;
+      const grid: number[][] = [];
+      for (let iu = 0; iu <= NU; iu++) {
+        const u = iu / NU;
+        const topP = vLerp(topA, topB, u);
+        // Scalloped upward crescent cutout along bottom trailing edge of every bat wing bay!
+        const scallop = Math.sin(u * Math.PI) * archUp * span;
+        const botP = vAdd(vLerp(botA, botB, u), vMul(up, scallop));
+        const row: number[] = [];
+        for (let iv = 0; iv <= NV; iv++) {
+          const v = iv / NV;
+          const baseP = vLerp(topP, botP, v);
+          // Smooth aerodynamic pillow billow so light rolls across curved bat wing leather!
+          const billow = Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * billowFwd * span;
+          const pos = vAdd(baseP, vMul(fwd, billow));
+          row.push(b.pushV(pos, fwd, right, 4, u, v, bayPid, entIdx, 1, [0.16 * (1 - Math.sin(u * Math.PI) * 0.5), 0.5, u, v]));
+        }
+        grid.push(row);
+      }
+      for (let iu = 0; iu < NU; iu++) {
+        for (let iv = 0; iv < NV; iv++) {
+          const a = grid[iu][iv], b1 = grid[iu + 1][iv], c = grid[iu][iv + 1], d = grid[iu + 1][iv + 1];
+          b.IDX.push(a, b1, c, b1, d, c);
+          b.IDX.push(a, c, b1, b1, c, d);
+        }
+      }
+      b.recomputeNormals(vStart, b.P.length / 3 - vStart, triStart);
+    };
+
+    addBay(shoulder, wrist, hip, tipInner, 0.055, -0.032);
+    addBay(wrist, vLerp(wrist, tipOuter, 0.45), tipInner, tipMid, 0.060, -0.028);
+    addBay(vLerp(wrist, tipOuter, 0.45), tipOuter, tipMid, tipOuter, 0.045, -0.022);
   }
 }
 
-/** Iconic crooked Witch's Hat (`ss = 4` midnight velvet brim & cone + `ss = 2` glowing amber band). */
+/**
+ * High-res Draped Midnight-Velvet Witch's Hat (`ss = 4` organic wavy brim + wrinkled crooked cone,
+ * `ss = 7` burnished autumn-copper hatband + crisp 3D hammered antique-brass buckle!).
+ */
 export function addWitchHat3D(
   b: MacroMeshBuilder,
   ctr: V3,
@@ -499,32 +926,266 @@ export function addWitchHat3D(
   scale: number,
   entIdx: number,
 ): void {
-  // Gently curved storybook brim (`ss = 4`)
+  // Organic ruffled wavy velvet brim (`ss = 4`)
   const brimProf: [number, number, number, number][] = [
-    [0.01, -scale * 0.02, 0.22, 0],
-    [scale * 0.50, -scale * 0.02, 0.16, 0],
-    [scale * 0.92, scale * 0.02, 0.12, 0],
-    [scale * 1.22, scale * 0.12, 0.08, 0],
-    [scale * 1.18, scale * 0.17, 0.10, 0],
-    [scale * 0.50, scale * 0.11, 0.18, 0],
+    [0.02, -scale * 0.02, 0.22, 0],
+    [scale * 0.48, -scale * 0.01, 0.16, 0],
+    [scale * 0.88, scale * 0.02, 0.12, 0],
+    [scale * 1.18, scale * 0.08, 0.08, 0],
+    [scale * 1.24, scale * 0.13, 0.08, 0],
+    [scale * 1.16, scale * 0.17, 0.10, 0],
+    [scale * 0.82, scale * 0.12, 0.12, 0],
+    [scale * 0.48, scale * 0.11, 0.18, 0],
   ];
-  b.addLathe(ctr, uAx, vAx, wAx, brimProf, 18, 4, b.nextPiece(), entIdx, [0.5, 0.5, 0.5, 0], (ang) => 1 + 0.06 * Math.sin(ang * 3));
+  b.addLathe(
+    ctr, uAx, vAx, wAx, brimProf, 28, 4, b.nextPiece(), entIdx, [0.5, 0.5, 0.5, 0],
+    (ang, pf) => 1.0 + 0.09 * Math.sin(ang * 3.0 + 0.4) * Math.sin(pf * Math.PI),
+  );
 
-  // Glowing golden-amber hat band seated snugly on the brim (`ss = 2`)
+  // Burnished autumn-copper satin hatband (`ss = 7`) snugly wrapping the crown base
   const bandProf: [number, number, number, number][] = [
-    [scale * 0.53, scale * 0.07, 0.08, 0],
-    [scale * 0.51, scale * 0.27, 0.08, 0],
+    [scale * 0.52, scale * 0.08, 0.08, 0],
+    [scale * 0.54, scale * 0.18, 0.06, 0],
+    [scale * 0.50, scale * 0.28, 0.08, 0],
   ];
-  b.addLathe(ctr, uAx, vAx, wAx, bandProf, 16, 2, b.nextPiece(), entIdx);
+  b.addLathe(ctr, uAx, vAx, wAx, bandProf, 24, 7, b.nextPiece(), entIdx);
 
-  // Tall crooked curving witch cone seated cleanly on top of the brim (cap: false so zero lump pokes underneath!)
-  const conePts: V3[] = [
-    vAdd(ctr, vMul(wAx, scale * 0.10)),
-    vAdd(ctr, vAdd(vMul(wAx, scale * 0.58), vMul(uAx, scale * 0.04))),
-    vAdd(ctr, vAdd(vMul(wAx, scale * 1.08), vMul(uAx, scale * 0.22))),
-    vAdd(ctr, vAdd(vMul(wAx, scale * 1.50), vMul(uAx, scale * 0.54))),
+  // Crisp 3D hammered antique-brass rectangular buckle mounted on the front (`vAx`) of the hatband!
+  const bCtr = vAdd(ctr, vAdd(vMul(vAx, scale * 0.55), vMul(wAx, scale * 0.18)));
+  const bw = scale * 0.17, bh = scale * 0.12, bt = scale * 0.035;
+  const c00 = vAdd(bCtr, vAdd(vMul(uAx, -bw), vMul(wAx, -bh)));
+  const c10 = vAdd(bCtr, vAdd(vMul(uAx,  bw), vMul(wAx, -bh)));
+  const c11 = vAdd(bCtr, vAdd(vMul(uAx,  bw), vMul(wAx,  bh)));
+  const c01 = vAdd(bCtr, vAdd(vMul(uAx, -bw), vMul(wAx,  bh)));
+  addSmoothTube(b, [c00, c10, c11, c01, c00], () => bt, 6, 7, b.nextPiece(), entIdx, { cap: false });
+
+  // Tall wrinkled crooked midnight-velvet steeple with graceful S-bend & sculpted fabric pinch creases!
+  const coneCtrl: V3[] = [
+    vAdd(ctr, vMul(wAx, scale * 0.12)),
+    vAdd(ctr, vAdd(vMul(wAx, scale * 0.52), vMul(uAx, scale * 0.02))),
+    vAdd(ctr, vAdd(vMul(wAx, scale * 0.96), vMul(uAx, scale * 0.14))),
+    vAdd(ctr, vAdd(vMul(wAx, scale * 1.32), vMul(uAx, scale * 0.36))),
+    vAdd(ctr, vAdd(vMul(wAx, scale * 1.48), vAdd(vMul(uAx, scale * 0.66), vMul(vAx, scale * 0.10)))),
   ];
-  addSmoothTube(b, conePts, (f) => Math.max(0.02, scale * 0.50 * Math.pow(1 - f * 0.96, 0.95)), 14, 4, b.nextPiece(), entIdx, { cap: false });
+  const conePts: V3[] = [];
+  for (let i = 0; i < 16; i++) {
+    const f = i / 15;
+    const seg = Math.min(coneCtrl.length - 2, Math.floor(f * (coneCtrl.length - 1)));
+    const lf = f * (coneCtrl.length - 1) - seg;
+    const p0 = coneCtrl[Math.max(0, seg - 1)];
+    const p1 = coneCtrl[seg];
+    const p2 = coneCtrl[seg + 1];
+    const p3 = coneCtrl[Math.min(coneCtrl.length - 1, seg + 2)];
+    const f2 = lf * lf, f3 = f2 * lf;
+    conePts.push([
+      0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * lf + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * f2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * f3),
+      0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * lf + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * f2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * f3),
+      0.5 * (2 * p1[2] + (-p0[2] + p2[2]) * lf + (2 * p0[2] - 5 * p1[2] + 4 * p2[2] - p3[2]) * f2 + (-p0[2] + 3 * p1[2] - 3 * p2[2] + p3[2]) * f3),
+    ]);
+  }
+  addSmoothTube(
+    b,
+    conePts,
+    (f) => {
+      // Sculpted soft fabric accordion creases around the crooked bend!
+      const wrinkle = 1.0 + 0.08 * Math.sin(f * Math.PI * 5.0) * Math.sin(f * Math.PI);
+      return Math.max(0.02, scale * 0.51 * Math.pow(1 - f * 0.96, 0.92) * wrinkle);
+    },
+    18,
+    4,
+    b.nextPiece(),
+    entIdx,
+    { cap: false },
+  );
+}
+
+/** Melting Ivory Beeswax Pillar Candle (`ss = 5` dripping wax + `ss = 7` brass saucer + `ss = 2` glowing flame!). */
+export function addCandle3D(
+  b: MacroMeshBuilder,
+  baseCtr: V3,
+  upDir: V3,
+  R: number,
+  H: number,
+  entIdx: number,
+  seed = 7,
+): void {
+  const wAx = vNorm(upDir);
+  const [uAx, vAx] = basisFromDir(wAx);
+
+  // Tiny hammered antique-brass candle saucer (`ss = 7`)
+  const saucerProf: [number, number, number, number][] = [
+    [0.01, -R * 0.14, 0.14, 0],
+    [R * 1.15, -R * 0.12, 0.10, 0],
+    [R * 1.38, R * 0.08, 0.06, 0],
+    [R * 1.24, R * 0.14, 0.08, 0],
+    [R * 0.92, R * 0.02, 0.16, 0],
+  ];
+  b.addLathe(baseCtr, uAx, vAx, wAx, saucerProf, 14, 7, b.nextPiece(), entIdx);
+
+  // Melted ivory wax pillar (`ss = 5`, `phys.y` warms smoothly toward glowing candle flame!)
+  const waxProf: [number, number, number, number][] = [
+    [R * 0.96, R * 0.02, 0.12, 0.05],
+    [R * 0.94, H * 0.45, 0.08, 0.22],
+    [R * 0.97, H * 0.88, 0.06, 0.72],
+    [R * 0.90, H * 1.00, 0.04, 0.95],
+    [R * 0.42, H * 0.90, 0.10, 1.00],
+    [0.02, H * 0.88, 0.12, 1.00],
+  ];
+  const waxVs = b.P.length / 3;
+  b.addLathe(
+    baseCtr, uAx, vAx, wAx, waxProf, 16, 5, b.nextPiece(), entIdx, [0.5, 0.5, 0.5, 0],
+    (ang, pf) => 1.0 + 0.06 * Math.sin(ang * 3.0 + seed) * pf,
+  );
+  for (let v = waxVs; v < b.P.length / 3; v++) b.SU[4 * v + 2] = 0.25;
+
+  // 3 sculpted melting wax drip trails cascading down the candle side!
+  for (let d = 0; d < 3; d++) {
+    const a = (d / 3) * Math.PI * 2 + seed * 1.3;
+    const rDir = vAdd(vMul(uAx, Math.cos(a)), vMul(vAx, Math.sin(a)));
+    const dripLen = H * (0.34 + 0.34 * hash1(seed * 11 + d * 7));
+    const pTop = vAdd(baseCtr, vAdd(vMul(wAx, H * 0.94), vMul(rDir, R * 0.96)));
+    const pMid = vAdd(baseCtr, vAdd(vMul(wAx, H * 0.94 - dripLen * 0.55), vMul(rDir, R * 1.04)));
+    const pBot = vAdd(baseCtr, vAdd(vMul(wAx, H * 0.94 - dripLen), vMul(rDir, R * 1.02)));
+    const dVs = b.P.length / 3;
+    addSmoothTube(b, [pTop, pMid, pBot], (f) => R * (0.14 + 0.10 * Math.pow(f, 1.8)), 6, 5, b.nextPiece(), entIdx);
+    for (let v = dVs; v < b.P.length / 3; v++) b.SU[4 * v + 2] = 0.22;
+  }
+
+  // Sculpted glowing teardrop candle flame (`ss = 2`) rising above the wax cup!
+  const flameProf: [number, number, number, number][] = [
+    [0.01, H * 0.98, 0, 1],
+    [R * 0.42, H * 1.16, 0, 1],
+    [R * 0.36, H * 1.42, 0, 1],
+    [R * 0.14, H * 1.72, 0, 1],
+    [0.01, H * 1.92, 0, 1],
+  ];
+  b.addLathe(baseCtr, uAx, vAx, wAx, flameProf, 12, 2, b.nextPiece(), entIdx);
+}
+
+/** Corked Glowing Apothecary Potion Flask (`ss = 6` emerald/amethyst glass + `ss = 7` brass collar + `ss = 3` cork!). */
+export function addPotionVial3D(
+  b: MacroMeshBuilder,
+  ctr: V3,
+  upDir: V3,
+  R: number,
+  entIdx: number,
+  isAmethyst: boolean,
+): void {
+  const wAx = vNorm(upDir);
+  const [uAx, vAx] = basisFromDir(wAx);
+
+  // Round blown-glass potion bulb (`ss = 6`)
+  const vs = b.P.length / 3;
+  b.addSphere(ctr, R, 10, 14, 6, b.nextPiece(), entIdx);
+  for (let v = vs; v < b.P.length / 3; v++) b.SU[4 * v + 2] = isAmethyst ? 0.85 : 0.15;
+
+  // Antique brass neck collar (`ss = 7`) + short glass neck + flared glass lip (`ss = 5`)
+  const neckProf: [number, number, number, number][] = [
+    [R * 0.42, R * 0.84, 0.12, 0],
+    [R * 0.46, R * 1.00, 0.08, 0],
+    [R * 0.38, R * 1.10, 0.10, 0],
+  ];
+  b.addLathe(ctr, uAx, vAx, wAx, neckProf, 12, 7, b.nextPiece(), entIdx);
+
+  // Tapered rustic cork stopper (`ss = 3`)
+  const corkProf: [number, number, number, number][] = [
+    [R * 0.28, R * 1.06, 0.12, 0.1],
+    [R * 0.35, R * 1.38, 0.06, 0.1],
+    [0.01, R * 1.40, 0.08, 0.1],
+  ];
+  b.addLathe(ctr, uAx, vAx, wAx, corkProf, 10, 3, b.nextPiece(), entIdx);
+}
+
+/** Authentic Radial Spoked & Concentric Catenary Silver Spiderweb (`ss = 5`, `across = 0.90` silver silk). */
+export function addSpiderWeb3D(
+  b: MacroMeshBuilder,
+  ctr: V3,
+  uAx: V3,
+  vAx: V3,
+  radius: number,
+  entIdx: number,
+  seed = 7,
+): void {
+  const spokes = 8;
+  const rings = 4;
+  const silkR = Math.max(0.022, radius * 0.016);
+  const dirs: V3[] = [];
+  for (let k = 0; k < spokes; k++) {
+    const a = (k / spokes) * Math.PI * 2 + (hash1(seed * 7 + k * 13) - 0.5) * 0.14;
+    dirs.push(vAdd(vMul(uAx, Math.cos(a)), vMul(vAx, Math.sin(a))));
+  }
+  const vs0 = b.P.length / 3;
+  // Radial spokes
+  for (let k = 0; k < spokes; k++) {
+    const pEnd = vAdd(ctr, vMul(dirs[k], radius * (0.90 + 0.16 * hash1(seed * 19 + k))));
+    addSmoothTube(b, [ctr, pEnd], () => silkR, 5, 5, b.nextPiece(), entIdx, { cap: false });
+  }
+  // Concentric sagging catenary silk rings
+  for (let r = 1; r <= rings; r++) {
+    const rr = radius * (r / (rings + 0.3));
+    for (let k = 0; k < spokes; k++) {
+      const kn = (k + 1) % spokes;
+      const pA = vAdd(ctr, vMul(dirs[k], rr));
+      const pB = vAdd(ctr, vMul(dirs[kn], rr));
+      const mid = vLerp(vLerp(pA, pB, 0.5), ctr, 0.14);
+      addSmoothTube(b, [pA, mid, pB], () => silkR * 0.85, 4, 5, b.nextPiece(), entIdx, { cap: false });
+    }
+  }
+  for (let v = vs0; v < b.P.length / 3; v++) b.SU[4 * v + 2] = 0.92;
+}
+
+/** Cute Laika-Style Billowing Velvet-Linen Mini Ghost (`ss = 5` wavy sheet + `ss = 4` expressive dark eyes!). */
+export function addMiniGhost3D(
+  b: MacroMeshBuilder,
+  ctr: V3,
+  right: V3,
+  up: V3,
+  fwd: V3,
+  scale: number,
+  entIdx: number,
+  seed = 7,
+): void {
+  const prof: [number, number, number, number][] = [
+    [0.02, scale * 0.86, 0.04, 0.25],
+    [scale * 0.34, scale * 0.78, 0.05, 0.20],
+    [scale * 0.52, scale * 0.52, 0.06, 0.15],
+    [scale * 0.54, scale * 0.18, 0.08, 0.12],
+    [scale * 0.62, -scale * 0.26, 0.10, 0.10],
+    [scale * 0.72, -scale * 0.68, 0.12, 0.08],
+    [scale * 0.56, -scale * 0.72, 0.22, 0.05],
+    [0.02, -scale * 0.45, 0.30, 0.05],
+  ];
+  const gVs = b.P.length / 3;
+  b.addLathe(
+    ctr, right, fwd, up, prof, 24, 5, b.nextPiece(), entIdx, [0.5, 0.5, 0.5, 0],
+    (ang, pf) => 1.0 + 0.16 * Math.pow(Math.max(0, pf - 0.30) / 0.70, 1.5) * Math.sin(ang * 6.0 + seed),
+  );
+  for (let v = gVs; v < b.P.length / 3; v++) b.SU[4 * v + 2] = 0.14;
+
+  // Cute expressive dark oval eyes (`ss = 4`)
+  for (const sgn of [-1, 1]) {
+    const eyeP = vAdd(ctr, vAdd(vMul(right, sgn * scale * 0.17), vAdd(vMul(up, scale * 0.44), vMul(fwd, scale * 0.49))));
+    b.addSphere(eyeP, scale * 0.085, 6, 8, 4, b.nextPiece(), entIdx);
+  }
+}
+
+/** Forged Antique-Brass Gothic Ring Collar (`ss = 7`) wrapping wrought-iron joints! */
+export function addGothicCollar3D(
+  b: MacroMeshBuilder,
+  ctr: V3,
+  axis: V3,
+  majorR: number,
+  tubeR: number,
+  entIdx: number,
+): void {
+  const w = vNorm(axis);
+  const [u, v] = basisFromDir(w);
+  const pts: V3[] = [];
+  for (let k = 0; k <= 14; k++) {
+    const a = (k / 14) * Math.PI * 2;
+    pts.push(vAdd(ctr, vAdd(vMul(u, Math.cos(a) * majorR), vMul(v, Math.sin(a) * majorR))));
+  }
+  addSmoothTube(b, pts, () => tubeR, 6, 7, b.nextPiece(), entIdx, { cap: false });
 }
 
 /**
@@ -930,67 +1591,67 @@ export function buildChristmasMesh(mol: Molecule, opts: ChristmasOptions = {}): 
   const ctx = analyzeSmallMol(mol, !!opts.showHydrogens, opts.frameAxes);
   const dens = opts.ornamentDensity ?? 1.0;
 
-  // Bonds: continuous lush evergreen pine-garland boughs + alternating peppermint candy-cane branches!
+  // Bonds: lush feathery evergreen spruce garlands + select glossy peppermint candy-cane accents!
   for (let i = 0; i < ctx.bonds.length; i++) {
     const bd = ctx.bonds[i];
     const pA = ctx.coords(bd.a), pB = ctx.coords(bd.b);
     const mid = vLerp(pA, pB, 0.5);
-    const isCandy = !bd.inRing && i % 3 === 0;
-    const rad = isCandy ? 0.26 : 0.22;
-    addSmoothTube(b, [pA, mid, pB], () => rad, 9, isCandy ? 2 : 0, b.nextPiece(), 0, {
-      physFn: () => [0.14, 0.45, 0, 0],
+    const isCandy = !bd.inRing && i % 4 === 0;
+    const rad = isCandy ? 0.27 : 0.21;
+    addSmoothTube(b, [pA, mid, pB], () => rad, 10, isCandy ? 2 : 0, b.nextPiece(), 0, {
+      physFn: () => [0.14, 0.40, 0, 0],
     });
     if (!isCandy) {
       const dir = vNorm(vSub(pB, pA));
-      addPineTuft3D(b, vLerp(pA, pB, 0.35), dir, ctx.viewZ, 0.68 * Math.min(1.25, dens), 0, seed + i * 19);
-      addPineTuft3D(b, vLerp(pA, pB, 0.72), vMul(dir, -1), ctx.viewY, 0.64 * Math.min(1.25, dens), 0, seed + i * 37);
+      addPineTuft3D(b, vLerp(pA, pB, 0.25), dir, ctx.viewZ, 0.82 * Math.min(1.22, dens), 0, seed + i * 19);
+      addPineTuft3D(b, vLerp(pA, pB, 0.75), vMul(dir, -1), ctx.viewY, 0.78 * Math.min(1.22, dens), 0, seed + i * 37);
     }
   }
 
-  // Chemical rings: festive wreath holly berries + miniature crimson velvet bow on top rings!
+  // Chemical rings: alternating Heirloom Fluted Jewel Baubles, 3D Tilted Luxury Gift Boxes, Layered Pinecones & Holly Sprigs!
+  const placed: V3[] = [];
   for (let ri = 0; ri < ctx.ringFrames.length; ri++) {
     const rf = ctx.ringFrames[ri];
-    // Glossy hanging bauble nestled right inside prominent rings!
-    const baubleR = Math.min(0.74, rf.r * 0.56) * Math.min(1.18, dens);
-    addBauble3D(b, rf.ctr, ctx.viewY, baubleR, (ri * 0.29 + 0.08) % 1, 0);
-    // Cluster of 3 glossy crimson holly berries on ring edge
-    if (ri % 2 === 0) {
-      const edge = vAdd(rf.ctr, vAdd(vMul(rf.u, rf.r * 0.92), vMul(rf.n, 0.32)));
-      for (let k = 0; k < 3; k++) {
-        const a = (k / 3) * Math.PI * 2;
-        const bp = vAdd(edge, vAdd(vMul(rf.u, Math.cos(a) * 0.22), vMul(rf.v, Math.sin(a) * 0.22)));
-        const vs = b.P.length / 3;
-        b.addSphere(bp, 0.19, 6, 8, 6, b.nextPiece(), 0);
-        for (let v = vs; v < b.P.length / 3; v++) b.SU[4 * v + 2] = 0.2;
-      }
+    if (placed.some((p) => vLen(vSub(p, rf.ctr)) < 1.9)) continue;
+    placed.push(rf.ctr);
+    const rSc = Math.min(0.84, rf.r * 0.62) * Math.min(1.18, dens);
+    if (ri % 3 === 1) {
+      addGiftBox3D(b, rf.ctr, ctx.viewX, ctx.viewZ, ctx.viewY, rSc * 1.48, 0, seed + ri * 29);
+    } else if (ri % 3 === 2) {
+      addPinecone3D(b, rf.ctr, ctx.viewY, rSc * 0.90, 0, seed + ri * 17);
+    } else {
+      addBauble3D(b, rf.ctr, ctx.viewY, rSc, (ri * 0.31 + 0.10) % 1, 0);
     }
-    if (ri === 0 || (dens > 1.1 && ri === 2)) {
-      const bowPos = vAdd(rf.ctr, vAdd(vMul(rf.v, -rf.r * 0.88), vMul(ctx.viewZ, 0.35)));
-      addRibbonBow3D(b, bowPos, ctx.viewX, ctx.viewY, ctx.viewZ, Math.min(1.05, rf.r * 0.72), 5, 0);
-    }
+    // Glossy 3-leaf winter holly sprig + ruby berry cluster on ring shoulder!
+    const edge = vAdd(rf.ctr, vAdd(vMul(rf.u, rf.r * 0.88), vMul(ctx.viewZ, 0.30)));
+    addHollyCluster3D(b, edge, ctx.viewX, ctx.viewY, ctx.viewZ, Math.min(0.56, rf.r * 0.38), 0);
   }
 
-  // Heteroatoms & outer nodes: warm glowing fairy lights (`ss = 4`) + mini baubles (`ss = 1`)
+  // Heteroatoms & outer nodes: warm Edison amber fairy bulbs in brass sockets + heirloom mini jewel baubles!
+  let hetCnt = 0;
   for (let idx = 0; idx < ctx.atoms.length; idx++) {
     const ai = ctx.atoms[idx];
     const atom = mol.atoms[ai];
     const p = ctx.coords(ai);
+    if (placed.some((pl) => vLen(vSub(pl, p)) < 1.10)) continue;
     if (atom.element !== 'C') {
-      if (idx % 2 === 0) {
-        addBauble3D(b, p, ctx.viewY, 0.44 * Math.min(1.2, dens), (idx * 0.37 + 0.12) % 1, 0);
+      placed.push(p);
+      if (hetCnt % 2 === 0) {
+        const out = vLen(vSub(p, ctx.center)) > 0.2 ? vNorm(vSub(p, ctx.center)) : ctx.viewY;
+        addFairyBulb3D(b, p, vNorm(vAdd(out, vMul(ctx.viewY, 0.65))), 0.32 * Math.min(1.15, dens), 0);
       } else {
-        b.addSphere(p, 0.32, 7, 10, 4, b.nextPiece(), 0);
+        addBauble3D(b, p, ctx.viewY, 0.48 * Math.min(1.18, dens), (hetCnt * 0.29 + 0.12) % 1, 0);
       }
-    } else if (idx % 3 === 0) {
-      b.addSphere(vAdd(p, vMul(ctx.viewZ, 0.28)), 0.20, 6, 8, 4, b.nextPiece(), 0);
+      hetCnt++;
     }
   }
 
-  // Iconic 3D Golden Bethlehem Star crowning the highest point of the molecule!
+  // Crown the apex snugly with our 8-Pointed Beveled Moravian Champagne-Gold Star + Pleated Crimson Velvet Bow!
   const apex = highestAtom(ctx);
-  const starR = Math.max(0.82, Math.min(1.65, ctx.radius * 0.19)) * Math.min(1.18, dens);
-  const starPos = vAdd(apex, vMul(ctx.viewY, starR * 1.18));
+  const starR = Math.max(0.95, Math.min(1.75, ctx.radius * 0.20)) * Math.min(1.18, dens);
+  const starPos = vAdd(apex, vMul(ctx.viewY, starR * 1.02));
   addStar3D(b, starPos, ctx.viewX, ctx.viewY, ctx.viewZ, starR, 3, 0);
+  addRibbonBow3D(b, vAdd(apex, vAdd(vMul(ctx.viewY, starR * 0.14), vMul(ctx.viewZ, 0.32))), ctx.viewX, ctx.viewY, ctx.viewZ, starR * 0.68, 5, 0);
 
   return b.finish();
 }
@@ -1005,83 +1666,96 @@ export function buildHalloweenMesh(mol: Molecule, opts: HalloweenOptions = {}): 
   const pScale = opts.pumpkinScale ?? 1.0;
   const batMul = opts.batCount ?? 1.0;
 
-  // Bonds: continuous twisted gnarled midnight deadwood branches (`ss = 0`)
+  // Bonds: forged gothic wrought-iron & twisted ebony briar rods (`ss = 0`) + antique brass collars (`ss = 7`)!
   for (let i = 0; i < ctx.bonds.length; i++) {
     const bd = ctx.bonds[i];
     const pA = ctx.coords(bd.a), pB = ctx.coords(bd.b);
     const dir = vNorm(vSub(pB, pA));
     const [uAx, vAx] = basisFromDir(dir, ctx.viewZ);
-    const k1 = (hash1(i * 31 + seed) - 0.5) * 0.22;
-    const k2 = (hash1(i * 59 + seed) - 0.5) * 0.22;
+    const k1 = (hash1(i * 31 + seed) - 0.5) * 0.14;
+    const k2 = (hash1(i * 59 + seed) - 0.5) * 0.14;
     const m1 = vAdd(vLerp(pA, pB, 0.34), vAdd(vMul(uAx, k1), vMul(vAx, k2)));
     const m2 = vAdd(vLerp(pA, pB, 0.68), vAdd(vMul(uAx, -k2), vMul(vAx, k1)));
-    addSmoothTube(b, [pA, m1, m2, pB], (f) => 0.22 + 0.05 * Math.sin(f * Math.PI * 3), 8, 0, b.nextPiece(), 0, {
-      physFn: () => [0.22, 0.4, 0, 0],
+    addSmoothTube(b, [pA, m1, m2, pB], (f) => 0.20 + 0.03 * Math.sin(f * Math.PI * 2), 10, 0, b.nextPiece(), 0, {
+      physFn: () => [0.16, 0.4, 0, 0],
     });
-  }
-
-  // Gossamer silver cobweb threads (`ss = 5`) strung cleanly across nearby non-bonded ring/branch spans
-  for (let i = 0; i < ctx.atoms.length; i += 2) {
-    const pA = ctx.coords(ctx.atoms[i]);
-    let bestP: V3 | null = null;
-    let bestD = 3.8;
-    for (let j = i + 2; j < ctx.atoms.length; j++) {
-      const pB = ctx.coords(ctx.atoms[j]);
-      const d = vLen(vSub(pB, pA));
-      if (d > 2.2 && d < bestD) { bestD = d; bestP = pB; }
-    }
-    if (bestP) {
-      const sag = vAdd(vLerp(pA, bestP, 0.5), vMul(ctx.viewY, -0.22));
-      b.addTube([pA, sag, bestP], () => 0.045, 5, 5, b.nextPiece(), 0);
+    if (!bd.inRing && i % 3 === 0) {
+      addGothicCollar3D(b, vLerp(pA, pB, 0.5), dir, 0.23, 0.055, 0);
     }
   }
 
-  // Carved Glowing 3D Jack-o'-Lantern Pumpkins nested inside prominent rings (or center for acyclic molecules!)
+  // Carved 12-ribbed Heirloom Jack-o'-Lanterns nested in prominent rings + authentic Radial Silver Spiderwebs!
   const pumpkinSpots: { pos: V3; r: number }[] = [];
   for (let ri = 0; ri < ctx.ringFrames.length; ri++) {
     const rf = ctx.ringFrames[ri];
     if (pumpkinSpots.some((ps) => vLen(vSub(ps.pos, rf.ctr)) < 2.2)) continue;
-    pumpkinSpots.push({ pos: rf.ctr, r: Math.max(0.68, Math.min(1.02, rf.r * 0.68)) * pScale });
-    if (pumpkinSpots.length >= 5) break;
+    if (ri < 4) {
+      pumpkinSpots.push({ pos: rf.ctr, r: Math.max(0.76, Math.min(1.12, rf.r * 0.74)) * pScale });
+    } else {
+      // Secondary ring gets a delicate radial silver spiderweb!
+      addSpiderWeb3D(b, rf.ctr, ctx.viewX, ctx.viewY, rf.r * 0.94, 0, seed + ri * 17);
+    }
   }
   if (pumpkinSpots.length === 0) {
-    pumpkinSpots.push({ pos: ctx.center, r: Math.max(0.85, Math.min(1.25, ctx.radius * 0.34)) * pScale });
+    pumpkinSpots.push({ pos: ctx.center, r: Math.max(0.88, Math.min(1.25, ctx.radius * 0.34)) * pScale });
   }
-  for (const ps of pumpkinSpots) {
-    addPumpkin3D(b, ps.pos, ctx.viewY, ctx.viewZ, ps.r, 0);
+  for (let pi = 0; pi < pumpkinSpots.length; pi++) {
+    const ps = pumpkinSpots[pi];
+    addPumpkin3D(b, ps.pos, ctx.viewY, ctx.viewZ, ps.r, 0, seed + pi * 31);
   }
 
-  // Heteroatoms: luminous cauldron-lime & spectral-violet magic orbs (`ss = 6`)
+  // Authentic Radial Silver Spiderwebs tucked gracefully across 2 outer concave arches
+  if (ctx.ringFrames.length > 0 && ctx.ringFrames.length <= 4) {
+    const wRf = ctx.ringFrames[ctx.ringFrames.length - 1];
+    addSpiderWeb3D(b, vAdd(wRf.ctr, vMul(ctx.viewZ, -0.35)), ctx.viewX, ctx.viewY, wRf.r * 1.12, 0, seed + 41);
+  }
+
+  // Heteroatoms: alternating Melting Ivory Beeswax Candles (`addCandle3D`) & Corked Glowing Apothecary Potion Vials (`addPotionVial3D`)!
+  const placedDecor: V3[] = pumpkinSpots.map((p) => p.pos);
+  let decorIdx = 0;
   for (let i = 0; i < ctx.atoms.length; i++) {
     const ai = ctx.atoms[i];
     if (mol.atoms[ai].element === 'C') continue;
     const p = ctx.coords(ai);
-    if (pumpkinSpots.some((ps) => vLen(vSub(ps.pos, p)) < ps.r * 0.85)) continue;
-    const vs = b.P.length / 3;
-    b.addSphere(p, 0.38, 7, 10, 6, b.nextPiece(), 0);
-    for (let v = vs; v < b.P.length / 3; v++) b.SU[4 * v + 2] = i % 2 === 0 ? 0.15 : 0.85;
+    if (placedDecor.some((pl) => vLen(vSub(pl, p)) < 1.25)) continue;
+    placedDecor.push(p);
+    if (decorIdx % 3 === 0) {
+      addCandle3D(b, p, ctx.viewY, 0.24 * pScale, 0.72 * pScale, 0, seed + i * 19);
+    } else if (decorIdx % 3 === 1) {
+      addPotionVial3D(b, p, ctx.viewY, 0.34 * pScale, 0, (decorIdx % 2) === 1);
+    } else {
+      addMiniGhost3D(b, vAdd(p, vMul(ctx.viewY, 0.22)), ctx.viewX, ctx.viewY, ctx.viewZ, 0.42 * pScale, 0, seed + i * 29);
+    }
+    decorIdx++;
   }
 
-  // Jaunty crooked Witch's Hat perched on the highest pumpkin or apex!
+  // Buckled Midnight-Velvet Witch's Hat SEATED SNUGLY on the highest atom/pumpkin (ZERO floating gap!)
   const topSpot = highestAtom(ctx);
-  const hatScale = Math.max(0.75, Math.min(1.35, ctx.radius * 0.18)) * pScale;
-  addWitchHat3D(b, vAdd(topSpot, vMul(ctx.viewY, hatScale * 0.35)), ctx.viewX, ctx.viewZ, ctx.viewY, hatScale, 0);
+  const hatScale = Math.max(0.85, Math.min(1.42, ctx.radius * 0.19)) * pScale;
+  const hatPos = vAdd(topSpot, vMul(ctx.viewY, 0.04));
+  addWitchHat3D(b, hatPos, ctx.viewX, ctx.viewZ, ctx.viewY, hatScale, 0);
 
-  // 2-3 sculpted 3D Flying Bats cleanly spaced inside the viewport arc (ZERO edge clipping!)
-  const nBats = Math.max(2, Math.round(2.6 * batMul));
-  const batSpan = Math.max(1.15, Math.min(2.1, ctx.radius * 0.28));
-  for (let k = 0; k < nBats; k++) {
-    const frac = nBats === 1 ? 0.5 : k / (nBats - 1);
-    const ang = 0.42 + frac * (Math.PI - 0.84);
-    const dist = ctx.radius * (0.90 + 0.10 * ((k % 2) === 0 ? 1 : 0));
-    const bx = Math.cos(ang) * dist * 1.02;
-    const by = Math.sin(ang) * dist * 0.92 + ctx.radius * 0.12;
-    const bz = (hash1(k * 47 + seed) - 0.5) * ctx.radius * 0.25;
-    const batPos = vAdd(ctx.center, vAdd(vMul(ctx.viewX, bx), vAdd(vMul(ctx.viewY, by), vMul(ctx.viewZ, bz))));
-    const tilt = (0.5 - frac) * 0.45;
+  // 2-3 Sculpted Anatomical 3D Bats flying organically at varied heights, scales & banking angles (zero hat collision!)
+  const nBats = Math.max(2, Math.round(2.4 * batMul));
+  const batSpan = Math.max(1.35, Math.min(2.35, ctx.radius * 0.30));
+  const batLayout: [number, number, number, number][] = [
+    [-0.86, 0.72, 0.24, 1.08],
+    [ 0.88, 0.56, -0.32, 0.86],
+    [-0.18, 0.96, 0.14, 0.94],
+    [ 0.34, 0.88, -0.22, 0.80],
+  ];
+  for (let k = 0; k < Math.min(nBats, batLayout.length); k++) {
+    const [fx, fy, tilt, sc] = batLayout[k];
+    let batPos = vAdd(
+      ctx.center,
+      vAdd(vMul(ctx.viewX, fx * ctx.radius), vAdd(vMul(ctx.viewY, fy * ctx.radius), vMul(ctx.viewZ, (k % 2 === 0 ? 0.22 : -0.15) * ctx.radius))),
+    );
+    if (vLen(vSub(batPos, hatPos)) < hatScale * 2.8) {
+      batPos = vAdd(batPos, vAdd(vMul(ctx.viewX, fx > 0 ? -hatScale * 2.9 : hatScale * 2.9), vMul(ctx.viewY, hatScale * 1.45)));
+    }
     const bRight = vNorm(vAdd(vMul(ctx.viewX, Math.cos(tilt)), vMul(ctx.viewY, Math.sin(tilt))));
     const bUp = vNorm(vAdd(vMul(ctx.viewX, -Math.sin(tilt)), vMul(ctx.viewY, Math.cos(tilt))));
-    addBat3D(b, batPos, bRight, bUp, ctx.viewZ, batSpan * (0.88 + 0.18 * (k % 2)), 0);
+    addBat3D(b, batPos, bRight, bUp, ctx.viewZ, batSpan * sc, 0);
   }
 
   return b.finish();

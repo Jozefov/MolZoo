@@ -1,5 +1,5 @@
 /**
- * MolArt Zoo: Interactive 3D Spherical Constellation & Single-Layer Circular Grid of Molecular Artworks.
+ * MolZoo: Interactive 3D Spherical Constellation & Single-Layer Circular Grid of Molecular Artworks.
  *
  * Features:
  *   - 6 dedicated curated Zoos: All, Small Molecules, Proteins, DNA, RNA, and Biomolecular Complexes
@@ -11,7 +11,7 @@
  *     resize it, open it in the main studio, or remove it
  *   - Pre-built modality Zoos loaded instantaneously from `public/zoo/*.json` (zero client compute!)
  *   - Publication-grade PNG export (2400px / 3840px 4K, White / Transparent / Obsidian, optional labels & header)
- *     plus shareable `.molart-zoo.json` save & import
+ *     plus shareable `.molzoo.json` save & import
  */
 import type { Representation } from '../geometry/moleculeMesh';
 import type { Modality } from '../model/biomolecule';
@@ -29,7 +29,7 @@ import {
   SvgImageLayer,
   triggerFileDownload,
 } from '../io/designExport';
-import { MacroColorScheme, EntityRenderConfig, MolartRenderer } from '../renderer/renderer';
+import { MacroColorScheme, EntityRenderConfig, MolZooRenderer } from '../renderer/renderer';
 
 export type ZooKey = 'all' | 'small-molecule' | 'protein' | 'dna' | 'rna' | 'complex';
 
@@ -46,7 +46,7 @@ export const ZOO_DECKS: readonly ZooDeckMeta[] = [
   { key: 'dna', label: 'DNA', manifestPath: 'zoo/zoo-dna.json', defaultTitle: 'DNA Structures Zoo' },
   { key: 'rna', label: 'RNA', manifestPath: 'zoo/zoo-rna.json', defaultTitle: 'RNA Folds Zoo' },
   { key: 'complex', label: 'Complexes', manifestPath: 'zoo/zoo-complex.json', defaultTitle: 'Biomolecular Complexes Zoo' },
-  { key: 'all', label: 'All', manifestPath: 'zoo/default-zoo.json', defaultTitle: 'MolArt Multi-Modality Zoo' },
+  { key: 'all', label: 'All', manifestPath: 'zoo/default-zoo.json', defaultTitle: 'MolZoo Multi-Modality Zoo' },
 ];
 
 export interface ZooItem {
@@ -94,7 +94,7 @@ export interface ZooCallbacks {
   onCountChange: (count: number) => void;
 }
 
-const CUSTOM_STORAGE_KEY = 'molart.zoo.custom.v3';
+const CUSTOM_STORAGE_KEY = 'molzoo.custom.v3';
 
 function inferZooGroup(item: ZooItem): Exclude<ZooKey, 'all'> {
   if (item.zooGroup) return item.zooGroup;
@@ -327,7 +327,7 @@ export class ZooView {
   private exportLabelsChk: HTMLInputElement;
   private exportTitleChk: HTMLInputElement;
 
-  private inspectorRenderer: MolartRenderer | null = null;
+  private inspectorRenderer: MolZooRenderer | null = null;
   private inspectorCanvas: HTMLCanvasElement | null = null;
   private selectedId: string | null = null;
 
@@ -373,7 +373,7 @@ export class ZooView {
     this.tooltip = h('div', { class: 'zoo-tooltip hidden' });
     this.countEl = h('span', { class: 'zoo-count' }, '0 molecules');
 
-    const closeBtn = h('button', { type: 'button', class: 'zoo-close', 'aria-label': 'Open MolArt Studio' }, 'Open Studio →');
+    const closeBtn = h('button', { type: 'button', class: 'zoo-close', 'aria-label': 'Open MolZoo Studio' }, 'Open Studio →');
     closeBtn.addEventListener('click', () => this.close());
 
     this.rotateBtn = h('button', { type: 'button', 'aria-pressed': 'true', title: 'Toggle automatic rotation' }, 'Pause') as HTMLButtonElement;
@@ -404,7 +404,7 @@ export class ZooView {
     exportToggle.addEventListener('click', () => this.exportPopover.classList.toggle('hidden'));
 
     // Publication Export Popover
-    this.titleInput = h('input', { type: 'text', value: 'MolArt Molecular Zoo', 'aria-label': 'Poster title' }) as HTMLInputElement;
+    this.titleInput = h('input', { type: 'text', value: 'MolZoo', 'aria-label': 'Poster title' }) as HTMLInputElement;
     this.bgSelect = h(
       'select',
       { 'aria-label': 'Export background' },
@@ -485,7 +485,7 @@ export class ZooView {
     const topBar = h(
       'header',
       { class: 'zoo-top' },
-      h('div', { class: 'zoo-brand' }, h('h2', {}, 'MolArt Zoo'), this.countEl, closeBtn),
+      h('div', { class: 'zoo-brand' }, h('h2', {}, 'MolZoo'), this.countEl, closeBtn),
       filterBar,
       h('div', { class: 'zoo-controls' }, layoutSwitch, this.arrangeBtn, this.rotateBtn, this.labelsBtn, jumpBtn, resetViewBtn, exportToggle),
     );
@@ -499,7 +499,7 @@ export class ZooView {
 
     this.el = h(
       'section',
-      { class: 'zoo-overlay hidden', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'MolArt Molecular Zoo' },
+      { class: 'zoo-overlay hidden', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'MolZoo' },
       this.canvas,
       this.tooltip,
       topBar,
@@ -1133,7 +1133,7 @@ export class ZooView {
       ctx.fillText(opts.headerTitle, Math.round(w * 0.045), Math.round(hPx * 0.062));
       ctx.font = `400 ${Math.round(titlePx * 0.48)}px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`;
       ctx.fillStyle = opts.bg === 'obsidian' ? '#98989d' : '#6e6e73';
-      ctx.fillText(`${this.items.length} molecular artworks · MolArt`, Math.round(w * 0.045), Math.round(hPx * 0.062 + titlePx * 0.72));
+      ctx.fillText(`${this.items.length} molecular artworks · MolZoo`, Math.round(w * 0.045), Math.round(hPx * 0.062 + titlePx * 0.72));
       ctx.restore();
     }
 
@@ -1407,11 +1407,11 @@ export class ZooView {
     );
     this.inspector.classList.remove('hidden');
 
-    // Mount live WebGL2 MolartRenderer inside the mini-canvas so the user can manipulate this exact molecule in 3D!
+    // Mount live WebGL2 MolZooRenderer inside the mini-canvas so the user can manipulate this exact molecule in 3D!
     try {
       const mol = await this.resolveMoleculeForItem(item);
       if (this.selectedId !== item.id || !this.inspectorCanvas) return;
-      const r = new MolartRenderer(miniCanvas);
+      const r = new MolZooRenderer(miniCanvas);
       this.inspectorRenderer = r;
       r.setMolecule(mol);
       const colors = item.colors ? [hexToRgb(item.colors[0]), hexToRgb(item.colors[1])] : null;
@@ -1528,7 +1528,7 @@ export class ZooView {
     const size = parseInt(this.resSelect.value, 10) || 2400;
     const bg = (this.bgSelect.value as 'white' | 'transparent' | 'obsidian') || 'white';
     const labels = this.exportLabelsChk.checked;
-    const headerTitle = this.exportTitleChk.checked ? (this.titleInput.value.trim() || 'MolArt Molecular Zoo') : undefined;
+    const headerTitle = this.exportTitleChk.checked ? (this.titleInput.value.trim() || 'MolZoo') : undefined;
 
     // Ensure every thumbnail image has fully loaded before compositing the publication poster
     await Promise.all(
@@ -1556,7 +1556,7 @@ export class ZooView {
 
     const rawBlob = await new Promise<Blob>((res, rej) => off.toBlob((b) => (b ? res(b) : rej(new Error('PNG export failed'))), 'image/png'));
     const blob = await stampPngBlobDpi(rawBlob, 300);
-    const slug = (this.titleInput.value.trim() || 'molart-zoo').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const slug = (this.titleInput.value.trim() || 'molzoo').toLowerCase().replace(/[^a-z0-9]+/g, '-');
     triggerFileDownload(blob, `${slug}-${this.items.length}mol-${size}px-300dpi-${bg}.png`);
     this.exportPopover.classList.add('hidden');
   }
@@ -1583,7 +1583,7 @@ export class ZooView {
       const size = Math.min(2400, parseInt(this.resSelect.value, 10) || 2400);
       const bg = (this.bgSelect.value as 'white' | 'transparent' | 'obsidian') || 'white';
       const labels = this.exportLabelsChk.checked;
-      const headerTitle = this.exportTitleChk.checked ? (this.titleInput.value.trim() || 'MolArt Molecular Zoo') : undefined;
+      const headerTitle = this.exportTitleChk.checked ? (this.titleInput.value.trim() || 'MolZoo') : undefined;
       await this.ensureAllThumbsLoaded();
 
       const layers: PsdLayerInput[] = [];
@@ -1651,7 +1651,7 @@ export class ZooView {
         lctx.fillText(headerTitle, Math.round(size * 0.04), Math.round(size * 0.055));
         lctx.font = `400 ${Math.round(hfs * 0.48)}px -apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif`;
         lctx.fillStyle = isDark ? '#a1a1aa' : '#6e6e73';
-        lctx.fillText(`${this.items.length} specimens · MolArt 300 DPI Layered PSD`, Math.round(size * 0.04), Math.round(size * 0.055 + hfs * 0.72));
+        lctx.fillText(`${this.items.length} specimens · MolZoo 300 DPI Layered PSD`, Math.round(size * 0.04), Math.round(size * 0.055 + hfs * 0.72));
       }
       if (labels || headerTitle) {
         layers.push({
@@ -1665,7 +1665,7 @@ export class ZooView {
       }
 
       const psdBytes = buildLayeredPSD(size, size, layers, 300);
-      const slug = (this.titleInput.value.trim() || 'molart-zoo').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const slug = (this.titleInput.value.trim() || 'molzoo').toLowerCase().replace(/[^a-z0-9]+/g, '-');
       triggerFileDownload(
         new Blob([psdBytes.buffer as ArrayBuffer], { type: 'image/vnd.adobe.photoshop' }),
         `${slug}-${this.items.length}mol-layered-300dpi.psd`,
@@ -1684,7 +1684,7 @@ export class ZooView {
       const size = parseInt(this.resSelect.value, 10) || 2400;
       const bg = (this.bgSelect.value as 'white' | 'transparent' | 'obsidian') || 'white';
       const labels = this.exportLabelsChk.checked;
-      const headerTitle = this.exportTitleChk.checked ? (this.titleInput.value.trim() || 'MolArt Molecular Zoo') : undefined;
+      const headerTitle = this.exportTitleChk.checked ? (this.titleInput.value.trim() || 'MolZoo') : undefined;
       await this.ensureAllThumbsLoaded();
 
       const projected = this.projectAll(size, size, performance.now(), true);
@@ -1737,7 +1737,7 @@ export class ZooView {
         subtitleColor: isDark ? '#a1a1aa' : '#6e6e73',
         layers: svgLayers,
       });
-      const slug = (this.titleInput.value.trim() || 'molart-zoo').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const slug = (this.titleInput.value.trim() || 'molzoo').toLowerCase().replace(/[^a-z0-9]+/g, '-');
       triggerFileDownload(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }), `${slug}-${this.items.length}mol-illustrator.svg`);
       this.exportPopover.classList.add('hidden');
     } finally {
@@ -1748,14 +1748,14 @@ export class ZooView {
   private downloadJson(): void {
     const payload: ZooManifest = {
       version: 1,
-      title: this.titleInput.value.trim() || 'MolArt Molecular Zoo',
+      title: this.titleInput.value.trim() || 'MolZoo',
       generatedAt: new Date().toISOString().slice(0, 10),
       items: this.items,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `molart-zoo-${this.items.length}mol.json`;
+    a.download = `molzoo-${this.items.length}mol.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }

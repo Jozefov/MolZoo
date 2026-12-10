@@ -1,7 +1,7 @@
 /**
  * Macromolecular Sculptural & Artist Geometry Bridge (`macroArtMesh.ts`).
  *
- * Bridges Proteins, Enzymes, DNA, RNA, Ligands, and Binding Pockets cleanly into ALL 43 MolArt
+ * Bridges Proteins, Enzymes, DNA, RNA, Ligands, and Binding Pockets cleanly into all 47 MolZoo
  * styles while preserving sub-Angstrom alignment inside multi-entity complexes and keeping
  * `mol.coords` strictly immutable:
  *   - Polymer entities (`protein`, `dna`, `rna`) render via native Richardson Protein Ribbons,
@@ -21,6 +21,7 @@ import { buildProteinRibbon, mergeMeshData } from './proteinRibbon';
 import { buildNucleicMesh } from './nucleicMesh';
 import { buildMacroSurface } from './macroSurface';
 import { buildPocketMesh, extractSubMolecule } from './pocketMesh';
+import { principalFrame } from './frame';
 import { extractMacroMotifs } from './macroMotifs';
 import {
   buildMacroDimSum,
@@ -29,7 +30,6 @@ import {
   buildMacroSlovakFolk,
   buildMacroCicmany,
   buildMacroMondrian,
-  buildMacroOrigami,
   buildMacroBalloon,
 } from './macroNativeFoodFolkCraft';
 import {
@@ -40,19 +40,19 @@ import {
   buildMacroGlass,
   buildMacroCeramic,
   buildMacroCoral,
-  buildMacroWood,
   buildMacroBotanical,
   buildMacroPainterNative,
   buildMacroElastic,
 } from './macroNativeArtistsNature';
 import { buildFurMesh } from './furMesh';
 import { buildCoralMesh } from './coralMesh';
-import { buildOrigamiMesh } from './origamiMesh';
-import { buildWoodMesh } from './woodMesh';
+import { buildOrigamiMesh, buildMacroOrigami } from './origamiMesh';
+import { buildWoodMesh, buildMacroWood } from './woodMesh';
 import { buildBalloonMesh } from './balloonMesh';
 import { buildTerrariumMesh } from './terrariumMesh';
 import { buildBotanicalMesh } from './botanicalMesh';
 import { buildIceMesh } from './iceMesh';
+import { buildClayMesh, buildMacroClay } from './clayMesh';
 import { buildSlovakFolkMesh } from './slovakFolkMesh';
 import { buildCicmanyMesh } from './cicmanyMesh';
 import { buildKompotMesh } from './kompotMesh';
@@ -375,6 +375,8 @@ function buildLigandMeshForStyle(
   const artOn = ctx.artOn && !!style.art;
   const useSurface = rep === 'blob' || rep === 'surface' || (rep === 'auto' && ((artOn && !!style.art?.surface) || style.mesh === 'surface'));
   const meshRep: Representation = rep === 'auto' || rep === 'flow' || rep === 'blob' || rep === 'surface' ? 'ball-stick' : rep;
+  // Orient sculptural/folk/food motifs to the ligand's own principal plane (so blossoms/steamers face front!)
+  const ligAxes = sub.atoms.length >= 4 ? principalFrame(sub).axes : ctx.frameAxes;
 
   let m: MeshData;
   if (useSurface) {
@@ -385,62 +387,64 @@ function buildLigandMeshForStyle(
       showHydrogens: ctx.showH,
       seed: ctx.seed,
       painterlyCoords: !isSurfAO,
-      frameAxes: ctx.frameAxes,
+      frameAxes: ligAxes,
       frameCentre: ctx.frameCentre,
     });
   } else if (rep === 'auto' && style.mesh === 'fur') {
-    m = buildFurMesh(sub, { ...(style.fur ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildFurMesh(sub, { ...(style.fur ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'coral') {
-    m = buildCoralMesh(sub, { ...(style.coral ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildCoralMesh(sub, { ...(style.coral ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'origami') {
-    m = buildOrigamiMesh(sub, { ...(style.origami ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildOrigamiMesh(sub, { ...(style.origami ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'wood') {
-    m = buildWoodMesh(sub, { ...(style.wood ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildWoodMesh(sub, { ...(style.wood ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'balloon') {
-    m = buildBalloonMesh(sub, { ...(style.balloon ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildBalloonMesh(sub, { ...(style.balloon ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'terrarium') {
-    m = buildTerrariumMesh(sub, { ...(style.terrarium ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildTerrariumMesh(sub, { ...(style.terrarium ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'botanical') {
-    m = buildBotanicalMesh(sub, { ...(style.botanical ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildBotanicalMesh(sub, { ...(style.botanical ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'ice') {
-    m = buildIceMesh(sub, { ...(style.ice ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildIceMesh(sub, { ...(style.ice ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'slovakfolk') {
-    m = buildSlovakFolkMesh(sub, { ...(style.slovakfolk ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildSlovakFolkMesh(sub, { ...(style.slovakfolk ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'cicmany') {
-    m = buildCicmanyMesh(sub, { ...(style.cicmany ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildCicmanyMesh(sub, { ...(style.cicmany ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'kompot') {
-    m = buildKompotMesh(sub, { ...(style.kompot ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildKompotMesh(sub, { ...(style.kompot ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'borneo') {
-    m = buildBorneoMesh(sub, { ...(style.borneo ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildBorneoMesh(sub, { ...(style.borneo ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'dimsum') {
-    m = buildDimSumMesh(sub, { ...(style.dimsum ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildDimSumMesh(sub, { ...(style.dimsum ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'spaghetti') {
-    m = buildSpaghettiMesh(sub, { ...(style.spaghetti ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildSpaghettiMesh(sub, { ...(style.spaghetti ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'children') {
-    m = buildChildrenMesh(sub, { ...(style.children ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildChildrenMesh(sub, { ...(style.children ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'christmas') {
-    m = buildChristmasMesh(sub, { ...(style.christmas ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildChristmasMesh(sub, { ...(style.christmas ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'halloween') {
-    m = buildHalloweenMesh(sub, { ...(style.halloween ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildHalloweenMesh(sub, { ...(style.halloween ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'valentine') {
-    m = buildValentineMesh(sub, { ...(style.valentine ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildValentineMesh(sub, { ...(style.valentine ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'easter') {
-    m = buildEasterMesh(sub, { ...(style.easter ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildEasterMesh(sub, { ...(style.easter ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
+  } else if (rep === 'auto' && style.mesh === 'clay') {
+    m = buildClayMesh(sub, { ...(style.clay ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, artOn, frameAxes: ligAxes });
   } else if (rep === 'flow' || (rep === 'auto' && !!style.flow)) {
-    m = buildFlowRibbon(sub, { ...(style.flow ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildFlowRibbon(sub, { ...(style.flow ?? {}), showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else if (rep === 'auto' && style.mesh === 'abstract' && style.abstract) {
-    m = buildAbstractMesh(sub, { ...style.abstract, showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ctx.frameAxes });
+    m = buildAbstractMesh(sub, { ...style.abstract, showHydrogens: ctx.showH, seed: ctx.seed, frameAxes: ligAxes });
   } else {
     m = buildMoleculeMesh(sub, {
       representation: meshRep,
       showHydrogens: ctx.showH,
-      frameAxes: ctx.frameAxes,
+      frameAxes: ligAxes,
       ...(style.molecule ?? {}),
     });
   }
 
   if (rep === 'auto' && style.painterArt) {
-    m = appendPainterArt(m, sub, style.painterArt, { seed: ctx.seed, art: artOn, radius: 5.0, frameAxes: ctx.frameAxes });
+    m = appendPainterArt(m, sub, style.painterArt, { seed: ctx.seed, art: artOn, radius: 5.0, frameAxes: ligAxes });
   }
   for (let i = 0; i < m.vertexCount; i++) m.info[4 * i] = ent.index;
   return m;
@@ -534,7 +538,7 @@ export function buildMacroLayerMesh(
         style.mesh === 'botanical' || style.mesh === 'ice' || style.mesh === 'slovakfolk' ||
         style.mesh === 'cicmany' || style.mesh === 'kompot' || style.mesh === 'borneo' ||
         style.mesh === 'dimsum' || style.mesh === 'spaghetti' || style.mesh === 'children' ||
-        style.mesh === 'christmas' || style.mesh === 'halloween' || style.mesh === 'valentine' || style.mesh === 'easter';
+        style.mesh === 'christmas' || style.mesh === 'halloween' || style.mesh === 'valentine' || style.mesh === 'easter' || style.mesh === 'clay';
 
       if (isSculptural) {
         // Extract true 1:1 Angstrom macromolecular motifs (per-turn alpha-helices, beta-strands,
@@ -561,7 +565,7 @@ export function buildMacroLayerMesh(
           } else if (style.mesh === 'cicmany') {
             nativeMesh = buildMacroCicmany(motifs, ctx.frameAxes);
           } else if (style.mesh === 'origami') {
-            nativeMesh = buildMacroOrigami(motifs);
+            nativeMesh = buildMacroOrigami(motifs, ctx.seed, ctx.frameAxes, artOn);
           } else if (style.mesh === 'balloon') {
             nativeMesh = buildMacroBalloon(motifs);
           } else if (style.mesh === 'coral') {
@@ -590,6 +594,8 @@ export function buildMacroLayerMesh(
             nativeMesh = buildMacroValentine(motifs, ctx.seed, ctx.frameAxes, artOn);
           } else if (style.mesh === 'easter') {
             nativeMesh = buildMacroEaster(motifs, ctx.seed, ctx.frameAxes, artOn);
+          } else if (style.mesh === 'clay') {
+            nativeMesh = buildMacroClay(motifs, ctx.seed, ctx.frameAxes, artOn);
           } else if (style.mesh === 'children') {
             nativeMesh = buildChildrenMesh(mol, {
               ...(style.children ?? {}),
@@ -601,7 +607,7 @@ export function buildMacroLayerMesh(
           } else if (style.mesh === 'terrarium') {
             nativeMesh = buildTerrariumMesh(mol, {
               ...(style.terrarium ?? {}),
-              grassCount: artOn ? 24000 : 21000,
+              grassCount: artOn ? 5400 : 4200,
               seed: ctx.seed,
               frameAxes: ctx.frameAxes,
               macroMotifs: motifs,
@@ -638,7 +644,7 @@ export function buildMacroLayerMesh(
           } else if (style.mesh === 'balloon') {
             sm = buildBalloonMesh(proxy, { ...(style.balloon ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
           } else if (style.mesh === 'terrarium') {
-            sm = buildTerrariumMesh(proxy, { ...(style.terrarium ?? {}), grassCount: Math.min(16000, style.terrarium?.grassCount ?? 16000), seed: ctx.seed, frameAxes: ctx.frameAxes });
+            sm = buildTerrariumMesh(proxy, { ...(style.terrarium ?? {}), grassCount: Math.min(4400, style.terrarium?.grassCount ?? 4000), seed: ctx.seed, frameAxes: ctx.frameAxes });
           } else if (style.mesh === 'botanical') {
             sm = buildBotanicalMesh(proxy, { ...(style.botanical ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
           } else if (style.mesh === 'ice') {
@@ -663,6 +669,8 @@ export function buildMacroLayerMesh(
             sm = buildValentineMesh(proxy, { ...(style.valentine ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
           } else if (style.mesh === 'easter') {
             sm = buildEasterMesh(proxy, { ...(style.easter ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
+          } else if (style.mesh === 'clay') {
+            sm = buildClayMesh(proxy, { ...(style.clay ?? {}), seed: ctx.seed, artOn, frameAxes: ctx.frameAxes });
           } else {
             sm = buildChildrenMesh(proxy, { ...(style.children ?? {}), seed: ctx.seed, frameAxes: ctx.frameAxes });
           }
