@@ -1022,18 +1022,6 @@ export class ZooView {
       ctx.beginPath();
       ctx.arc(cx, cy, haloR * 1.12, 0, Math.PI * 2);
       ctx.fill();
-
-      // Delicate editorial hairline circle frame in Circle mode
-      if (ease > 0.05) {
-        ctx.save();
-        ctx.globalAlpha = ease;
-        ctx.strokeStyle = opts.bg === 'obsidian' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(20, 24, 32, 0.055)';
-        ctx.lineWidth = Math.max(1, minDim * 0.0014);
-        ctx.beginPath();
-        ctx.arc(cx, cy, haloR * 1.01, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
     }
 
     // Empty state message
