@@ -186,6 +186,14 @@ export function mergeDockedLigand(host: Molecule, ligand: Molecule, ligandLabel?
     }),
   ]);
 
+  const atomResidue = new Int32Array(nHost + nLig);
+  atomResidue.set(hostBio.atomResidue, 0);
+  atomResidue.fill(newResIdx, nHost);
+
+  const atomBFactor = new Float32Array(nHost + nLig);
+  atomBFactor.set(hostBio.atomBFactor, 0);
+  atomBFactor.fill(50, nHost);
+
   return Object.freeze({
     ...host,
     id: `${host.id} + ${cleanId}`,
@@ -201,6 +209,8 @@ export function mergeDockedLigand(host: Molecule, ligand: Molecule, ligandLabel?
       modality: 'complex' as const,
       entities,
       residues,
+      atomResidue,
+      atomBFactor,
       summary: {
         ...hostBio.summary,
         ligands: hostBio.summary.ligands + 1,

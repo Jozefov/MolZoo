@@ -1,4 +1,6 @@
 import { loadMolecule, loadMoleculeFromBytes, LoadMetadata, serializePdb, serializeSdf } from '../io/load';
+import { gunzipBytes } from '../io/gzip';
+import { cacheStructureText, loadCachedStructure, normalizeThumbBlob } from '../io/zooStorage';
 import { fetchFromPubChem, fetchNaturalProduct, suggestCompounds } from '../io/databases';
 import { CURATED_SAMPLES, DEFAULT_EXEMPLAR_IDS, EXTRA_NATURAL_PRODUCTS } from '../io/naturalProducts';
 import {
@@ -26,7 +28,7 @@ import type { EntityKind, Modality } from '../model/biomolecule';
 import type { Representation } from '../geometry/moleculeMesh';
 import { allStyles, getStyle, styleGroupOf } from '../art/registry';
 import { CameraState, MacroColorScheme, EntityRenderConfig, MAX_LIGHTS, MolZooRenderer, RENDERER_VERSION } from '../renderer/renderer';
-import { ZooItem, ZooKey, ZooView, ZOO_DECKS } from './zoo';
+import { ZooItem, ZooKey, ZooManifest, ZooView, ZOO_DECKS } from './zoo';
 
 interface Settings {
   style: string;
@@ -144,6 +146,7 @@ export class App {
   private target = '';
   private pendingTimer = 0;
   private suggestTimer = 0;
+  private toastTimer = 0;
   private openDrawer: (focusSection?: string) => void = () => {};
   private closeDrawer: () => void = () => {};
   private syncDrawerDbTab: (mod: Modality) => void = () => {};
@@ -198,18 +201,22 @@ export class App {
     this.settings.asciiAmount = num(this.settings.asciiAmount, 0.5, 0, 1);
 
     const canvas = h('canvas', { id: 'view', tabindex: '0', 'aria-label': 'Molecule view. Drag to rotate, scroll to zoom, right-drag to pan.' }) as HTMLCanvasElement;
-    const main = h('main', {}, canvas, h('div', { class: 'drop hidden', id: 'drop' }, 'Drop .cif / .cif.gz / .bcif / .pdb / .sdf / .mol2 / .molzoo.json'));
+    const dropOverlay = h('div', { class: 'drop hidden', id: 'drop' }, 'Drop .pdb / .cif / .cif.gz / .bcif / .sdf / .mol2 / .xyz / .molzoo.json / .zoo.json');
+    const toastEl = h('div', { class: 'zoo-toast hidden', role: 'status', 'aria-live': 'polite' });
+    this.els.toast = toastEl;
+    const main = h('main', {}, canvas);
     const ui = this.buildPanel();
     this.els.canvasLabel = h('div', { class: 'canvas-label hidden', 'aria-live': 'polite' });
     main.append(this.els.canvasLabel, this.els.status, this.els.error);
     this.zoo = new ZooView({
       onOpenInStudio: (item) => this.openZooItemInStudio(item),
+      onRequestUpload: () => (document.getElementById('file') as HTMLInputElement | null)?.click(),
       onCountChange: (count) => {
         const badge = this.els.zooBadge;
         if (badge) badge.textContent = count > 0 ? String(count) : '';
       },
     });
-    root.append(ui.top, main, ui.dock, ui.scrim, ui.drawer, this.zoo.el);
+    root.append(ui.top, main, ui.dock, ui.scrim, ui.drawer, this.zoo.el, dropOverlay, toastEl);
 
     this.r = new MolZooRenderer(canvas);
     this.r.style = getStyle(this.settings.style);
@@ -221,7 +228,7 @@ export class App {
       light: this.lightParam(),
     };
     this.r.controls.addEventListener('change', () => this.scheduleCameraSave());
-    this.bindDrop(main);
+    this.bindDrop(root);
     this.bindKeys(canvas);
     new ResizeObserver(() => this.r.invalidate()).observe(main);
     this.refreshStyleUI();
@@ -757,6 +764,8 @@ export class App {
     els.hint.addEventListener('click', () => file.click());
 
     const openBtn = h('button', {}, 'Open file…');
+    const uploadTopBtn = h('button', { type: 'button', title: 'Upload local .pdb, .cif, .cif.gz, .bcif, .sdf, .mol2, .xyz, .molzoo.json or .zoo.json' }, 'Upload');
+    uploadTopBtn.addEventListener('click', () => file.click());
     const downloadSdfBtn = h('button', { type: 'button', title: 'Download the loaded 3D structure (.sdf for small molecules, .pdb for macromolecules)' }, 'Download .sdf');
     downloadSdfBtn.addEventListener('click', () => this.downloadStructure());
     els.downloadStructBtn = downloadSdfBtn;
@@ -769,7 +778,10 @@ export class App {
     const zooBadge = h('span', { class: 'zoo-badge' }, '');
     els.zooBadge = zooBadge;
     const zooBtn = h('button', { type: 'button', class: 'zoo-open-btn', title: 'Open your 3D spherical Molecular Zoo atlas' }, 'Zoo', zooBadge);
-    zooBtn.addEventListener('click', () => void this.zoo.open());
+    zooBtn.addEventListener('click', () => {
+      this.els.toast?.classList.add('hidden');
+      void this.zoo.open();
+    });
     const moreBtn = h('button', { id: 'moreBtn', class: 'round', 'aria-label': 'More', 'aria-expanded': 'false', title: 'More' }, '···');
     const closeBtn = h('button', { class: 'round', 'aria-label': 'Close' }, '×');
     const scrim = h('div', { class: 'scrim hidden' });
@@ -962,7 +974,7 @@ export class App {
       { class: 'top' },
       h('div', { class: 'brand' }, h('h1', {}, 'MolZoo'), els.name, els.hint),
       h('div', { class: 'nav-center' }, modalityTabs, exemplarBtns),
-      h('div', { class: 'row' }, addZooBtn, zooBtn, searchBtn, moreBtn, exportBtn),
+      h('div', { class: 'row' }, addZooBtn, zooBtn, uploadTopBtn, searchBtn, moreBtn, exportBtn),
     );
     const statement = h('div', { class: 'statement hidden', role: 'note', 'aria-live': 'polite' });
     els.statement = statement;
@@ -2357,8 +2369,9 @@ export class App {
     try {
       const m = loadMolecule(text, name.replace(/ \(.*\)$/, ''), meta);
       this.rawLoadedText = text;
-      this.activePdbId = m.bio?.pdbId ?? '';
-      this.activeUniProtId = m.bio?.uniprotId ?? '';
+      this.activePdbId = '';
+      this.activeUniProtId = '';
+      this.activeBioAssembly = false;
       this.mountMolecule(m, name, false, '', '', undefined, !!opts.autoMix);
     } catch (e) {
       this.showError((e as Error).message);
@@ -2366,72 +2379,108 @@ export class App {
     }
   }
 
-  private async addCurrentToZoo(btn: HTMLButtonElement) {
+  async addCurrentToZooItem(): Promise<ZooItem | null> {
     const m = this.molecule;
-    if (!m) return;
+    if (!m) return null;
+    await this.zoo.initLoad();
+    const rawBlob = await this.r.exportPNG(512, 512, true);
+    const thumb = await normalizeThumbBlob(rawBlob, 512);
+    const st = getStyle(this.settings.style);
+    const colors = this.colorsFor(st.id);
+    const sampleId = this.isSample && this.activeSampleId ? this.activeSampleId : undefined;
+    const bioSampleId = this.activeBioSampleId || undefined;
+    const pdbId = this.activePdbId || undefined;
+    const uniprotId = this.activeUniProtId || undefined;
+    const modality: Modality = m.bio ? m.bio.modality : 'small-molecule';
+    const zooGroup: ZooItem['zooGroup'] =
+      modality === 'nucleic'
+        ? (m.bio && m.bio.summary.rna > m.bio.summary.dna ? 'rna' : 'dna')
+        : modality;
+
+    let structureKey: string | undefined;
+    let structureFileName: string | undefined;
+    if (m.bio && !bioSampleId && !pdbId && !uniprotId) {
+      const rawText = this.rawLoadedText || serializePdb(m);
+      structureFileName = this.rawLoadedText && this.fileName ? this.fileName : `${m.id}.pdb`;
+      structureKey = await cacheStructureText(rawText, structureFileName);
+    }
+
+    const entityStyles: ZooItem['entityStyles'] = m.bio && Object.keys(this.entityOverrides).length
+      ? Object.fromEntries(
+          Object.entries(this.entityOverrides).map(([k, v]) => [
+            k,
+            {
+              ...(v.style ? { style: v.style.id } : {}),
+              ...(typeof v.visible === 'boolean' ? { visible: v.visible } : {}),
+              ...(v.colorScheme ? { colorScheme: v.colorScheme } : {}),
+              ...(v.representation ? { representation: v.representation } : {}),
+              ...(typeof v.art === 'boolean' ? { art: v.art } : {}),
+              ...(v.colors ? { colors: [rgbToHex(v.colors[0]), rgbToHex(v.colors[1])] as [string, string] } : {}),
+            },
+          ]),
+        )
+      : undefined;
+
+    let styleLabel = st.label;
+    if (m.bio && entityStyles) {
+      const visStyles = new Set<string>();
+      for (const e of m.bio.entities) {
+        const ov = this.entityOverrides[e.id];
+        const vis = ov && typeof ov.visible === 'boolean' ? ov.visible : (e.kind !== 'water' && !e.isBufferArtifact && e.kind !== 'pocket');
+        if (!vis) continue;
+        visStyles.add(ov?.style?.id ?? st.id);
+      }
+      if (visStyles.size > 1) styleLabel = 'Mixed Styles';
+      else if (visStyles.size === 1) styleLabel = getStyle([...visStyles][0]).label;
+    }
+
+    const item: ZooItem = {
+      id: `${m.id.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${st.id}-${Date.now().toString(36)}`,
+      name: m.id,
+      formula: m.bio ? this.bioSummaryText(m) : m.formula,
+      mw: Math.round(m.molecularWeight),
+      modality,
+      zooGroup,
+      isCustom: true,
+      sampleId,
+      bioSampleId,
+      pdbId,
+      bioAssembly: this.activeBioAssembly || undefined,
+      uniprotId,
+      pubchemCid: m.pubchemCid,
+      sdf: !m.bio && !sampleId ? serializeSdf(m) : undefined,
+      structureKey,
+      structureFileName,
+      style: st.id,
+      styleLabel,
+      representation: this.settings.representation,
+      colorScheme: m.bio ? (this.settings.colorScheme ?? 'style') : undefined,
+      entityStyles,
+      artMode: !!this.settings.artMode,
+      showHydrogens: !!this.settings.showHydrogens,
+      seed: this.settings.seed,
+      deform: this.settings.deform,
+      colors,
+      camera: this.r.getCameraState(),
+      thumb,
+    };
+    const saved = this.zoo.addItem(item);
+    await this.zoo.flushPersist();
+    this.els.zooBadge?.classList.remove('pop');
+    void this.els.zooBadge?.offsetWidth;
+    this.els.zooBadge?.classList.add('pop');
+    this.showToast(`Saved "${m.id}" to My Zoo`, 'Open My Zoo', () => void this.zoo.open('custom'));
+    return saved;
+  }
+
+  private async addCurrentToZoo(btn: HTMLButtonElement) {
+    if (!this.molecule) return;
     const prev = btn.textContent || '+ Zoo';
     btn.disabled = true;
     btn.textContent = 'Saving…';
     try {
-      const blob = await this.r.exportPNG(512, 512, true);
-      const thumb = await new Promise<string>((resolve) => {
-        const fr = new FileReader();
-        fr.onload = () => resolve(String(fr.result));
-        fr.readAsDataURL(blob);
-      });
-      const st = getStyle(this.settings.style);
-      const colors = this.colorsFor(st.id);
-      const sampleId = this.isSample && this.activeSampleId ? this.activeSampleId : undefined;
-      const bioSampleId = this.activeBioSampleId || undefined;
-      const pdbId = this.activePdbId || m.bio?.pdbId || undefined;
-      const uniprotId = this.activeUniProtId || m.bio?.uniprotId || undefined;
-      const modality: Modality = m.bio ? m.bio.modality : 'small-molecule';
-      const zooGroup: ZooItem['zooGroup'] =
-        modality === 'nucleic'
-          ? (m.bio && m.bio.summary.rna > m.bio.summary.dna ? 'rna' : 'dna')
-          : modality;
-      const entityStyles: ZooItem['entityStyles'] = m.bio && Object.keys(this.entityOverrides).length
-        ? Object.fromEntries(
-            Object.entries(this.entityOverrides).map(([k, v]) => [
-              k,
-              {
-                ...(v.style ? { style: v.style.id } : {}),
-                ...(typeof v.visible === 'boolean' ? { visible: v.visible } : {}),
-                ...(v.colorScheme ? { colorScheme: v.colorScheme } : {}),
-              },
-            ]),
-          )
-        : undefined;
-      const item: ZooItem = {
-        id: `${m.id.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${st.id}-${Date.now().toString(36)}`,
-        name: m.id,
-        formula: m.bio ? this.bioSummaryText(m) : m.formula,
-        mw: Math.round(m.molecularWeight),
-        modality,
-        zooGroup,
-        sampleId,
-        bioSampleId,
-        pdbId,
-        bioAssembly: this.activeBioAssembly || undefined,
-        uniprotId,
-        pubchemCid: m.pubchemCid,
-        sdf: !m.bio && !sampleId && !m.pubchemCid ? serializeSdf(m) : undefined,
-        style: st.id,
-        styleLabel: entityStyles && Object.keys(entityStyles).length > 1 ? 'Mixed Styles' : st.label,
-        representation: this.settings.representation,
-        colorScheme: m.bio ? (this.settings.colorScheme ?? 'style') : undefined,
-        entityStyles,
-        artMode: !!this.settings.artMode,
-        showHydrogens: !!this.settings.showHydrogens,
-        seed: this.settings.seed,
-        colors,
-        thumb,
-      };
-      this.zoo.addItem(item);
+      await this.addCurrentToZooItem();
       btn.textContent = 'Saved!';
-      this.els.zooBadge?.classList.remove('pop');
-      void this.els.zooBadge?.offsetWidth;
-      this.els.zooBadge?.classList.add('pop');
       setTimeout(() => {
         btn.textContent = prev;
         btn.disabled = false;
@@ -2450,24 +2499,43 @@ export class App {
     this.settings.artMode = item.artMode;
     this.settings.showHydrogens = item.showHydrogens;
     this.settings.seed = item.seed;
+    const dVal = typeof item.deform === 'number' && Number.isFinite(item.deform) ? item.deform : 0;
+    this.settings.deform = dVal;
+    this.settings.deforms = { ...(this.settings.deforms ?? {}), [item.style]: dVal };
     if (item.colors) {
       this.settings.colors = { ...(this.settings.colors ?? {}), [item.style]: item.colors };
     }
     this.saveSettings();
-    if (item.bioSampleId) {
-      await this.loadBioSample(item.bioSampleId, { skipDefaultMix: true });
-    } else if (item.pdbId) {
-      await this.fetchRCSB(item.pdbId, !!item.bioAssembly, { skipDefaultMix: true });
-    } else if (item.uniprotId) {
-      await this.fetchAlphaFold(item.uniprotId);
-    } else if (item.sdf) {
-      await this.loadText(item.sdf, `${item.name}.sdf`, { id: item.name, pubchemCid: item.pubchemCid });
-    } else if (item.sampleId) {
-      await this.loadSample(item.sampleId);
-    } else if (item.pubchemCid) {
-      await this.fetchPubChem(String(item.pubchemCid));
-    } else {
-      await this.fetchPubChem(item.name);
+    let loadedFromCache = false;
+    if (item.structureText) {
+      await this.loadText(item.structureText, item.structureFileName || `${item.name}.pdb`, { id: item.name, pubchemCid: item.pubchemCid });
+      loadedFromCache = true;
+    } else if (item.structureKey) {
+      const cached = await loadCachedStructure(item.structureKey);
+      if (cached) {
+        await this.loadText(cached.text, item.structureFileName || cached.fileName || `${item.name}.pdb`, { id: item.name, pubchemCid: item.pubchemCid });
+        loadedFromCache = true;
+      }
+    }
+    if (!loadedFromCache) {
+      if (item.bioSampleId) {
+        await this.loadBioSample(item.bioSampleId, { skipDefaultMix: true });
+      } else if (item.pdbId) {
+        await this.fetchRCSB(item.pdbId, !!item.bioAssembly, { skipDefaultMix: true });
+      } else if (item.uniprotId) {
+        await this.fetchAlphaFold(item.uniprotId);
+      } else if (item.sdf) {
+        await this.loadText(item.sdf, `${item.name}.sdf`, { id: item.name, pubchemCid: item.pubchemCid });
+      } else if (item.sampleId) {
+        await this.loadSample(item.sampleId);
+      } else if (item.pubchemCid) {
+        await this.fetchPubChem(String(item.pubchemCid));
+      } else if (!item.modality || item.modality === 'small-molecule') {
+        await this.fetchPubChem(item.name);
+      } else {
+        this.showError(`Cached 3D coordinates for "${item.name}" are not available locally. Please re-upload the structure.`);
+        return;
+      }
     }
     if (item.modality) {
       this.setActiveModality(item.modality);
@@ -2478,16 +2546,23 @@ export class App {
       let hiddenSome = false;
       for (const [eid, ec] of Object.entries(item.entityStyles)) {
         if (ec.visible === false) hiddenSome = true;
+        const cA = ec.colors?.[0] ? hexToRgb(ec.colors[0]) : null;
+        const cB = ec.colors?.[1] ? hexToRgb(ec.colors[1]) : null;
         this.entityOverrides[eid] = {
           ...(ec.style ? { style: getStyle(ec.style) } : {}),
           ...(typeof ec.visible === 'boolean' ? { visible: ec.visible } : {}),
           ...(ec.colorScheme ? { colorScheme: ec.colorScheme } : {}),
+          ...(ec.representation ? { representation: ec.representation } : {}),
+          ...(typeof ec.art === 'boolean' ? { art: ec.art } : {}),
+          ...(cA && cB ? { colors: [cA, cB] } : {}),
         };
         if (ec.style) chainMap[eid] = ec.style;
       }
       this.settings.chainStyles = { ...(this.settings.chainStyles ?? {}), [this.molecule.id]: chainMap };
       this.applyEntityOverrides();
-      if (hiddenSome) {
+      if (item.camera && MolZooRenderer.validCamera(item.camera)) {
+        this.r.setCameraState(item.camera);
+      } else if (hiddenSome) {
         const visIds = this.molecule.bio.entities
           .filter((e) => {
             if (e.kind === 'water' || e.isBufferArtifact) return false;
@@ -2504,6 +2579,8 @@ export class App {
       this.refreshChainUI();
       this.refreshChainsStudio();
       this.refreshStyleUI();
+    } else if (item.camera && MolZooRenderer.validCamera(item.camera)) {
+      this.r.setCameraState(item.camera);
     } else {
       this.r.resetCamera();
     }
@@ -2641,21 +2718,46 @@ export class App {
     if (lower.endsWith('.json')) {
       const text = await f.text();
       if (isSceneRecipeJson(text)) {
+        if (this.zoo?.isOpen()) this.zoo.close();
         await this.applySceneRecipe(parseSceneRecipe(text));
         return;
       }
-      this.showError('Unrecognized JSON file (expected a .molzoo.json scene recipe).');
+      try {
+        const parsed = JSON.parse(text) as ZooManifest;
+        if (parsed && Array.isArray(parsed.items)) {
+          const n = await this.zoo.importManifest(parsed);
+          await this.zoo.open('custom');
+          this.showToast(`Imported ${n} ${n === 1 ? 'specimen' : 'specimens'} into My Zoo`);
+          return;
+        }
+      } catch {
+        /* fall through to error */
+      }
+      this.showError('Unrecognized JSON file (expected a .molzoo.json scene recipe or a .zoo.json Zoo manifest).');
       return;
     }
+    if (this.zoo?.isOpen()) this.zoo.close();
     if (lower.endsWith('.gz') || lower.endsWith('.bcif')) {
       this.showStatus(`Loading ${f.name}…`);
       try {
         const bytes = new Uint8Array(await f.arrayBuffer());
         const m = await loadMoleculeFromBytes(bytes, f.name);
-        this.rawLoadedText = '';
-        this.activePdbId = m.bio?.pdbId ?? '';
-        this.activeUniProtId = m.bio?.uniprotId ?? '';
-        this.mountMolecule(m, f.name, false, '', '');
+        let rawText = '';
+        if (lower.endsWith('.gz') && !lower.endsWith('.bcif.gz')) {
+          try {
+            const plain = await gunzipBytes(bytes);
+            if (plain.byteLength <= 12 * 1024 * 1024) {
+              rawText = new TextDecoder('utf-8').decode(plain);
+            }
+          } catch {
+            /* fallback to serializePdb when caching */
+          }
+        }
+        this.rawLoadedText = rawText;
+        this.activePdbId = '';
+        this.activeUniProtId = '';
+        this.activeBioAssembly = false;
+        this.mountMolecule(m, f.name, false, '', '', undefined, true);
       } catch (e) {
         this.showError((e as Error).message);
       } finally {
@@ -2685,12 +2787,18 @@ export class App {
       const merged = mergeDockedLigand(this.molecule, lig, f.name);
       const newEnt = merged.bio!.entities[merged.bio!.entities.length - 1];
       const prevOverrides = { ...this.entityOverrides };
-      this.mountMolecule(merged, `${this.fileName} + ${f.name}`, false, '', this.activeBioSampleId, 'complex');
+      this.rawLoadedText = '';
+      this.activeBioSampleId = '';
+      this.activePdbId = '';
+      this.activeUniProtId = '';
+      this.activeBioAssembly = false;
+      this.mountMolecule(merged, `${this.fileName} + ${f.name}`, false, '', '', 'complex');
       this.entityOverrides = { ...prevOverrides, [newEnt.id]: { style: getStyle('gummy'), visible: true } };
       this.applyEntityOverrides();
       this.refreshChainUI();
       this.refreshChainsStudio();
       this.refreshStyleUI();
+      this.showToast(`Overlaid docked ligand "${lig.id}" onto complex`);
     } catch (e) {
       this.showError((e as Error).message);
     }
@@ -3123,6 +3231,22 @@ export class App {
 
   private showError(msg: string) { this.els.error.textContent = msg; }
   private showStatus(msg: string) { this.els.status.textContent = msg; }
+  private showToast(msg: string, actionLabel?: string, onAction?: () => void) {
+    const el = this.els.toast;
+    if (!el) return;
+    clearTimeout(this.toastTimer);
+    el.replaceChildren(h('span', { class: 'zoo-toast-msg' }, msg));
+    if (actionLabel && onAction) {
+      const btn = h('button', { type: 'button', class: 'zoo-toast-btn' }, actionLabel);
+      btn.addEventListener('click', () => {
+        el.classList.add('hidden');
+        onAction();
+      });
+      el.append(btn);
+    }
+    el.classList.remove('hidden');
+    this.toastTimer = window.setTimeout(() => el.classList.add('hidden'), actionLabel ? 5200 : 3200);
+  }
   private saveSettings() { store.set(SETTINGS_KEY, this.settings); }
 
   private scheduleCameraSave() {
@@ -3133,12 +3257,27 @@ export class App {
     }, 300);
   }
 
-  private bindDrop(main: HTMLElement) {
+  private bindDrop(host: HTMLElement) {
     const drop = document.getElementById('drop')!;
-    main.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.remove('hidden'); });
-    main.addEventListener('dragleave', () => drop.classList.add('hidden'));
-    main.addEventListener('drop', async (e) => {
+    let dragDepth = 0;
+    host.addEventListener('dragenter', (e) => {
+      if (!e.dataTransfer?.types?.includes('Files')) return;
       e.preventDefault();
+      dragDepth++;
+      drop.classList.remove('hidden');
+    });
+    host.addEventListener('dragover', (e) => {
+      if (!e.dataTransfer?.types?.includes('Files')) return;
+      e.preventDefault();
+      drop.classList.remove('hidden');
+    });
+    host.addEventListener('dragleave', () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) drop.classList.add('hidden');
+    });
+    host.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      dragDepth = 0;
       drop.classList.add('hidden');
       const f = e.dataTransfer?.files?.[0];
       if (f) await this.loadUploadedFile(f);

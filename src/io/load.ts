@@ -127,28 +127,66 @@ export async function loadMoleculeFromBytes(
   return loadMolecule(text, fileName, meta);
 }
 
-/** Serialize a macromolecule back to standard PDB format for convenient download. */
+/** Serialize a macromolecule back to standard PDB format for convenient download and local caching. */
 export function serializePdb(mol: Molecule): string {
   const lines: string[] = [
     `HEADER    ${(mol.bio?.modality ?? 'MOLECULE').toUpperCase().padEnd(40)} ${mol.id.slice(0, 4).toUpperCase().padStart(4)}`,
   ];
   if (mol.title) lines.push(`TITLE     ${mol.title.slice(0, 70)}`);
   const bio = mol.bio;
+  // Map multi-char chain IDs (e.g. docked ligand IDs) to unique single-char PDB chain identifiers
+  const chainAlias = new Map<string, string>();
+  const usedSingle = new Set<string>();
+  if (bio) {
+    for (const r of bio.residues) {
+      if (r.chainId.length === 1) {
+        chainAlias.set(r.chainId, r.chainId);
+        usedSingle.add(r.chainId);
+      }
+    }
+  }
+  const fallbackPool = 'ZYXWVUTSRQPONMLKJIHGFEDCBA0123456789';
+  const mapChain = (raw: string): string => {
+    const existing = chainAlias.get(raw);
+    if (existing) return existing;
+    for (const ch of fallbackPool) {
+      if (!usedSingle.has(ch)) {
+        usedSingle.add(ch);
+        chainAlias.set(raw, ch);
+        return ch;
+      }
+    }
+    const ch = raw.slice(0, 1) || 'A';
+    chainAlias.set(raw, ch);
+    return ch;
+  };
+
+  let prevPolymerChain = '';
   for (let i = 0; i < mol.atoms.length; i++) {
     const a = mol.atoms[i];
-    const ri = bio ? bio.atomResidue[i] : -1;
+    const ri = bio && i < bio.atomResidue.length ? bio.atomResidue[i] : -1;
     const res = ri >= 0 && bio ? bio.residues[ri] : null;
     const isHet = !res || (res.entityKind !== 'protein' && res.entityKind !== 'dna' && res.entityKind !== 'rna');
+    const rawCh = res?.chainId ?? a.componentId ?? 'A';
+    const ch = mapChain(rawCh);
+    if (!isHet && prevPolymerChain && prevPolymerChain !== ch) {
+      lines.push('TER');
+    }
+    if (!isHet) prevPolymerChain = ch;
+    else if (prevPolymerChain) {
+      lines.push('TER');
+      prevPolymerChain = '';
+    }
     const rec = isHet ? 'HETATM' : 'ATOM  ';
     const serial = String((i + 1) % 100000).padStart(5);
     const nm = a.name.length >= 4 ? a.name.slice(0, 4) : ` ${a.name.padEnd(3)}`;
     const comp = (res?.compId ?? 'LIG').slice(0, 3).padStart(3);
-    const ch = (res?.chainId ?? a.componentId ?? 'A').slice(0, 1);
     const seq = String((res?.seqId ?? 1) % 10000).padStart(4);
     const x = mol.coords[3 * i].toFixed(3).padStart(8);
     const y = mol.coords[3 * i + 1].toFixed(3).padStart(8);
     const z = mol.coords[3 * i + 2].toFixed(3).padStart(8);
-    const bf = (bio ? bio.atomBFactor[i] : 0).toFixed(2).padStart(6);
+    const bfVal = bio && i < bio.atomBFactor.length && Number.isFinite(bio.atomBFactor[i]) ? bio.atomBFactor[i] : 0;
+    const bf = bfVal.toFixed(2).padStart(6);
     const el = a.element.slice(0, 2).padStart(2);
     lines.push(`${rec}${serial} ${nm} ${comp} ${ch}${seq}    ${x}${y}${z}  1.00${bf}          ${el}`);
   }

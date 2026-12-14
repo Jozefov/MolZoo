@@ -8,7 +8,7 @@ import { coordinateFingerprint } from './model/molecule';
 import type { Representation } from './geometry/moleculeMesh';
 import type { CameraState, MacroColorScheme } from './renderer/renderer';
 import { RENDERER_VERSION } from './renderer/renderer';
-import type { ZooKey } from './ui/zoo';
+import type { ZooKey, ZooManifest } from './ui/zoo';
 
 const app = new App(document.getElementById('app')!);
 
@@ -139,17 +139,45 @@ const api = {
     await app.zoo.switchZoo(zooKey);
     return api.zooInfo();
   },
+  addToZoo: async () => {
+    const saved = await app.addCurrentToZooItem();
+    return saved
+      ? { id: saved.id, name: saved.name, modality: saved.modality ?? 'small-molecule', zooGroup: saved.zooGroup, style: saved.style, styleLabel: saved.styleLabel, hasCachedStructure: !!(saved.structureKey || saved.sdf) }
+      : null;
+  },
+  exportZooJson: () => app.zoo.buildExportManifest(),
+  importZooJson: async (manifest: ZooManifest | string) => {
+    const parsed = typeof manifest === 'string' ? (JSON.parse(manifest) as ZooManifest) : manifest;
+    const imported = await app.zoo.importManifest(parsed);
+    return { imported, ...api.zooInfo() };
+  },
+  saveNamedZoo: async (name: string) => {
+    const rec = app.zoo.saveNamedZoo(name);
+    await app.zoo.flushPersist();
+    return rec;
+  },
+  listSavedZoos: () => app.zoo.listSavedZoos(),
+  loadSavedZoo: async (id: string) => {
+    const ok = await app.zoo.loadSavedZoo(id);
+    await app.zoo.flushPersist();
+    return { ok, ...api.zooInfo() };
+  },
+  clearZooCache: () => app.zoo.clearLocalCache(),
   setZooLayout: (layout: 'orbit' | 'circle') => app.zoo.setLayout(layout),
   setZooLabels: (on: boolean) => app.zoo.setLabels(on),
   zooInfo: () => ({
     open: app.zoo.isOpen(),
     activeZoo: app.zoo.getActiveZoo(),
     count: app.zoo.getCount(),
+    customCount: app.zoo.getCustomCount(),
+    savedZoos: app.zoo.listSavedZoos(),
     items: app.zoo.getItems().map((x) => ({
       id: x.id,
       name: x.name,
       modality: x.modality ?? 'small-molecule',
       zooGroup: x.zooGroup,
+      isCustom: !!x.isCustom,
+      hasCachedStructure: !!(x.structureKey || x.sdf),
       style: x.style,
       styleLabel: x.styleLabel,
     })),

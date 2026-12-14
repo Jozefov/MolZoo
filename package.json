@@ -14,7 +14,7 @@
     "build:zoo": "node scripts/build-default-zoo.mjs",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "node tests/e2e/run.mjs"
+    "test:e2e": "node tests/e2e/run.mjs && node tests/e2e/user-zoo.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"
