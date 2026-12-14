@@ -18,7 +18,7 @@ const SAMPLES = join(process.cwd(), 'public', 'samples');
 
 describe('User uploads, docked complexes, and local Zoo cache', () => {
   it('merges a docked ligand onto a real protein and round-trips through PDB serialization cleanly', () => {
-    const cifGz = readFileSync(join(SAMPLES, 'bio', '1ubq.cif.gz'));
+    const cifGz = readFileSync(join(SAMPLES, 'bio', '1UBQ.cif.gz'));
     const cifText = gunzipSync(cifGz).toString('utf8');
     const host = loadMolecule(cifText, 'my_ubiquitin.cif');
     const ligText = readFileSync(join(SAMPLES, 'caffeine.sdf'), 'utf8');

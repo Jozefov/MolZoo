@@ -28,9 +28,9 @@ rmSync(TMP_DIR, { recursive: true, force: true });
 mkdirSync(TMP_DIR, { recursive: true });
 if (SHOT_DIR) mkdirSync(SHOT_DIR, { recursive: true });
 
-const ubqCifText = gunzipSync(readFileSync(join(SAMPLES, 'bio', '1ubq.cif.gz'))).toString('utf8');
-const bnaCifText = gunzipSync(readFileSync(join(SAMPLES, 'bio', '1bna.cif.gz'))).toString('utf8');
-const ehzCifGz = readFileSync(join(SAMPLES, 'bio', '1ehz.cif.gz'));
+const ubqCifText = gunzipSync(readFileSync(join(SAMPLES, 'bio', '1UBQ.cif.gz'))).toString('utf8');
+const bnaCifText = gunzipSync(readFileSync(join(SAMPLES, 'bio', '1BNA.cif.gz'))).toString('utf8');
+const ehzCifGz = readFileSync(join(SAMPLES, 'bio', '1EHZ.cif.gz'));
 const cafSdfText = readFileSync(join(SAMPLES, 'caffeine.sdf'), 'utf8');
 
 const userProteinCif = join(TMP_DIR, 'my_custom_ubiquitin.cif');
